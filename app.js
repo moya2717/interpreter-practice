@@ -461,4 +461,8 @@ Store.changed = () => { if (typing()) S.stale = true; else if (!S.run) draw(); e
 if (S.run && S.run.i != null && (!dayOf(S.run.day) || S.run.day > iso())) S.run = null;
 Voice.failed = () => say('Your phone’s voice didn’t start. Close the app fully, open it again and try once more.');
 draw(); Store.open();
-if (HOME && location.protocol === 'https:') navigator.serviceWorker?.register('sw.js').catch(() => {});
+if (HOME && location.protocol === 'https:' && navigator.serviceWorker) {
+  const updating = navigator.serviceWorker.controller; // a newer version shows at once, unless you're busy
+  navigator.serviceWorker.addEventListener('controllerchange', () => updating && !S.run && !typing() && location.reload());
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
