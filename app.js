@@ -26,6 +26,12 @@ const link = key => key ? `<a class="out" data-away href="${PLAN.links[key][1]}"
 const LABEL = { Procedure: 'Court procedure', Drill: 'Interpreting', 'Timed drill': 'Timed interpreting' };
 const stepName = s => LABEL[s.name] || s.name;
 
+// The seven days around the one on screen, so you can see the week and hop between days.
+function weekStrip(all, day) {
+  const i = PLAN.days.indexOf(day), from = Math.max(0, Math.min(i - (local(day.date).getDay() + 6) % 7, PLAN.days.length - 7));
+  return `<div class="week">${PLAN.days.slice(from, from + 7).map(d => { const st = dayState(all, d); return `<button class="${st} ${d === day ? 'now' : ''}" data-do="day" data-arg="${d.date}" aria-label="${pretty(d.date)}${st ? ', ' + { full: 'done', course: 'terms done', part: 'started' }[st] : ''}"><small>${pretty(d.date, { weekday: 'short' }).slice(0, 2)}</small>${st === 'full' || st === 'course' ? '✓' : local(d.date).getDate()}</button>`; }).join('')}</div>`;
+}
+
 function todayView() {
   const day = S.date ? dayOf(S.date) : today(), all = docs(), done = doneSteps(all, day), state = dayState(all, day);
   const next = done.findIndex(d => !d), left = Math.ceil((local(LAST) - local(iso())) / 864e5);
@@ -33,6 +39,7 @@ function todayView() {
   return `
   <header class="pad">
     <p class="date">${pretty(day.date)}${day.date === iso() && left > 0 ? `<span>${plural(left, 'day')} to go</span>` : ''}</p>
+    ${weekStrip(all, day)}
     <h1>${esc(day.title)}</h1>
     ${day.small && !enough ? `<p>A small dose, about ${day.steps.reduce((n, s) => n + s.min, 0)} minutes. The full plan starts ${pretty(START)}.</p>`
       : day.course && !enough ? `<p>A class day, so the terms are all you need. No class today? Do all three.</p>`
@@ -62,12 +69,13 @@ function wrapUp(all, day) {
 }
 
 function daysView() {
-  const all = docs(); let week = '';
+  const all = docs(), weeks = [];
+  for (const d of PLAN.days) { if (weeks.at(-1)?.[0].week !== d.week) weeks.push([]); weeks.at(-1).push(d); }
   return `<header class="pad"><h1>Every day to the exam</h1><p>Missed a day? Skip it and do today’s, so nothing piles up.</p>${button('today', 'Back to today', 'quiet')}</header>
-  <section>${PLAN.days.map(d => {
-    const head = d.week !== week ? `<h2>${esc(week = d.week)}</h2>` : '', st = dayState(all, d);
-    return `${head}<button class="day ${d.date === iso() ? 'now' : ''}" data-do="day" data-arg="${d.date}"><b>${pretty(d.date, { weekday: 'short', month: 'short', day: 'numeric' })}</b><span>${esc(d.title)}</span><i>${{ full: 'Done', course: 'Terms done', part: 'Started' }[st] || ''}</i></button>`;
-  }).join('')}</section>`;
+  <section>${weeks.map(w => `<h2>${esc(w[0].week)}</h2><ul class="days">${w.map(d => {
+    const st = dayState(all, d);
+    return `<li><button class="day ${d.date === iso() ? 'now' : ''}" data-do="day" data-arg="${d.date}"><b>${pretty(d.date, { weekday: 'short', month: 'short', day: 'numeric' })}</b><span>${esc(d.title)}</span><i>${{ full: 'Done', course: 'Terms done', part: 'Started' }[st] || ''}</i></button></li>`;
+  }).join('')}</ul>`).join('')}</section>`;
 }
 
 /* A step in progress ------------------------------------------------------ */
@@ -139,7 +147,7 @@ function termsView(r) {
   return `<p class="count">Card ${r.at + 1} of ${r.cards.length}${c.again ? ', once more' : c.set === 'class' ? ', from your class' : ''}</p>
   <div class="card"><p class="big" lang="${f}">${esc(front)}</p>${r.phase === 'show' ? `<p class="big back" lang="${b}">${esc(back)}</p>${button('say', 'Hear the Spanish', 'small', c.es)}` : ''}</div>
   <div class="foot">${r.phase === 'show' ? `<p>${r.said ? `I heard “${esc(r.said)}”. ${r.match ? 'That matches.' : 'That’s not the version here, but you decide.'}` : 'Did you have it?'} Another right version counts too.</p><div class="two">${button('card', 'Missed it', r.said && !r.match ? 'main' : 'plain', 0)}${button('card', 'Got it', r.said && !r.match ? 'plain' : 'main', 1)}</div>`
-    : `<p>Say it aloud in ${c.flip ? 'English' : 'Spanish'}, then check.</p>${voiceAnswer(r)}${Listen.live ? '' : button('phase', 'Show the answer', 'main', 'show')}`}</div>`;
+    : `<p>Say it aloud in ${c.flip ? 'English' : 'Spanish'}, then check.</p>${voiceAnswer(r)}${Listen.live ? '' : button('phase', 'Show the answer', listening() ? 'plain' : 'main', 'show')}`}</div>`;
 }
 
 const nosound = () => ({ ready: 'No sound? Turn the volume up. Silent mode is fine.', loading: 'Still downloading the recordings. Until then, silent mode mutes the voice.', failed: 'The recordings didn’t download, so silent mode mutes the voice. Open the app again with a good signal.' })[Voice.recorded ? Voice.state : ''] || 'No sound? Turn off silent mode and turn the volume up.';
@@ -148,7 +156,7 @@ const listening = () => Local.get('listen') === 'on';
 function voiceAnswer(r) {
   if (r.consent) return `<div class="note"><p>Your phone turns what you say into text, and an iPhone may send the sound to Apple to do that. This app keeps only your marks, never the sound.</p><div class="two">${button('listen', 'Turn it on', 'main', 'on')}${button('listen', 'Not now', 'plain', '')}</div></div>`;
   if (r.dictate) return `<div class="form"><label for="said">Tap the box, then the microphone on your keyboard. Switch it to ${wants(r) === 'es' ? 'Spanish' : 'English'} first.</label><textarea id="said" rows="2">${esc(S.form.said)}</textarea><div class="two">${button('typed', 'Check my answer', 'main')}${button('voice2', 'Listen instead', 'plain')}</div></div>`;
-  return `<div class="speak">${button('answer', Listen.live ? 'Done speaking' : 'Answer by voice', Listen.live ? 'plain live' : 'plain')}<p data-heard>${Listen.live ? 'Listening…' : ''}</p>${r.stuck && !Listen.live ? button('dictate', 'Use the keyboard’s microphone', 'quiet') : ''}</div>`;
+  return `<div class="speak">${button('answer', Listen.live ? 'Done speaking' : 'Answer by voice', Listen.live ? 'live' : listening() ? 'main' : 'plain')}<p data-heard>${Listen.live ? 'Listening…' : ''}</p>${r.stuck && !Listen.live ? button('dictate', 'Use the keyboard’s microphone', 'quiet') : ''}</div>`;
 }
 const wants = r => r.kind === 'terms' ? (r.cards[r.at].flip ? 'en' : 'es') : target(r, r.now).lang;
 
@@ -242,14 +250,14 @@ function scriptView(r, t) {
   if (r.phase === 'hear') {
     const mock = t.mode === 'mock', spent = mock && r.repeats >= 2;
     return `${top}<div class="card hear">
-      ${button('play', r.heard ? (mock ? `Repeat, ${2 - r.repeats} left` : 'Play it again') : 'Play the line', 'play', r.heard && spent ? 'no' : '')}
+      ${button('play', r.heard ? (mock ? `Repeat, ${2 - r.repeats} left` : 'Play it again') : 'Play the line', `play ${from}`, r.heard && spent ? 'no' : '')}
       <p class="big">${same ? `Retell it in ${into}, without notes.` : t.mode === 'other' ? `Retell it in ${into}, without notes.` : `Interpret it into ${into}.`}</p>
       ${Voice.missing(from) && !Voice.recorded ? `<p class="note">This device has no ${from === 'en' ? 'English' : 'Spanish'} voice. Record the script with your phone’s recorder, or read the line once and cover it.</p>` : ''}
       ${r.heard && !mock && !Recorder.live ? voiceAnswer(r) : ''}
       ${r.heard && Recorder.works && !S.noMic && !Listen.live && !r.consent && !r.dictate ? button('record', Recorder.live ? 'Stop recording' : 'Record it to listen back', Recorder.live ? 'small live' : 'small') : ''}
     </div>
     <div class="foot">${!r.heard && !r.at ? `<p>${mock ? 'As on the exam, you get two repeats in all. Keep your phone’s recorder running on another device, if you have one, so you can score this on Monday.' : `<span data-sound>${nosound()}</span>`}${S.noMic ? ' Recording isn’t available here, so use Voice Memos if you want to hear yourself.' : ''}</p>` : ''}
-    ${mock ? button('nextline', last ? 'Finish' : 'Next line', 'main') : Listen.live ? '' : button('reveal', 'Show the answer', r.heard ? 'main' : 'plain')}</div>`;
+    ${mock ? button('nextline', last ? 'Finish' : 'Next line', 'main') : Listen.live ? '' : button('reveal', 'Show the answer', r.heard && !listening() ? 'main' : 'plain')}</div>`;
   }
   const missed = r.missed[r.lines[r.at]] || [];
   return `${top}${same ? '' : `<p lang="${from}">${esc(plain(line))}</p><p>One good version in ${into}:</p>`}
@@ -392,7 +400,7 @@ function classView() {
 
 const take = (...ids) => { const v = ids.map(id => (S.form[id] || '').trim()); ids.forEach(id => delete S.form[id]); return v; };
 const acts = {
-  tab: t => go({ tab: t, date: null }), today: () => go({ tab: 'today', date: null }), days: () => go({ tab: 'days' }), day: d => go({ tab: 'today', date: d }),
+  tab: t => go({ tab: t, date: null }), today: () => go({ tab: 'today', date: null }), days: () => go({ tab: 'days' }), day: d => go({ tab: 'today', date: d === today().date ? null : d }),
   start: i => start(+i), leave() { Listen.cancel(); Voice.hush(); Recorder.stop(); Recorder.clear(); go({ run: null, said: '' }); },
   phase: p => { S.run.phase = p; S.run.peek = S.run.consent = S.run.dictate = false; go({}); }, peek() { S.run.peek = !S.run.peek; go({}); },
   say: (text, el) => Voice.say(text, 'es', el),
@@ -475,12 +483,13 @@ function say(text, undo) {
 
 const typing = () => /INPUT|TEXTAREA/.test(document.activeElement?.tagName);
 const TABS = { today: 'Today', progress: 'Progress', class: 'Class' };
+const ICONS = { today: 'M5 6.5h14a1.5 1.5 0 0 1 1.5 1.5v11a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19V8A1.5 1.5 0 0 1 5 6.5zM8 3.5v5M16 3.5v5M8.5 14.5l2.5 2.5 4.5-5', progress: 'M5 20v-6M12 20V5M19 20v-10', class: 'M12 6.5C10 5 7 4.5 3.5 4.5v13c3.5 0 6.5.5 8.5 2 2-1.5 5-2 8.5-2v-13C17 4.5 14 5 12 6.5zM12 6.5v13' };
 const SAVING = { stuck: 'Not saved to your account yet. It’s kept on this device and will be sent when you’re back online.', late: 'Your earlier entries are taking a while to load.', off: HOME ? '' : 'Saving to your account isn’t available here, so entries stay in this browser.' };
 
 function draw() {
   const view = S.run ? runView() : { today: todayView, days: daysView, progress: progressView, class: classView }[S.tab]();
   $('#app').innerHTML = view; document.body.classList.toggle('running', !!S.run);
-  $('nav').innerHTML = Object.entries(TABS).map(([k, v]) => `<button data-do="tab" data-arg="${k}" ${S.tab === k || k === 'today' && S.tab === 'days' ? 'aria-current="page"' : ''}>${v}</button>`).join('');
+  $('nav').innerHTML = Object.entries(TABS).map(([k, v]) => `<button data-do="tab" data-arg="${k}" ${S.tab === k || k === 'today' && S.tab === 'days' ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[k]}"/></svg>${v}</button>`).join('');
   $('#saving').textContent = SAVING[Store.state] || '';
 }
 
