@@ -1,0 +1,106 @@
+// Everything the app says about your progress is worked out here, from the saved steps. No totals are stored.
+const KINDS = {
+  n: { name: 'Numbers, dates and times', tip: 'Write numbers and dates down first, before anything else.' },
+  p: { name: 'Names and places', tip: 'Write names down first, even just the first letters.' },
+  h: { name: 'Negatives and hedges', tip: 'Words like “no”, “only” and “I think” change the answer, so give them a symbol of their own.' },
+  l: { name: 'Legal terms', tip: 'Say each legal term aloud in a full sentence when you go through the day’s set.' },
+  m: { name: 'Key facts', tip: 'Go back to retelling a line without notes, then add your notes again.' },
+};
+const PARTS = { cons: 'Consecutive', sight: 'Sight translation', sim: 'Simultaneous' };
+
+const segments = line => line.split(/(\{\w:[^}]*\})/).filter(Boolean).map(s => {
+  const m = s.match(/^\{(\w):([^}]*)\}$/);
+  return m ? { kind: m[1], text: m[2] } : { text: s };
+});
+const plain = line => line.replace(/\{\w:([^}]*)\}/g, '$1');
+// The answer line, cut the same way. Each detail keeps its number from the original, whatever order it comes in.
+const answerParts = line => line.split(/(\{\d+:[^}]*\})/).filter(Boolean).map(s => {
+  const m = s.match(/^\{(\d+):([^}]*)\}$/);
+  return m ? { k: m[1] - 1, text: m[2].split('|')[0], versions: m[2].split('|') } : { text: s };
+});
+const details = (n, i) => segments(PLAN.scripts[n - 1].lines[i][1]).filter(s => s.kind);
+
+const byTime = docs => Object.entries(docs).map(([id, d]) => ({ id, ...d })).sort((a, b) => (a.at || 0) - (b.at || 0));
+const steps = docs => byTime(docs).filter(d => d.type === 'step');
+const words = docs => byTime(docs).filter(d => d.type === 'word');
+
+// A term is solid once you get it right on two different days in a row. Miss it and it goes back on the missed list.
+function termHistory(docs) {
+  const h = {};
+  for (const d of byTime(docs)) for (const [key, right] of Object.entries(d.cards || {})) {
+    const t = h[key] ||= { missed: 0, streak: 0, day: '' };
+    if (!right) { t.missed++; t.streak = 0; }
+    else if (t.day !== d.day || !t.streak) t.streak++;
+    t.day = d.day;
+  }
+  return h;
+}
+const termState = t => !t ? 'new' : t.streak >= 2 ? 'solid' : t.missed ? 'missed' : 'learning';
+
+const allTerms = docs => [
+  ...PLAN.sets.flatMap(s => s.terms.map(([en, es], i) => ({ key: `${s.n}-${i}`, set: s.n, en, es }))),
+  ...words(docs).filter(w => w.en && w.es).map(w => ({ key: w.id, set: 'class', en: w.en, es: w.es })),
+];
+
+const runs = docs => byTime(docs).filter(d => ['step', 'extra'].includes(d.type)).flatMap(s => (s.results || []).map(r => ({ ...r, day: s.day })));
+
+function scoreRun(r) {
+  const out = { of: 0, lost: 0, kinds: {} };
+  for (const [i, missed] of Object.entries(r.lines)) details(r.n, i).forEach((d, k) => {
+    const c = out.kinds[d.kind] ||= { of: 0, lost: 0 };
+    out.of++; c.of++;
+    if (missed.includes(k)) { out.lost++; c.lost++; }
+  });
+  return out;
+}
+const scriptRuns = docs => runs(docs).filter(r => r.t === 'script' && r.mode !== 'mock' && Object.keys(r.lines).length);
+const wholeRuns = docs => scriptRuns(docs).filter(r => r.pick === 'all' && ['interpret', 'score'].includes(r.mode));
+
+function lostByKind(rs) {
+  const sum = {};
+  for (const r of rs) for (const [k, c] of Object.entries(scoreRun(r).kinds)) {
+    const s = sum[k] ||= { of: 0, lost: 0 };
+    s.of += c.of; s.lost += c.lost;
+  }
+  return Object.entries(sum).map(([kind, c]) => ({ kind, ...c, share: c.lost / c.of })).sort((a, b) => b.share - a.share);
+}
+
+// The lines that need another try: most missed first, longest first when level.
+function pickLines(docs, n, pick) {
+  const lines = PLAN.scripts[n - 1].lines.map((l, i) => i), size = i => plain(PLAN.scripts[n - 1].lines[i][1]).split(' ').length;
+  const [, from, to] = pick.match(/^lines(\d+)-(\d+)$/) || [];
+  if (from) return lines.slice(from - 1, to);
+  const [, how, count] = pick.match(/^(first|worst|longest)(\d)$/) || [];
+  if (!how) return lines;
+  if (how === 'first') return lines.slice(0, count);
+  const last = wholeRuns(docs).filter(r => r.n === n).pop(), missed = i => how === 'worst' && last?.lines[i]?.length || 0;
+  return lines.sort((a, b) => missed(b) - missed(a) || size(b) - size(a)).slice(0, count).sort((a, b) => a - b);
+}
+
+// One honest sentence, or none. It needs at least 8 marked details of a kind before it says anything about it.
+function advice(docs) {
+  const worst = lostByKind(scriptRuns(docs).slice(-5)).find(k => k.of >= 8 && k.share >= .15);
+  if (worst) return { head: `${KINDS[worst.kind].name} are what you lose most.`, body: `You missed ${worst.lost} of ${worst.of} in your latest drills. ${KINDS[worst.kind].tip}` };
+  const t = runs(docs).filter(r => r.t === 'tally').slice(-3), sum = k => t.reduce((n, r) => n + r[k], 0);
+  if (sum('left') + sum('added') + sum('changed') >= 4) {
+    const top = ['left', 'added', 'changed'].sort((a, b) => sum(b) - sum(a))[0];
+    return { head: { left: 'Leaving things out is your most common slip.', added: 'Adding words is your most common slip.', changed: 'Changing the meaning is your most common slip.' }[top],
+      body: `${sum(top) === 1 ? 'Once' : sum(top) + ' times'} in your last ${t.length === 1 ? 'recording' : t.length + ' recordings'}. ${{ left: 'Stay a few words closer to the speaker.', added: 'Say only what was said, even when it sounds unfinished.', changed: 'Wait for the verb before you start the sentence.' }[top]}` };
+  }
+  if (scriptRuns(docs).length) return { head: 'You’re keeping most of the details.', body: 'Nothing stands out as a weak spot in your latest drills.' };
+  return null;
+}
+
+const ladder = docs => runs(docs).filter(r => r.ladder);
+const stepId = (day, i) => `step-${day}-${i}`;
+const doneSteps = (docs, day) => day.steps.map((s, i) => docs[stepId(day.date, i)]);
+function dayState(docs, day) {
+  const done = doneSteps(docs, day);
+  if (done.every(Boolean)) return 'full';
+  if (day.course && done[0]) return 'course';
+  return done.some(Boolean) ? 'part' : '';
+}
+const minutes = docs => Math.round(byTime(docs).reduce((n, d) => n + (['step', 'extra'].includes(d.type) ? d.min || 0 : 0), 0));
+const weakest = (docs, mock) => steps(docs).filter(s => s.weak?.mock === mock).pop()?.weak.part;
+
+if (typeof module === 'object') module.exports = { segments, plain, details, termHistory, termState, allTerms, scoreRun, scriptRuns, wholeRuns, lostByKind, pickLines, advice, dayState, weakest, minutes, runs, ladder };
