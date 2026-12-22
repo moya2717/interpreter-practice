@@ -13,6 +13,11 @@ const segments = line => line.split(/(\{\w:[^}]*\})/).filter(Boolean).map(s => {
   return m ? { kind: m[1], text: m[2] } : { text: s };
 });
 const plain = line => line.replace(/\{\w:([^}]*)\}/g, '$1');
+// The answer line, cut the same way. Each detail keeps its number from the original, whatever order it comes in.
+const answerParts = line => line.split(/(\{\d+:[^}]*\})/).filter(Boolean).map(s => {
+  const m = s.match(/^\{(\d+):([^}]*)\}$/);
+  return m ? { k: m[1] - 1, text: m[2].split('|')[0], versions: m[2].split('|') } : { text: s };
+});
 const details = (n, i) => segments(PLAN.scripts[n - 1].lines[i][1]).filter(s => s.kind);
 
 const byTime = docs => Object.entries(docs).map(([id, d]) => ({ id, ...d })).sort((a, b) => (a.at || 0) - (b.at || 0));

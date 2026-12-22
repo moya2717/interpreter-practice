@@ -20,7 +20,7 @@ const Voice = {
     clip ? this.play(clip, el, () => this.speak(text, lang, el)) : this.speak(text, lang, el);
   },
   play(clip, el, otherwise) {
-    this.hush();
+    this.hush(); session('playback');
     const p = this.player, mine = this.last = {};
     URL.revokeObjectURL(p.src);
     p.src = URL.createObjectURL(new Blob([Uint8Array.from(atob(clip), c => c.charCodeAt(0))], { type: 'audio/mpeg' }));
@@ -59,7 +59,7 @@ if (Voice.works) speechSynthesis.getVoices(); // iPhones load the list only once
 const Recorder = {
   works: !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder), url: null, live: false,
   async start() {
-    this.clear();
+    this.clear(); session('play-and-record');
     const mic = await navigator.mediaDevices.getUserMedia({ audio: true });
     const rec = this.rec = new MediaRecorder(mic), parts = [];
     rec.ondataavailable = e => parts.push(e.data);
