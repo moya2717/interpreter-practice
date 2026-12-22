@@ -2,7 +2,11 @@
 // or everything if you prefer them. The phone's own microphone records you, and nothing leaves the device.
 const Voice = {
   clips: {}, player: new Audio(), recorded: Local.get('voice') !== 'phone',
-  async load() { try { this.clips = await (await fetch('say.json')).json(); } catch {} },
+  state: 'loading', loaded() {},
+  async load() {
+    try { this.clips = await (await fetch('say.json')).json(); this.state = 'ready'; } catch { this.state = 'failed'; }
+    this.loaded();
+  },
   works: 'speechSynthesis' in window, speed: Local.get('speed') || 1,
   best(lang) {
     const all = speechSynthesis.getVoices().filter(v => v.lang.replace('_', '-').toLowerCase().startsWith(lang));

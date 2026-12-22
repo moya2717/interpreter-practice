@@ -131,7 +131,7 @@ const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(
 function termsView(r) {
   if (r.phase === 'learn') {
     const set = PLAN.sets[r.set - 1];
-    return `<h1>${esc(set.title[0].toUpperCase() + set.title.slice(1))}</h1><p>Say each one aloud in both languages, in a full sentence.</p>${NOSOUND}
+    return `<h1>${esc(set.title[0].toUpperCase() + set.title.slice(1))}</h1><p>Say each one aloud in both languages, in a full sentence.</p><p data-sound>${nosound()}</p>
     <ul class="six">${set.terms.map(([en, es]) => `<li><b>${esc(en)}</b><span lang="es">${esc(es)}</span>${button('say', 'Hear it', 'small', es)}</li>`).join('')}</ul>
     ${button('quiz', `Quiz me on ${plural(r.cards.length, 'card')}`, 'main')}`;
   }
@@ -142,7 +142,7 @@ function termsView(r) {
     : `<p>Say it aloud in ${c.flip ? 'English' : 'Spanish'}, then check.</p>${button('phase', 'Show the answer', 'main', 'show')}`}</div>`;
 }
 
-const NOSOUND = '<p>No sound? Turn the volume up.</p>';
+const nosound = () => ({ ready: 'No sound? Turn the volume up. Silent mode is fine.', loading: 'Still downloading the recordings. Until then, silent mode mutes the voice.', failed: 'The recordings didn’t download, so silent mode mutes the voice. Open the app again with a good signal.' })[Voice.recorded ? Voice.state : ''] || 'No sound? Turn off silent mode and turn the volume up.';
 const CHECK = { '2027-01-01': 'Worth checking: a 2025 change in North Carolina law may have ended the written promise to appear. The courts’ page still described it on December 22, 2026.' };
 function procedureView(r, step) {
   const text = `<p class="big read">${esc(step.text)}</p>${CHECK[r.day] ? `<p class="note">${CHECK[r.day]}</p>` : ''}`;
@@ -214,7 +214,7 @@ function scriptView(r, t) {
       ${Voice.missing(from) && !Voice.recorded ? `<p class="note">This device has no ${from === 'en' ? 'English' : 'Spanish'} voice. Record the script with your phone’s recorder, or read the line once and cover it.</p>` : ''}
       ${r.heard && Recorder.works && !S.noMic ? button('record', Recorder.live ? 'Stop recording' : 'Record my answer', Recorder.live ? 'small live' : 'small') : ''}
     </div>
-    <div class="foot">${!r.heard && !r.at ? `<p>${mock ? 'As on the exam, you get two repeats in all. Keep your phone’s recorder running on another device, if you have one, so you can score this on Monday.' : 'No sound? Turn the volume up.'}${S.noMic ? ' Recording isn’t available here, so use Voice Memos if you want to hear yourself.' : ''}</p>` : ''}
+    <div class="foot">${!r.heard && !r.at ? `<p>${mock ? 'As on the exam, you get two repeats in all. Keep your phone’s recorder running on another device, if you have one, so you can score this on Monday.' : `<span data-sound>${nosound()}</span>`}${S.noMic ? ' Recording isn’t available here, so use Voice Memos if you want to hear yourself.' : ''}</p>` : ''}
     ${mock ? button('nextline', last ? 'Finish' : 'Next line', 'main') : button('reveal', 'Show the words', r.heard ? 'main' : 'plain')}</div>`;
   }
   const missed = r.missed[r.lines[r.at]] || []; let k = -1;
@@ -305,6 +305,7 @@ function progressView() {
     <p>${HOME ? 'Your entries live only on this phone, so copy them somewhere safe now and then.' : 'Copy your entries to keep a spare, or to move them to another version of this app.'}</p>
     ${button('copy', 'Copy all my entries', 'plain')}
     <details class="form"><summary>Bring entries back</summary><label for="r-text">Paste the copied entries</label><textarea id="r-text" rows="3">${esc(S.form['r-text'])}</textarea>${button('restore', 'Add them', 'plain')}</details>
+    <p class="fine">This version is from ${new Date(document.lastModified).toLocaleString('en-US', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.</p>
   </section>`;
 }
 
@@ -462,10 +463,11 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && S.
 // A saved change from another device redraws the page, but never under someone's typing or in the middle of a line.
 Store.changed = () => { if (typing()) S.stale = true; else if (!S.run) draw(); else if ($('#saving')) $('#saving').textContent = SAVING[Store.state] || ''; };
 if (S.run && S.run.i != null && (!dayOf(S.run.day) || S.run.day > iso())) S.run = null;
+Voice.loaded = () => document.querySelectorAll('[data-sound]').forEach(el => el.textContent = nosound());
 Voice.failed = () => say('Your phone’s voice didn’t start. Close the app fully, open it again and try once more.');
 draw(); Store.open();
 if (HOME && location.protocol === 'https:' && navigator.serviceWorker) {
-  const updating = navigator.serviceWorker.controller; // a newer version shows at once, unless you're busy
-  navigator.serviceWorker.addEventListener('controllerchange', () => updating && !S.run && !typing() && location.reload());
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+  const updating = navigator.serviceWorker.controller; // a newer version shows at once and keeps your place, unless you're typing or recording
+  navigator.serviceWorker.addEventListener('controllerchange', () => updating && !typing() && !Recorder.live && !Recorder.url && location.reload());
+  navigator.serviceWorker.register('sw.js').then(reg => document.addEventListener('visibilitychange', () => document.hidden || reg.update().catch(() => {})), () => {});
 }
