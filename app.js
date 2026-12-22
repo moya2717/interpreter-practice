@@ -147,7 +147,7 @@ const nosound = () => ({ ready: 'No sound? Turn the volume up. Silent mode is fi
 const listening = () => Local.get('listen') === 'on';
 function voiceAnswer(r) {
   if (r.consent) return `<div class="note"><p>Your phone turns what you say into text, and an iPhone may send the sound to Apple to do that. This app keeps only your marks, never the sound.</p><div class="two">${button('listen', 'Turn it on', 'main', 'on')}${button('listen', 'Not now', 'plain', '')}</div></div>`;
-  if (r.dictate) return `<div class="form"><label for="said">Tap the box, then the microphone on your keyboard. For Spanish, switch to your Spanish keyboard first.</label><textarea id="said" rows="2">${esc(S.form.said)}</textarea><div class="two">${button('typed', 'Check my answer', 'main')}${button('voice2', 'Listen instead', 'plain')}</div></div>`;
+  if (r.dictate) return `<div class="form"><label for="said">Tap the box, then the microphone on your keyboard. Switch it to ${wants(r) === 'es' ? 'Spanish' : 'English'} first.</label><textarea id="said" rows="2">${esc(S.form.said)}</textarea><div class="two">${button('typed', 'Check my answer', 'main')}${button('voice2', 'Listen instead', 'plain')}</div></div>`;
   return `<div class="speak">${button('answer', Listen.live ? 'Done speaking' : 'Answer by voice', Listen.live ? 'plain live' : 'plain')}<p data-heard>${Listen.live ? 'Listening…' : ''}</p></div>`;
 }
 const wants = r => r.kind === 'terms' ? (r.cards[r.at].flip ? 'en' : 'es') : target(r, r.now).lang;
@@ -156,7 +156,7 @@ function heardAnswer(text) {
   const r = S.run; r.said = text; r.dictate = r.consent = false; delete S.form.said;
   if (r.kind === 'terms') { const c = r.cards[r.at], lang = wants(r); r.match = termHeard(text, lang === 'en' ? c.en : c.es, lang); r.phase = 'show'; }
   else { const t = target(r, r.now); r.missed[r.lines[r.at]] = unheard(text, t.parts.filter(p => p.versions), t.lang); r.phase = 'mark'; }
-  go({});
+  say(''); go({});
 }
 function answer() {
   const r = S.run;
@@ -240,7 +240,7 @@ function scriptView(r, t) {
       <p class="big">${same ? `Retell it in ${into}, without notes.` : t.mode === 'other' ? `Retell it in ${into}, without notes.` : `Interpret it into ${into}.`}</p>
       ${Voice.missing(from) && !Voice.recorded ? `<p class="note">This device has no ${from === 'en' ? 'English' : 'Spanish'} voice. Record the script with your phone’s recorder, or read the line once and cover it.</p>` : ''}
       ${r.heard && !mock && !Recorder.live ? voiceAnswer(r) : ''}
-      ${r.heard && Recorder.works && !S.noMic && !Listen.live && !r.consent && !r.dictate ? button('record', Recorder.live ? 'Stop recording' : 'Record my answer', Recorder.live ? 'small live' : 'small') : ''}
+      ${r.heard && Recorder.works && !S.noMic && !Listen.live && !r.consent && !r.dictate ? button('record', Recorder.live ? 'Stop recording' : 'Record it to listen back', Recorder.live ? 'small live' : 'small') : ''}
     </div>
     <div class="foot">${!r.heard && !r.at ? `<p>${mock ? 'As on the exam, you get two repeats in all. Keep your phone’s recorder running on another device, if you have one, so you can score this on Monday.' : `<span data-sound>${nosound()}</span>`}${S.noMic ? ' Recording isn’t available here, so use Voice Memos if you want to hear yourself.' : ''}</p>` : ''}
     ${mock ? button('nextline', last ? 'Finish' : 'Next line', 'main') : Listen.live ? '' : button('reveal', 'Show the answer', r.heard ? 'main' : 'plain')}</div>`;

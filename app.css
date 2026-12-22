@@ -77,4 +77,4 @@ nav button{border-radius:0;min-height:56px}nav [aria-current]{background:var(--p
 .running nav{display:none}
 #saving{position:fixed;inset:auto 0 calc(60px + env(safe-area-inset-bottom,0px));margin:0;max-width:none;background:var(--ink);color:var(--paper);font-size:14px;line-height:1.35;padding:8px 20px}#saving:empty{display:none}.running #saving{display:none}
 #toast{position:fixed;inset:auto 16px calc(72px + env(safe-area-inset-bottom,0px));display:flex;justify-content:center;pointer-events:none}#toast>*{background:var(--ink);color:var(--paper);padding:12px 16px;pointer-events:auto}#toast button{border-radius:0 8px 8px 0}#toast span{border-radius:8px}#toast:has(button) span{border-radius:8px 0 0 8px}
-.speak{margin:0 0 12px}.speak button{width:100%}.speak p{margin:8px 0 0;min-height:1.5em}.hear .speak{margin-top:14px}
+.speak{margin:0 0 12px;align-self:stretch}.speak button{width:100%}.speak p{margin:8px 0 0;min-height:1.5em}.hear .speak{margin-top:14px}
