@@ -147,7 +147,7 @@ function termsView(r) {
   return `<p class="count">Card ${r.at + 1} of ${r.cards.length}${c.again ? ', once more' : c.set === 'class' ? ', from your class' : ''}</p>
   <div class="card"><p class="big" lang="${f}">${esc(front)}</p>${r.phase === 'show' ? `<p class="big back" lang="${b}">${esc(back)}</p>${button('say', 'Hear the Spanish', 'small', c.es)}` : ''}</div>
   <div class="foot">${r.phase === 'show' ? `<p>${r.said ? `I heard “${esc(r.said)}”. ${r.match ? 'That matches.' : 'That’s not the version here, but you decide.'}` : 'Did you have it?'} Another right version counts too.</p><div class="two">${button('card', 'Missed it', r.said && !r.match ? 'main' : 'plain', 0)}${button('card', 'Got it', r.said && !r.match ? 'plain' : 'main', 1)}</div>`
-    : `<p>Say it aloud in ${c.flip ? 'English' : 'Spanish'}, then check.</p>${voiceAnswer(r)}${Listen.live ? '' : button('phase', 'Show the answer', 'main', 'show')}`}</div>`;
+    : `<p>Say it aloud in ${c.flip ? 'English' : 'Spanish'}, then check.</p>${voiceAnswer(r)}${Listen.live ? '' : button('phase', 'Show the answer', listening() ? 'plain' : 'main', 'show')}`}</div>`;
 }
 
 const nosound = () => ({ ready: 'No sound? Turn the volume up. Silent mode is fine.', loading: 'Still downloading the recordings. Until then, silent mode mutes the voice.', failed: 'The recordings didn’t download, so silent mode mutes the voice. Open the app again with a good signal.' })[Voice.recorded ? Voice.state : ''] || 'No sound? Turn off silent mode and turn the volume up.';
@@ -156,7 +156,7 @@ const listening = () => Local.get('listen') === 'on';
 function voiceAnswer(r) {
   if (r.consent) return `<div class="note"><p>Your phone turns what you say into text, and an iPhone may send the sound to Apple to do that. This app keeps only your marks, never the sound.</p><div class="two">${button('listen', 'Turn it on', 'main', 'on')}${button('listen', 'Not now', 'plain', '')}</div></div>`;
   if (r.dictate) return `<div class="form"><label for="said">Tap the box, then the microphone on your keyboard. Switch it to ${wants(r) === 'es' ? 'Spanish' : 'English'} first.</label><textarea id="said" rows="2">${esc(S.form.said)}</textarea><div class="two">${button('typed', 'Check my answer', 'main')}${button('voice2', 'Listen instead', 'plain')}</div></div>`;
-  return `<div class="speak">${button('answer', Listen.live ? 'Done speaking' : 'Answer by voice', Listen.live ? 'plain live' : 'plain')}<p data-heard>${Listen.live ? 'Listening…' : ''}</p>${r.stuck && !Listen.live ? button('dictate', 'Use the keyboard’s microphone', 'quiet') : ''}</div>`;
+  return `<div class="speak">${button('answer', Listen.live ? 'Done speaking' : 'Answer by voice', Listen.live ? 'live' : listening() ? 'main' : 'plain')}<p data-heard>${Listen.live ? 'Listening…' : ''}</p>${r.stuck && !Listen.live ? button('dictate', 'Use the keyboard’s microphone', 'quiet') : ''}</div>`;
 }
 const wants = r => r.kind === 'terms' ? (r.cards[r.at].flip ? 'en' : 'es') : target(r, r.now).lang;
 
@@ -257,7 +257,7 @@ function scriptView(r, t) {
       ${r.heard && Recorder.works && !S.noMic && !Listen.live && !r.consent && !r.dictate ? button('record', Recorder.live ? 'Stop recording' : 'Record it to listen back', Recorder.live ? 'small live' : 'small') : ''}
     </div>
     <div class="foot">${!r.heard && !r.at ? `<p>${mock ? 'As on the exam, you get two repeats in all. Keep your phone’s recorder running on another device, if you have one, so you can score this on Monday.' : `<span data-sound>${nosound()}</span>`}${S.noMic ? ' Recording isn’t available here, so use Voice Memos if you want to hear yourself.' : ''}</p>` : ''}
-    ${mock ? button('nextline', last ? 'Finish' : 'Next line', 'main') : Listen.live ? '' : button('reveal', 'Show the answer', r.heard ? 'main' : 'plain')}</div>`;
+    ${mock ? button('nextline', last ? 'Finish' : 'Next line', 'main') : Listen.live ? '' : button('reveal', 'Show the answer', r.heard && !listening() ? 'main' : 'plain')}</div>`;
   }
   const missed = r.missed[r.lines[r.at]] || [];
   return `${top}${same ? '' : `<p lang="${from}">${esc(plain(line))}</p><p>One good version in ${into}:</p>`}
