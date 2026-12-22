@@ -148,7 +148,7 @@ const listening = () => Local.get('listen') === 'on';
 function voiceAnswer(r) {
   if (r.consent) return `<div class="note"><p>Your phone turns what you say into text, and an iPhone may send the sound to Apple to do that. This app keeps only your marks, never the sound.</p><div class="two">${button('listen', 'Turn it on', 'main', 'on')}${button('listen', 'Not now', 'plain', '')}</div></div>`;
   if (r.dictate) return `<div class="form"><label for="said">Tap the box, then the microphone on your keyboard. Switch it to ${wants(r) === 'es' ? 'Spanish' : 'English'} first.</label><textarea id="said" rows="2">${esc(S.form.said)}</textarea><div class="two">${button('typed', 'Check my answer', 'main')}${button('voice2', 'Listen instead', 'plain')}</div></div>`;
-  return `<div class="speak">${button('answer', Listen.live ? 'Done speaking' : 'Answer by voice', Listen.live ? 'plain live' : 'plain')}<p data-heard>${Listen.live ? 'Listening…' : ''}</p></div>`;
+  return `<div class="speak">${button('answer', Listen.live ? 'Done speaking' : 'Answer by voice', Listen.live ? 'plain live' : 'plain')}<p data-heard>${Listen.live ? 'Listening…' : ''}</p>${r.stuck && !Listen.live ? button('dictate', 'Use the keyboard’s microphone', 'quiet') : ''}</div>`;
 }
 const wants = r => r.kind === 'terms' ? (r.cards[r.at].flip ? 'en' : 'es') : target(r, r.now).lang;
 
@@ -158,15 +158,21 @@ function heardAnswer(text) {
   else { const t = target(r, r.now); r.missed[r.lines[r.at]] = unheard(text, t.parts.filter(p => p.versions), t.lang); r.phase = 'mark'; }
   say(''); go({});
 }
-function answer() {
+function answer(again) {
   const r = S.run;
   if (Listen.live) return Listen.stop();
-  if (!Listen.Api || S.noListen) { r.dictate = true; return draw(); }
+  if (!Listen.Api) { r.dictate = true; return draw(); }
   if (!listening()) { r.consent = true; return draw(); }
   Recorder.clear();
   Listen.start(wants(r), {
-    hear: text => { const el = $('[data-heard]'); if (el) el.textContent = text; }, done: heardAnswer,
-    fail(why) { if (why === 'no-speech') { draw(); return say('I didn’t catch that. Try once more.'); } S.noListen = true; r.dictate = true; draw(); say('Your phone won’t let this app listen. Use the microphone on your keyboard instead.'); },
+    hear: text => { const el = $('[data-heard]'); if (el) el.textContent = text; },
+    done(text) { Local.set('listened', true); r.stuck = false; heardAnswer(text); },
+    fail(why) {
+      if (why === 'no-speech') { draw(); return say('I didn’t catch that. Try once more.'); }
+      if (/not-allowed/.test(why) && !Local.get('listened')) { r.dictate = true; draw(); return say('Your phone won’t let this app listen. Use the microphone on your keyboard instead.'); }
+      if (again !== true) { setTimeout(() => S.run === r && !Listen.live && r.phase !== 'end' && answer(true), 600); return; } // a hiccup is common, so try once more quietly
+      r.stuck = true; draw(); say(`Your phone stopped listening (${why}). Tap Answer by voice to try again.`);
+    },
   });
   draw();
 }
@@ -398,8 +404,8 @@ const acts = {
     if (r.at + 1 === r.cards.length) return finishStep();
     r.at++; r.phase = 'ask'; r.said = ''; go({});
   },
-  answer, listen(v) { S.run.consent = false; if (v) { Local.set('listen', v); answer(); } else draw(); },
-  typed() { const [text] = take('said'); text ? heardAnswer(text) : say('Say or type your answer first.'); }, voice2() { S.noListen = false; S.run.dictate = false; draw(); },
+  answer: () => answer(), dictate() { S.run.dictate = true; draw(); }, listen(v) { S.run.consent = false; if (v) { Local.set('listen', v); answer(); } else draw(); },
+  typed() { const [text] = take('said'); text ? heardAnswer(text) : say('Say or type your answer first.'); }, voice2() { S.run.dictate = false; draw(); },
   listenoff() { Local.set('listen', null); draw(); },
   recall: how => finishStep({ recall: how }), finish: () => finishStep(), next: () => finishTool(),
   play: no => no || play(),
@@ -501,6 +507,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && S.
 
 // A saved change from another device redraws the page, but never under someone's typing or in the middle of a line.
 Store.changed = () => { if (typing()) S.stale = true; else if (!S.run) draw(); else if ($('#saving')) $('#saving').textContent = SAVING[Store.state] || ''; };
+delete S.noListen; if (S.run) S.run.dictate = S.run.consent = false;
 if (S.run && S.run.i != null && (!dayOf(S.run.day) || S.run.day > iso())) S.run = null;
 Voice.loaded = () => document.querySelectorAll('[data-sound]').forEach(el => el.textContent = nosound());
 Voice.failed = () => say('Your phone’s voice didn’t start. Close the app fully, open it again and try once more.');

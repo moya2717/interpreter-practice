@@ -3,9 +3,10 @@
 const Listen = {
   Api: window.SpeechRecognition || window.webkitSpeechRecognition, live: false, text: '',
   start(lang, { hear, done, fail }) {
-    this.cancel(); Voice.hush(); session('play-and-record');
+    this.cancel(); Voice.letGo();
     let problem = '', over = false; const r = this.rec = new this.Api();
-    const finish = () => { if (over) return; over = true; clearTimeout(this.wait); if (this.rec !== r) return; this.rec = null; this.live = false; this.text ? done(this.text) : fail(problem || 'no-speech'); };
+    const finish = () => { if (over) return; over = true; clearTimeout(this.wait); if (this.rec !== r) return; this.rec = null; this.live = false; this.halt(r); // lets go of the microphone, or the next answer can't start
+       this.text ? done(this.text) : fail(problem || 'no-speech'); };
     this.finish = finish; this.live = true; this.text = '';
     r.lang = lang === 'es' ? 'es-US' : 'en-US'; r.continuous = r.interimResults = true;
     r.onstart = () => clearTimeout(this.wait);
@@ -19,7 +20,6 @@ const Listen = {
   stop() { try { this.rec?.stop(); } catch {} setTimeout(this.finish, 1500); }, // iPhones don't always report the end
   cancel() { const r = this.rec; this.rec = null; this.live = false; clearTimeout(this.wait); if (r) this.halt(r); },
 };
-const session = type => { if (navigator.audioSession) try { navigator.audioSession.type = type; } catch {} };
 
 /* Finding the details ------------------------------------------------------ */
 

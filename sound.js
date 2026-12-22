@@ -20,7 +20,7 @@ const Voice = {
     clip ? this.play(clip, el, () => this.speak(text, lang, el)) : this.speak(text, lang, el);
   },
   play(clip, el, otherwise) {
-    this.hush(); session('playback');
+    this.hush();
     const p = this.player, mine = this.last = {};
     URL.revokeObjectURL(p.src);
     p.src = URL.createObjectURL(new Blob([Uint8Array.from(atob(clip), c => c.charCodeAt(0))], { type: 'audio/mpeg' }));
@@ -51,6 +51,8 @@ const Voice = {
     this.last = null; clearTimeout(this.wait); this.player.pause(); this.lit?.classList.remove('speaking'); this.lit = null;
     if (this.works && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel();
   },
+  // An iPhone won't listen while a recording still holds the sound, so give it back first.
+  letGo() { this.hush(); URL.revokeObjectURL(this.player.src); this.player.removeAttribute('src'); this.player.load(); },
   failed() {},
 };
 Voice.load();
@@ -59,7 +61,7 @@ if (Voice.works) speechSynthesis.getVoices(); // iPhones load the list only once
 const Recorder = {
   works: !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder), url: null, live: false,
   async start() {
-    this.clear(); session('play-and-record');
+    this.clear();
     const mic = await navigator.mediaDevices.getUserMedia({ audio: true });
     const rec = this.rec = new MediaRecorder(mic), parts = [];
     rec.ondataavailable = e => parts.push(e.data);
