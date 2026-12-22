@@ -63,6 +63,8 @@ function lostByKind(rs) {
 // The lines that need another try: most missed first, longest first when level.
 function pickLines(docs, n, pick) {
   const lines = PLAN.scripts[n - 1].lines.map((l, i) => i), size = i => plain(PLAN.scripts[n - 1].lines[i][1]).split(' ').length;
+  const [, from, to] = pick.match(/^lines(\d+)-(\d+)$/) || [];
+  if (from) return lines.slice(from - 1, to);
   const [, how, count] = pick.match(/^(first|worst|longest)(\d)$/) || [];
   if (!how) return lines;
   if (how === 'first') return lines.slice(0, count);

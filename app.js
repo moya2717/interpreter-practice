@@ -9,10 +9,9 @@ const lower = s => s[0].toLowerCase() + s.slice(1);
 const shuffle = a => a.map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
 
 const HOME = document.documentElement.hasAttribute('data-home'); // true at its own address, where entries stay on the phone
-const FIRST = PLAN.days[0].date, LAST = PLAN.days.at(-1).date;
-const trying = () => iso() < FIRST;
+const START = PLAN.days.find(d => !d.small).date, LAST = PLAN.days.at(-1).date; // the full plan, after the small warm-up days
 const dayOf = date => PLAN.days.find(d => d.date === date);
-const today = () => dayOf(iso()) || (trying() ? PLAN.days[0] : PLAN.days.at(-1));
+const today = () => dayOf(iso()) || PLAN.days.at(iso() < START ? 0 : -1);
 
 const S = Object.assign({ tab: 'today', date: null, run: null, form: {}, opened: iso() }, Local.get('screen'));
 if (S.opened !== iso()) { S.date = null; S.opened = iso(); }
@@ -21,8 +20,6 @@ const keep = () => Local.set('screen', S);
 const go = change => { Object.assign(S, change); keep(); draw(); scrollTo(0, 0); };
 const button = (act, label, cls = '', arg = '') => `<button class="${cls}" data-do="${act}" data-arg="${esc(arg)}">${label}</button>`;
 const link = key => key ? `<a class="out" data-away href="${PLAN.links[key][1]}" target="_blank" rel="noopener noreferrer">Open ${esc(PLAN.links[key][0].replace(/^Courts/, 'the courts'))}</a>` : '';
-// A LadderStar round is real practice whenever you do it. Only the plan's own sessions wait for the first day.
-const saveStep = (id, data) => { if (trying() && !data.results?.some(r => r.ladder)) { Store.trial[id] = data; Store.changed(); } else Store.save(id, data); };
 
 /* Today ------------------------------------------------------------------ */
 
@@ -37,7 +34,7 @@ function todayView() {
   <header class="pad">
     <p class="date">${pretty(day.date)}${day.date === iso() && left > 0 ? `<span>${plural(left, 'day')} to go</span>` : ''}</p>
     <h1>${esc(day.title)}</h1>
-    ${trying() && !S.date ? `<p>This is your first day. You can try it now. Sessions you do before ${pretty(FIRST, { weekday: 'long' })} are practice, and they clear when you close the app.</p>`
+    ${day.small && !enough ? `<p>A small dose, about ${day.steps.reduce((n, s) => n + s.min, 0)} minutes. The full plan starts ${pretty(START)}.</p>`
       : day.course && !enough ? `<p>A class day, so the terms are all you need. No class today? Do all three.</p>`
       : enough ? `<p>${wrapUp(all, day)}</p>` : ''}
     ${next >= 0 && day.steps.some(s => s.min) ? button('start', enough ? `Keep going: ${lower(stepName(day.steps[next]))}` : `${next ? 'Continue' : 'Start'}: ${lower(stepName(day.steps[next]))}, ${day.steps[next].min} min`, enough ? 'plain' : 'main', next) : ''}
@@ -50,7 +47,7 @@ function todayView() {
         <button data-do="start" data-arg="${i}"><b>${esc(stepName(s))}</b><i>${done[i] ? 'Done' : s.min ? s.min + ' min' : ''}${day.course && i && !done[i] ? ', optional' : ''}</i>
         <span>${esc(s.kind === 'procedure' ? 'Read it, then explain it aloud in Spanish and in English.' : s.text)}</span></button>
       </li>`).join('')}</ol>
-    ${day.course || classDoc(all) && !trying() ? hoursRow(all) : ''}
+    ${day.course || classDoc(all) ? hoursRow(all) : ''}
     ${button('ladderlog', 'Log a LadderStar round', 'plain')}
     <p>${button('days', 'See every day', 'quiet')}</p>
   </section>`;
@@ -120,7 +117,7 @@ function finishTool(result) {
 function finishStep(extra = {}) {
   const r = S.run, at = Date.now(), min = Math.round((r.sec + (r.away || 0)) / 6) / 10, clean = o => JSON.parse(JSON.stringify(o));
   const doc = clean({ type: r.i == null ? 'extra' : 'step', day: r.day, i: r.i ?? undefined, kind: r.kind, min, at, cards: r.marks, results: r.results.length ? r.results : undefined, ...extra });
-  saveStep(r.i == null ? 'extra-' + at : stepId(r.day, r.i), doc);
+  Store.save(r.i == null ? 'extra-' + at : stepId(r.day, r.i), doc);
   go({ run: { ...r, phase: 'end', ...extra } });
 }
 
@@ -134,7 +131,7 @@ const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(
 function termsView(r) {
   if (r.phase === 'learn') {
     const set = PLAN.sets[r.set - 1];
-    return `<h1>${esc(set.title[0].toUpperCase() + set.title.slice(1))}</h1><p>Say each one aloud in both languages, in a full sentence.</p>
+    return `<h1>${esc(set.title[0].toUpperCase() + set.title.slice(1))}</h1><p>Say each one aloud in both languages, in a full sentence.</p>${NOSOUND}
     <ul class="six">${set.terms.map(([en, es]) => `<li><b>${esc(en)}</b><span lang="es">${esc(es)}</span>${button('say', 'Hear it', 'small', es)}</li>`).join('')}</ul>
     ${button('quiz', `Quiz me on ${plural(r.cards.length, 'card')}`, 'main')}`;
   }
@@ -145,6 +142,7 @@ function termsView(r) {
     : `<p>Say it aloud in ${c.flip ? 'English' : 'Spanish'}, then check.</p>${button('phase', 'Show the answer', 'main', 'show')}`}</div>`;
 }
 
+const NOSOUND = '<p>No sound? Turn off silent mode and turn the volume up.</p>';
 const CHECK = { '2027-01-01': 'Worth checking: a 2025 change in North Carolina law may have ended the written promise to appear. The courts’ page still described it on December 22, 2026.' };
 function procedureView(r, step) {
   const text = `<p class="big read">${esc(step.text)}</p>${CHECK[r.day] ? `<p class="note">${CHECK[r.day]}</p>` : ''}`;
@@ -216,7 +214,7 @@ function scriptView(r, t) {
       ${Voice.missing(from) ? `<p class="note">This device has no ${from === 'en' ? 'English' : 'Spanish'} voice. Record the script with your phone’s recorder, or read the line once and cover it.</p>` : ''}
       ${r.heard && Recorder.works && !S.noMic ? button('record', Recorder.live ? 'Stop recording' : 'Record my answer', Recorder.live ? 'small live' : 'small') : ''}
     </div>
-    <div class="foot">${!r.heard && !r.at ? `<p>${mock ? 'As on the exam, you get two repeats in all. Keep your phone’s recorder running on another device, if you have one, so you can score this on Monday.' : 'No sound? Turn off silent mode.'}${S.noMic ? ' Recording isn’t available here, so use Voice Memos if you want to hear yourself.' : ''}</p>` : ''}
+    <div class="foot">${!r.heard && !r.at ? `<p>${mock ? 'As on the exam, you get two repeats in all. Keep your phone’s recorder running on another device, if you have one, so you can score this on Monday.' : 'No sound? Turn off silent mode and turn the volume up.'}${S.noMic ? ' Recording isn’t available here, so use Voice Memos if you want to hear yourself.' : ''}</p>` : ''}
     ${mock ? button('nextline', last ? 'Finish' : 'Next line', 'main') : button('reveal', 'Show the words', r.heard ? 'main' : 'plain')}</div>`;
   }
   const missed = r.missed[r.lines[r.at]] || []; let k = -1;
@@ -240,7 +238,7 @@ function play() {
   const r = S.run, [who, line] = PLAN.scripts[r.now.n - 1].lines[r.lines[r.at]];
   if (r.heard) { if (r.now.mode === 'mock' && r.repeats >= 2) return; r.repeats++; }
   r.heard = true; keep(); draw();
-  Voice.say(plain(line), who === 'Q' ? 'en' : 'es');
+  Voice.say(plain(line), who === 'Q' ? 'en' : 'es', $('.play'));
 }
 
 /* After each step ---------------------------------------------------------- */
@@ -295,7 +293,7 @@ function progressView() {
     ${others.length ? `<ul class="log">${others.slice(-12).reverse().map(r => `<li><b>${short(r.day)}</b><span>${esc(r.title)}</span><i>${r.t === 'clips' ? `${r.right} of ${r.of} right` : `${r.left} left out, ${r.added} added, ${r.changed} changed`}${r.speed ? `, ${esc(lower(r.speed))} speed` : ''}${r.fix ? `. To fix: ${esc(r.fix)}` : ''}</i></li>`).join('')}</ul>` : '<p>Your counts from each recording show up here.</p>'}
 
     <h2>Days</h2>
-    <p>${trying() ? `Your plan starts ${pretty(FIRST)}.` : `You practised on ${did} of ${plural(past.length, 'day')} so far, ${plural(minutes(all), 'minute')} in all.`}</p>
+    <p>You practised on ${did} of ${plural(past.length, 'day')} so far, ${plural(minutes(all), 'minute')} in all.</p>
     <div class="grid">${PLAN.days.map(d => `<button class="${dayState(all, d)} ${d.date === iso() ? 'now' : ''}" data-do="day" data-arg="${d.date}" aria-label="${pretty(d.date)}, ${{ full: 'done', course: 'terms done', part: 'started' }[dayState(all, d)] || 'not done'}">${local(d.date).getDate()}</button>`).join('')}</div>
 
     <p class="fine">Everything here comes from your own marks. It isn’t an exam score, and it can’t tell you whether you’ll pass. The details to listen for were picked for this app, not by exam raters, and the Spanish terms haven’t been checked against a court glossary.</p>
@@ -320,7 +318,7 @@ function hoursRow(all) {
   const c = classDoc(all), mins = hoursOf(all).reduce((n, h) => n + h.min, 0), now = hoursOf(all).filter(h => h.day === iso()).reduce((n, h) => n + h.min, 0);
   if (!c) return `<p class="note">Taking a class? ${button('tab', 'Add it', 'link', 'class')} and log your hours here.</p>`;
   const left = Math.max(0, c.hours * 60 - mins), days = c.by ? Math.round((local(c.by) - local(iso())) / 864e5) + 1 : 0, h = m => `${Math.round(m / 6) / 10} h`;
-  return `<div class="hours"><h2>${esc(c.name)}</h2><p>${h(mins)} of ${c.hours} h done${now ? `, ${h(now)} today` : ''}.${left && days > 0 && iso() >= FIRST ? ` ${h(left / days)} a day gets you there by ${short(c.by)}.` : !left ? ' That’s all of it.' : ''}</p>
+  return `<div class="hours"><h2>${esc(c.name)}</h2><p>${h(mins)} of ${c.hours} h done${now ? `, ${h(now)} today` : ''}.${left && days > 0 && iso() >= START ? ` ${h(left / days)} a day gets you there by ${short(c.by)}.` : !left ? ' That’s all of it.' : ''}</p>
   ${bar([[Math.min(mins, c.hours * 60), 'a']], c.hours * 60)}<div class="three">${[[30, '+30 min'], [60, '+1 h']].map(([m, l]) => button('hours', l, 'plain', m)).join('')}${button('unhours', 'Undo', 'quiet')}</div></div>`;
 }
 
@@ -352,7 +350,7 @@ const acts = {
   tab: t => go({ tab: t, date: null }), today: () => go({ tab: 'today', date: null }), days: () => go({ tab: 'days' }), day: d => go({ tab: 'today', date: d }),
   start: i => start(+i), leave() { Voice.hush(); Recorder.stop(); Recorder.clear(); go({ run: null, said: '' }); },
   phase: p => { S.run.phase = p; S.run.peek = false; go({}); }, peek() { S.run.peek = !S.run.peek; go({}); },
-  say: text => Voice.say(text, 'es'),
+  say: (text, el) => Voice.say(text, 'es', el),
   quiz() { S.run.phase = 'ask'; go({}); },
   card(right) {
     const r = S.run, c = r.cards[r.at];
@@ -423,7 +421,7 @@ const acts = {
 let hide;
 function say(text, undo) {
   S.undo = undo; clearTimeout(hide); $('#toast').innerHTML = text ? `<span>${esc(text)}</span>${undo ? button('undo', 'Undo', 'link') : ''}` : '';
-  hide = setTimeout(() => $('#toast').innerHTML = '', undo ? 8000 : 3000);
+  hide = setTimeout(() => $('#toast').innerHTML = '', undo || text.length > 60 ? 8000 : 3000);
 }
 
 const typing = () => /INPUT|TEXTAREA/.test(document.activeElement?.tagName);
@@ -460,6 +458,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && S.
 
 // A saved change from another device redraws the page, but never under someone's typing or in the middle of a line.
 Store.changed = () => { if (typing()) S.stale = true; else if (!S.run) draw(); else if ($('#saving')) $('#saving').textContent = SAVING[Store.state] || ''; };
-if (S.run && S.run.i != null && !dayOf(S.run.day)) S.run = null;
+if (S.run && S.run.i != null && (!dayOf(S.run.day) || S.run.day > iso())) S.run = null;
+Voice.failed = () => say('Your phone’s voice didn’t start. Close the app fully, open it again and try once more.');
 draw(); Store.open();
 if (HOME && location.protocol === 'https:') navigator.serviceWorker?.register('sw.js').catch(() => {});

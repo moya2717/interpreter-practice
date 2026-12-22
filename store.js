@@ -6,10 +6,10 @@ const Local = {
 };
 
 const Store = {
-  saved: {}, waiting: Local.get('waiting') || {}, trial: {}, state: 'opening', changed() {},
+  saved: {}, waiting: Local.get('waiting') || {}, state: 'opening', changed() {},
 
   all() {
-    const docs = { ...this.saved, ...this.trial };
+    const docs = { ...this.saved };
     for (const [id, d] of Object.entries(this.waiting)) d ? docs[id] = d : delete docs[id];
     return docs;
   },

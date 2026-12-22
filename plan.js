@@ -2,6 +2,192 @@
 const PLAN = {
  "days": [
   {
+   "date": "2026-12-22",
+   "title": "People in court, four quick lines",
+   "week": "Warm-up: about 8 minutes a day",
+   "course": false,
+   "small": true,
+   "steps": [
+    {
+     "name": "Terms",
+     "min": 5,
+     "text": "Set 1, people in court.",
+     "kind": "terms",
+     "cards": {
+      "sets": [
+       1
+      ],
+      "review": []
+     }
+    },
+    {
+     "name": "Drill",
+     "min": 3,
+     "kind": "drill",
+     "text": "Hear a line, interpret it aloud, then check what you kept.",
+     "tools": [
+      {
+       "t": "script",
+       "n": 7,
+       "mode": "interpret",
+       "pick": "lines1-4"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "date": "2026-12-23",
+   "title": "The courtroom, the interpreter’s job",
+   "week": "Warm-up: about 8 minutes a day",
+   "course": false,
+   "small": true,
+   "steps": [
+    {
+     "name": "Terms",
+     "min": 5,
+     "text": "Set 2, the courtroom.",
+     "kind": "terms",
+     "cards": {
+      "sets": [
+       2
+      ],
+      "review": []
+     }
+    },
+    {
+     "name": "Procedure",
+     "min": 3,
+     "text": "The interpreter says everything that was said, with nothing added, left out or changed. You speak as the person who is speaking. So “lo vi” becomes “I saw him”, never “she says she saw him”.",
+     "kind": "procedure"
+    }
+   ]
+  },
+  {
+   "date": "2026-12-24",
+   "title": "Kinds of offenses, four quick lines",
+   "week": "Warm-up: about 8 minutes a day",
+   "course": false,
+   "small": true,
+   "steps": [
+    {
+     "name": "Terms",
+     "min": 5,
+     "text": "Set 3, kinds of offenses.",
+     "kind": "terms",
+     "cards": {
+      "sets": [
+       3
+      ],
+      "review": []
+     }
+    },
+    {
+     "name": "Drill",
+     "min": 3,
+     "kind": "drill",
+     "text": "Hear a line, interpret it aloud, then check what you kept.",
+     "tools": [
+      {
+       "t": "script",
+       "n": 7,
+       "mode": "interpret",
+       "pick": "lines5-8"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "date": "2026-12-25",
+   "title": "Arrest, the path of a case",
+   "week": "Warm-up: about 8 minutes a day",
+   "course": false,
+   "small": true,
+   "steps": [
+    {
+     "name": "Terms",
+     "min": 5,
+     "text": "Set 4, arrest.",
+     "kind": "terms",
+     "cards": {
+      "sets": [
+       4
+      ],
+      "review": []
+     }
+    },
+    {
+     "name": "Procedure",
+     "min": 3,
+     "text": "Most criminal cases follow the same path: a charge, a first appearance, then a plea or a trial. The State can also dismiss the charge along the way. After a guilty plea or a guilty verdict comes the sentence.",
+     "kind": "procedure"
+    }
+   ]
+  },
+  {
+   "date": "2026-12-26",
+   "title": "Bond and release, four quick lines",
+   "week": "Warm-up: about 8 minutes a day",
+   "course": false,
+   "small": true,
+   "steps": [
+    {
+     "name": "Terms",
+     "min": 5,
+     "text": "Set 5, bond and release.",
+     "kind": "terms",
+     "cards": {
+      "sets": [
+       5
+      ],
+      "review": []
+     }
+    },
+    {
+     "name": "Drill",
+     "min": 3,
+     "kind": "drill",
+     "text": "Hear a line, interpret it aloud, then check what you kept.",
+     "tools": [
+      {
+       "t": "script",
+       "n": 7,
+       "mode": "interpret",
+       "pick": "lines9-12"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "date": "2026-12-27",
+   "title": "First appearance and rights, asking the judge",
+   "week": "Warm-up: about 8 minutes a day",
+   "course": false,
+   "small": true,
+   "steps": [
+    {
+     "name": "Terms",
+     "min": 5,
+     "text": "Set 6, first appearance and rights.",
+     "kind": "terms",
+     "cards": {
+      "sets": [
+       6
+      ],
+      "review": []
+     }
+    },
+    {
+     "name": "Procedure",
+     "min": 3,
+     "text": "If you didn’t hear or understand something, ask the judge for permission to clear it up. Call yourself “the interpreter”, so nobody takes your words for the witness’s: “The interpreter requests a repetition.”",
+     "kind": "procedure"
+    }
+   ]
+  },
+  {
    "date": "2026-12-28",
    "title": "People in court, consecutive baseline",
    "week": "Week 1: arrest to first appearance",
@@ -3272,6 +3458,60 @@ const PLAN = {
     [
      "A",
      "Porque estaba {m:muy nervioso} y {m:el oficial} me preguntó de {m:la ropa}, {h:no de la cara}. Cuando vi la foto {m:me acordé luego luego}. {m:Si me está preguntando} si {m:estoy inventando} lo de {m:la cicatriz}, la respuesta {h:es no}."
+    ]
+   ]
+  },
+  {
+   "n": 7,
+   "title": "the scratched car",
+   "lines": [
+    [
+     "Q",
+     "{m:What kind of work} do you {m:do}?"
+    ],
+    [
+     "A",
+     "Soy {m:cocinero} en {p:un restaurante} desde hace {n:cuatro años}."
+    ],
+    [
+     "Q",
+     "{m:What time} did you {m:leave work} on {n:Friday}?"
+    ],
+    [
+     "A",
+     "Salí {n:a las diez}, {h:como siempre}."
+    ],
+    [
+     "Q",
+     "{m:Where} was {m:your car} {m:parked}?"
+    ],
+    [
+     "A",
+     "Estaba {p:detrás del restaurante}, {m:junto a la cerca}."
+    ],
+    [
+     "Q",
+     "Did you {m:see anyone} {m:near the car}?"
+    ],
+    [
+     "A",
+     "{h:No vi a nadie}, pero {m:oí un golpe}."
+    ],
+    [
+     "Q",
+     "{m:What} did you do {m:after} you {m:heard the noise}?"
+    ],
+    [
+     "A",
+     "{m:Corrí al carro} y vi {m:la puerta rayada}."
+    ],
+    [
+     "Q",
+     "{h:About} {m:how much} did {m:the repair} cost?"
+    ],
+    [
+     "A",
+     "Me costó {h:casi} {n:seiscientos dólares}, {h:sin contar} {m:la pintura}."
     ]
    ]
   }
