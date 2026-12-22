@@ -142,7 +142,7 @@ function termsView(r) {
     : `<p>Say it aloud in ${c.flip ? 'English' : 'Spanish'}, then check.</p>${button('phase', 'Show the answer', 'main', 'show')}`}</div>`;
 }
 
-const NOSOUND = '<p>No sound? Turn off silent mode and turn the volume up.</p>';
+const NOSOUND = '<p>No sound? Turn the volume up.</p>';
 const CHECK = { '2027-01-01': 'Worth checking: a 2025 change in North Carolina law may have ended the written promise to appear. The courts’ page still described it on December 22, 2026.' };
 function procedureView(r, step) {
   const text = `<p class="big read">${esc(step.text)}</p>${CHECK[r.day] ? `<p class="note">${CHECK[r.day]}</p>` : ''}`;
@@ -211,10 +211,10 @@ function scriptView(r, t) {
     return `${top}<div class="card hear">
       ${button('play', r.heard ? (mock ? `Repeat, ${2 - r.repeats} left` : 'Play it again') : 'Play the line', 'play', r.heard && spent ? 'no' : '')}
       <p class="big">${same ? `Retell it in ${into}, without notes.` : t.mode === 'other' ? `Retell it in ${into}, without notes.` : `Interpret it into ${into}.`}</p>
-      ${Voice.missing(from) ? `<p class="note">This device has no ${from === 'en' ? 'English' : 'Spanish'} voice. Record the script with your phone’s recorder, or read the line once and cover it.</p>` : ''}
+      ${Voice.missing(from) && !Voice.recorded ? `<p class="note">This device has no ${from === 'en' ? 'English' : 'Spanish'} voice. Record the script with your phone’s recorder, or read the line once and cover it.</p>` : ''}
       ${r.heard && Recorder.works && !S.noMic ? button('record', Recorder.live ? 'Stop recording' : 'Record my answer', Recorder.live ? 'small live' : 'small') : ''}
     </div>
-    <div class="foot">${!r.heard && !r.at ? `<p>${mock ? 'As on the exam, you get two repeats in all. Keep your phone’s recorder running on another device, if you have one, so you can score this on Monday.' : 'No sound? Turn off silent mode and turn the volume up.'}${S.noMic ? ' Recording isn’t available here, so use Voice Memos if you want to hear yourself.' : ''}</p>` : ''}
+    <div class="foot">${!r.heard && !r.at ? `<p>${mock ? 'As on the exam, you get two repeats in all. Keep your phone’s recorder running on another device, if you have one, so you can score this on Monday.' : 'No sound? Turn the volume up.'}${S.noMic ? ' Recording isn’t available here, so use Voice Memos if you want to hear yourself.' : ''}</p>` : ''}
     ${mock ? button('nextline', last ? 'Finish' : 'Next line', 'main') : button('reveal', 'Show the words', r.heard ? 'main' : 'plain')}</div>`;
   }
   const missed = r.missed[r.lines[r.at]] || []; let k = -1;
@@ -298,6 +298,8 @@ function progressView() {
 
     <p class="fine">Everything here comes from your own marks. It isn’t an exam score, and it can’t tell you whether you’ll pass. The details to listen for were picked for this app, not by exam raters, and the Spanish terms haven’t been checked against a court glossary.</p>
     <h2>Voice</h2>
+    <div class="two">${[['recorded', 'Recorded'], ['phone', 'Phone’s voice']].map(([v, l]) => button('voice', l, Voice.recorded === (v === 'recorded') ? 'on' : 'plain', v)).join('')}</div>
+    <p>Recordings play with your phone on silent. The phone’s voice may sound more natural, but silent mode mutes it.</p>
     <div class="three">${[[.85, 'Slower'], [1, 'Normal'], [1.15, 'Faster']].map(([v, l]) => button('speed', l, Voice.speed === v ? 'on' : 'plain', v)).join('')}</div>
     <h2>Backup</h2>
     <p>${HOME ? 'Your entries live only on this phone, so copy them somewhere safe now and then.' : 'Copy your entries to keep a spare, or to move them to another version of this app.'}</p>
@@ -390,7 +392,8 @@ const acts = {
     const h = termHistory(docs()), cards = shuffle(allTerms(docs()).filter(t => termState(h[t.key]) === 'missed')).map((t, i) => ({ ...t, flip: i % 2 }));
     go({ run: { day: today().date, i: null, kind: 'terms', phase: 'ask', sec: 0, results: [], cards, at: 0, marks: {} } });
   },
-  speed(v) { Voice.speed = +v; Local.set('speed', +v); draw(); Voice.say('Buenos días. ¿Me escucha bien?', 'es'); },
+  voice(v) { Voice.recorded = v !== 'phone'; Local.set('voice', v); draw(); Voice.say('el juez, la jueza', 'es'); },
+  speed(v) { Voice.speed = +v; Local.set('speed', +v); draw(); Voice.say('el juez, la jueza', 'es'); },
   copy(_, el) { navigator.clipboard.writeText(JSON.stringify(docs(), null, 1)).then(() => el.textContent = 'Copied', () => el.textContent = 'Copying isn’t allowed here'); },
 
   restore() {

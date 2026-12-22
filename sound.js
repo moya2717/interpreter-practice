@@ -1,5 +1,8 @@
-// The phone's own voices read the scripts, and the phone's own microphone records you. Nothing leaves the device.
+// Recordings read the terms and scripts, because an iPhone plays those even on silent. The phone's own voices do the rest,
+// or everything if you prefer them. The phone's own microphone records you, and nothing leaves the device.
 const Voice = {
+  clips: {}, player: new Audio(), recorded: Local.get('voice') !== 'phone',
+  async load() { try { this.clips = await (await fetch('say.json')).json(); } catch {} },
   works: 'speechSynthesis' in window, speed: Local.get('speed') || 1,
   best(lang) {
     const all = speechSynthesis.getVoices().filter(v => v.lang.replace('_', '-').toLowerCase().startsWith(lang));
@@ -9,6 +12,19 @@ const Voice = {
   missing(lang) { return !this.works || speechSynthesis.getVoices().length > 0 && !this.best(lang); },
   // The button that asked stays lit while the voice is really speaking.
   say(text, lang, el) {
+    const clip = this.recorded && this.clips[`${lang}:${text}`];
+    clip ? this.play(clip, el, () => this.speak(text, lang, el)) : this.speak(text, lang, el);
+  },
+  play(clip, el, otherwise) {
+    this.hush();
+    const p = this.player, mine = this.last = {};
+    URL.revokeObjectURL(p.src);
+    p.src = URL.createObjectURL(new Blob([Uint8Array.from(atob(clip), c => c.charCodeAt(0))], { type: 'audio/mpeg' }));
+    p.defaultPlaybackRate = p.playbackRate = this.speed;
+    p.onended = () => this.last === mine && this.hush();
+    p.play().then(() => { if (this.last === mine) (this.lit = el)?.classList.add('speaking'); }, () => this.last === mine && otherwise());
+  },
+  speak(text, lang, el) {
     if (!this.works) return this.failed();
     const busy = speechSynthesis.speaking || speechSynthesis.pending;
     this.hush();
@@ -28,11 +44,12 @@ const Voice = {
     busy ? this.wait = setTimeout(() => speak(voice), 100) : speak(voice);
   },
   hush() {
-    this.last = null; clearTimeout(this.wait); this.lit?.classList.remove('speaking'); this.lit = null;
+    this.last = null; clearTimeout(this.wait); this.player.pause(); this.lit?.classList.remove('speaking'); this.lit = null;
     if (this.works && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel();
   },
   failed() {},
 };
+Voice.load();
 if (Voice.works) speechSynthesis.getVoices(); // iPhones load the list only once asked
 
 const Recorder = {
