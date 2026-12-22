@@ -37,6 +37,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .stack{display:grid;gap:10px;margin-top:20px}.stack button{text-align:left;min-height:58px}
 .chips{display:flex;flex:none;flex-wrap:wrap;align-items:flex-start;gap:8px;margin-bottom:14px}.chips button{border-radius:99px;min-height:44px;padding:8px 16px}
 
+section>:is(.two,.three)+p{margin-top:12px}
+
 /* Lists sit on cards */
 .steps,.six,.notes,.log,.rows,.days,.hours{background:var(--card);border-radius:20px;padding:4px 18px}
 :is(.steps,.six,.notes,.log,.days) li+li{border-top:1px solid var(--line)}
