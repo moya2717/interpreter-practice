@@ -68,14 +68,14 @@ const tape = file => ({
     if (this.sound || this.state === 'loading') return;
     this.state = 'loading';
     try { const got = await fetch(file); if (!got.ok) throw got.status; this.sound = await got.arrayBuffer(); this.state = 'ready'; } catch { this.state = 'failed'; }
-    if (['intro', 'meet', 'ready', 'marks'].includes(S.run?.phase)) draw();
+    if (['intro', 'meet', 'ready', 'setup', 'marks'].includes(S.run?.phase)) draw();
   },
   play(cuts, speed, more) { Voice.start(new Blob(cuts.map(([from, to]) => this.sound.slice(from, to)), { type: 'audio/mpeg' }), speed, more); },
 });
 if (Voice.works) speechSynthesis.getVoices(); // iPhones load the list only once asked
 
 const Recorder = {
-  works: !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder), url: null, live: false,
+  works: !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder), url: null, blob: null, live: false,
   async start() {
     this.clear();
     const mic = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -83,10 +83,11 @@ const Recorder = {
     rec.ondataavailable = e => parts.push(e.data);
     this.finished = new Promise(ok => rec.onstop = () => {
       mic.getTracks().forEach(t => t.stop());
-      this.url = URL.createObjectURL(new Blob(parts, { type: rec.mimeType })); ok();
+      this.url = URL.createObjectURL(this.blob = new Blob(parts, { type: rec.mimeType })); ok();
     });
-    rec.start(); this.live = true;
+    rec.onstart = () => this.began = performance.now();
+    rec.start(); this.began = performance.now(); this.live = true;
   },
   async stop() { if (!this.live) return; this.live = false; this.rec.stop(); await this.finished; },
-  clear() { if (this.url) URL.revokeObjectURL(this.url); this.url = null; },
+  clear() { if (this.url) URL.revokeObjectURL(this.url); this.url = this.blob = null; },
 };

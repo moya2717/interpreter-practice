@@ -21,3 +21,4 @@ const ALIENS = {
       <g class="eyes"><circle cx="60" cy="80" r="13" fill="#fff"/><circle cx="102" cy="78" r="17" fill="#fff"/><circle cx="62" cy="82" r="5.5" fill="#06281d"/><circle cx="100" cy="80" r="7" fill="#06281d"/></g><path class="talk" d="M62 106q18 22 38 0-18 6-38 0z" fill="#06281d"/>` },
 };
 const face = art => `<svg class="face" viewBox="0 0 160 160" aria-hidden="true">${art}</svg>`;
+const PODIUM = `<svg class="podium" viewBox="0 0 160 160" aria-hidden="true"><circle cx="80" cy="42" r="21" class="skin"/><path class="hair" d="M59 40c-2-26 44-28 43 0-10-3-20-8-25-12-4 6-10 10-18 12z"/><path class="coat" d="M42 106c0-26 16-38 38-38s38 12 38 38z"/><path class="tie" d="M80 68l-6 8 6 26 6-26z"/><path class="desk" d="M30 100h100l-8 54H38z"/><path class="wave" d="M132 30q10 12 0 24M143 22q17 20 0 40"/></svg>`;

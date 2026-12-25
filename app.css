@@ -106,6 +106,14 @@ input,textarea{width:100%;font:inherit;color:var(--ink);background:var(--card);b
 @media(prefers-reduced-motion:reduce){.speaking :is(.talk,.face){animation:none}}
 .meter{display:flex;align-items:center;gap:5px;margin:0 0 10px}.meter b{margin-right:6px;font-size:15px}.meter i{flex:1;max-width:30px;height:12px;border-radius:99px;background:var(--line)}.meter .lit{background:var(--blue)}.meter .new{animation:pop .5s ease-out 2}.meter .new:not(.lit){background:var(--coral)}@keyframes pop{50%{transform:scale(1.35,1.8)}}
 
+/* Simultaneous */
+.podium .skin{fill:var(--mid)}.podium .hair,.podium .coat{fill:var(--ink)}.podium .tie{fill:var(--coral)}.podium .desk{fill:var(--blue)}.podium .wave{fill:none;stroke:var(--blue-ink);stroke-width:6;stroke-linecap:round}
+.cases{margin-top:4px}.cases button{background:var(--card);border:2px solid transparent;font-weight:400;padding:12px 16px}.cases b,.cases span{display:block}.cases span{color:var(--soft);font-size:15px}.cases [aria-pressed=true]{border-color:var(--blue);background:var(--tint)}
+.court{min-height:180px}.caption{font-size:21px;line-height:1.5;text-align:start;align-self:stretch;color:var(--soft);margin:0;min-height:6em}.caption b{color:var(--ink);background:var(--tint);border-radius:6px;padding:1px 0;box-shadow:4px 0 var(--tint),-4px 0 var(--tint)}
+.cue{width:100%;min-height:112px;border-radius:24px;background:var(--card);color:var(--soft);font-weight:500;margin-bottom:6px}.cue.on{background:var(--blue);color:#fff}.cue b{display:block;font-size:24px;line-height:1.25;margin-top:4px}.tall{min-height:88px;margin-bottom:10px;font-size:22px}
+.es{color:var(--coral)}.said{background:var(--card);border-radius:20px;padding:14px 18px;margin-bottom:10px}.said p{margin:0 0 6px}.said [lang=en]{color:var(--soft);font-size:16px}.said [lang=es]{font-size:19px;line-height:1.7;color:var(--coral)}
+.lag{display:block;width:100%;height:auto;background:var(--card);border-radius:20px;padding:8px 6px;overflow:visible}.lag text{font-size:12px;fill:var(--soft)}.lag .band{fill:var(--tint)}.lag .zero{stroke:var(--line);stroke-width:1.5}.lag .run{fill:none;stroke:var(--mid);stroke-width:2;stroke-linejoin:round}.lag circle{fill:var(--coral);stroke:var(--card);stroke-width:2}.lag .in{fill:var(--blue)}.lag .gap{stroke:var(--soft);stroke-width:2;stroke-linecap:round}
+
 /* Progress */
 .fig{font-size:48px;line-height:1;font-weight:700;letter-spacing:-.03em;margin-right:4px}
 .bar{display:flex;gap:2px;height:12px;background:var(--line);border-radius:99px;overflow:hidden;margin:6px 0 12px}.bar i{display:block;height:100%}

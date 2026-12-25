@@ -15,7 +15,7 @@ const segments = line => line.split(/(\{\w[^}]*\})/).filter(Boolean).map(s => {
 });
 const plain = line => segments(line).map(s => s.text).join('');
 // A line of a witness script or of a game's story, by its place in it.
-const scriptOf = n => PLAN.scripts[n - 1] || SCENES.find(s => s.id === n);
+const scriptOf = n => PLAN.scripts[n - 1] || [...SCENES, ...COURT.parts].find(s => s.id === n);
 function lineOf(n, i) { const s = scriptOf(n); return s?.lines[i] && { who: s.lines[i][0], text: s.lines[i][1], answer: s.answers[i] }; }
 // The answer line, cut the same way. Each detail keeps its number from the original, whatever order it comes in.
 const answerParts = line => line.split(/(\{\d+:[^}]*\})/).filter(Boolean).map(s => {

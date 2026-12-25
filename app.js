@@ -102,6 +102,7 @@ function deck({ sets, review = [], flagged }) {
 }
 
 function openTool(tool) {
+  if (tool.t === 'sim') return simTool();
   if (tool.t === 'weakest') {
     const part = weakest(docs(), tool.mock), n = tool.mock === 1 ? 5 : 6;
     if (!part) return { phase: 'ask' };
@@ -205,6 +206,7 @@ function drillView(r, step) {
   const t = r.now, words = step.text ? `<details><summary>What the plan says</summary><p>${esc(step.text)}</p></details>` : '';
   if (r.phase === 'ask') return `<h1>Which part was hardest in the mock exam?</h1><p>You haven’t marked it yet, so pick one to practise now.</p>${partButtons('weaknow')}`;
   if (t.t === 'script') return scriptView(r, t);
+  if (t.t === 'sim') return simView(r);
   if (t.t === 'clips') return `<h1>${esc(t.title)}</h1><p>Play each clip once, interpret it aloud, then check it. How many did you get fully right?</p>${link(t.link)}
     <div class="pick">${Array.from({ length: t.of + 1 }, (_, n) => button('clips', n, 'plain', n)).join('')}</div>${words}`;
   if (t.t === 'ladder') return ladderView(r) + words;
@@ -227,6 +229,7 @@ function ladderView(r) {
   ${last ? `<p class="note">Last time you wanted to fix this: ${esc(last.fix)}</p>` : ''}
   <p>${r.skill === 'sim' ? 'Choose Courtroom, from English into Español, like the exam.' : 'Choose Courtroom, and switch direction from one round to the next.'} Then come back and copy what matters from its review.</p>
   ${link(r.skill === 'sim' ? 'ladder' : 'laddercons')}
+  ${r.skill === 'sim' ? `<p>${button('simhere', 'Practise here instead', 'plain')}</p><p class="count">Here you pick the case and speed, and your décalage is timed. LadderStar listens to you and writes its own review, which this app can’t do.</p>` : ''}
   <h3>Speaker speed</h3>${choices('pace', ['Slowest', 'Slow', 'Regular', 'Fast'].map(x => [x, x]), r.speed)}
   <h3>Minutes practised</h3>${choices('mins', [5, 10, 15, 20, 30].map(x => [x, x]), r.mins)}
   <h3>Slips in the review</h3>${counters(r)}
@@ -297,9 +300,9 @@ function play() {
 
 function endView(r, day) {
   const next = r.i == null ? -1 : day.steps.findIndex((s, i) => i > r.i && !docs()[stepId(day.date, i)]), rest = day?.course && next > 0;
-  const say = r.kind === 'terms' ? termsResult(r) : r.results.length ? r.results.map(resultText).join('') : r.kind === 'procedure'
+  const say = r.kind === 'terms' ? termsResult(r) : r.results.some(x => x.mode === 'sim') ? simEnd(r.results.filter(x => x.mode === 'sim')) : r.results.length ? r.results.map(resultText).join('') : r.kind === 'procedure'
     ? `<h1>${{ clear: 'You know this one.', peek: 'Almost there.', notyet: 'It will come back.' }[r.recall]}</h1><p>Try it once more in your own words before bed. It takes a minute.</p>` : '<h1>Done.</h1>';
-  if (r.results[0]?.mode === 'scene') return say;
+  if (r.results[0]?.mode === 'scene' || r.i == null && r.results[0]?.mode === 'sim') return say;
   return `${say}<div class="foot">${next < 0 ? button('leave', 'Finish', 'main') : rest
     ? `<p>That’s all you need on a class day.</p><div class="two">${button('start', 'Keep going', 'plain', next)}${button('leave', 'Finish', 'main')}</div>`
     : button('start', `Next: ${lower(stepName(day.steps[next]))}, ${day.steps[next].min} min`, 'main', next)}</div>`;
@@ -327,7 +330,7 @@ const bar = (parts, total) => `<div class="bar">${parts.map(([n, cls]) => n ? `<
 function progressView() {
   const all = docs(), h = termHistory(all), terms = allTerms(all), count = { solid: 0, learning: 0, missed: 0, new: 0 }, tip = advice(all);
   terms.forEach(t => count[termState(h[t.key])]++);
-  const missed = terms.filter(t => termState(h[t.key]) === 'missed'), whole = wholeRuns(all), kinds = lostByKind(scriptRuns(all)).sort((a, b) => b.lost - a.lost), others = runs(all).filter(r => r.t === 'tally' || r.t === 'clips'), stars = ladder(all);
+  const missed = terms.filter(t => termState(h[t.key]) === 'missed'), whole = wholeRuns(all), kinds = lostByKind(scriptRuns(all).filter(r => r.mode !== 'sim')).sort((a, b) => b.lost - a.lost), others = runs(all).filter(r => r.t === 'tally' || r.t === 'clips'), stars = ladder(all);
   const past = PLAN.days.filter(d => d.date <= iso()), did = PLAN.days.filter(d => dayState(all, d)).length;
   return `<header class="pad"><h1>${tip ? esc(tip.head) : 'Your progress starts with your first session.'}</h1>
     <p>${tip ? esc(tip.body) : 'Finish an interpreting drill and this page will tell you what you lose most.'}</p></header>
@@ -343,6 +346,7 @@ function progressView() {
     ${kinds.length ? `<h3>What gets lost</h3><ul class="rows wide">${kinds.map(k => `<li><b>${KINDS[k.kind].name}</b>${bar([[k.lost, 'c']], k.of)}<i>${k.lost} of ${k.of}</i></li>`).join('')}</ul>` : ''}
 
     ${sceneStats(all)}
+    ${simStats(all)}
     ${lawyerStats(all)}
 
     <h2>Simultaneous, sight and LadderStar</h2>
@@ -408,7 +412,7 @@ function classView() {
 
 const take = (...ids) => { const v = ids.map(id => (S.form[id] || '').trim()); ids.forEach(id => delete S.form[id]); return v; };
 const acts = {
-  ...lawyerActs, ...sceneActs,
+  ...lawyerActs, ...sceneActs, ...simActs,
   tab: t => go({ tab: t, date: null }), today: () => go({ tab: 'today', date: null }), days: () => go({ tab: 'days' }), day: d => go({ tab: 'today', date: d === today().date ? null : d }),
   start: i => start(+i), leave() { if (S.run.kind === 'lawyer' && S.run.row && S.run.phase !== 'end') endRound(); Listen.cancel(); Voice.hush(); Recorder.stop(); Recorder.clear(); go({ run: null, said: '' }); },
   phase: p => { S.run.phase = p; S.run.peek = S.run.consent = S.run.dictate = false; go({}); }, peek() { S.run.peek = !S.run.peek; go({}); },
@@ -520,7 +524,7 @@ setInterval(() => {
 // Practising on another site counts too: the clock runs from the tap on its link until you're back, up to 40 minutes.
 document.addEventListener('click', e => { if (S.run && e.target.closest('[data-away]')) { S.run.out = Date.now(); keep(); } });
 const back = () => { const r = S.run; if (document.hidden || !r?.out || Date.now() - r.out < 5000) return; r.away = (r.away || 0) + Math.min(2400, (Date.now() - r.out) / 1000); r.out = 0; keep(); };
-document.addEventListener('visibilitychange', () => { if (S.run?.phase === 'talk') { Voice.hush(); S.run.phase = 'ready'; go({}); } }); // a call or another app cut the lawyer off
+document.addEventListener('visibilitychange', () => { if (S.run?.phase === 'talk') { Voice.hush(); Recorder.stop(); S.run.phase = 'ready'; go({}); } }); // a call or another app cut the lawyer off
 document.addEventListener('visibilitychange', back); addEventListener('pageshow', back);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.opened !== iso()) { S.opened = iso(); if (!S.run) go({ date: null }); } });
 
@@ -530,12 +534,14 @@ delete S.noListen; if (S.run) S.run.dictate = S.run.consent = false;
 if (S.run && S.run.i != null && (!dayOf(S.run.day) || S.run.day > iso())) S.run = null;
 Voice.loaded = () => document.querySelectorAll('[data-sound]').forEach(el => el.textContent = nosound());
 Voice.failed = () => say('Your phone’s voice didn’t start. Close the app fully, open it again and try once more.');
-if (S.run?.phase === 'talk') S.run.phase = 'ready';
+if (['talk', 'wait'].includes(S.run?.phase)) S.run.phase = 'ready';
+if (S.run?.phase === 'listen') S.run.phase = 'mark'; // the recording is gone after a restart
+if (S.run && isSim(S.run)) Court.load();
 if (S.run?.kind === 'lawyer') Lawyer.load();
 if (S.run && sceneOf(S.run)) SHOWS[sceneOf(S.run).kind].tape.load();
 draw(); Store.open();
 if (HOME && location.protocol === 'https:' && navigator.serviceWorker) {
   const updating = navigator.serviceWorker.controller; // a newer version shows at once and keeps your place, unless you're typing or recording
-  navigator.serviceWorker.addEventListener('controllerchange', () => updating && !typing() && !Recorder.live && !Recorder.url && !Listen.live && location.reload());
+  navigator.serviceWorker.addEventListener('controllerchange', () => updating && S.run?.phase !== 'talk' && !typing() && !Recorder.live && !Recorder.url && !Listen.live && location.reload());
   navigator.serviceWorker.register('sw.js').then(reg => document.addEventListener('visibilitychange', () => document.hidden || reg.update().catch(() => {})), () => {});
 }
