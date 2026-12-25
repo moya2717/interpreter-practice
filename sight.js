@@ -40,9 +40,9 @@ async function doneSight() {
 function speakUp() {
   const r = S.run, before = r.speech, whole = text => `${before} ${text || ''}`.trim(); if (partOf(r) === 'read') { r.aloud = Date.now(); scrollTo(0, 0); }
   const ended = () => { if (S.run !== r) return; keep(); r.leaving ? (r.phase = 'mark', settle(r)) : turnFoot(); };
-  Listen.start(wants(r), { limit: 2 * SIGHT * 1000, ready() { r.fresh = Date.now(); turnFoot(); }, hear(text) { r.speech = whole(text); r.fresh = Date.now(); light(r); }, done([text]) { r.speech = whole(text); ended(); }, fail: ended }); turnFoot(); light(r);
+  Listen.start(wants(r), { limit: 2 * SIGHT * 1000, changed() { r.fresh = Date.now(); turnFoot(); }, hear(text) { r.speech = whole(text); r.fresh = Date.now(); light(r); }, done([text]) { r.speech = whole(text); ended(); }, fail: ended }); turnFoot(); light(r);
 }
-const hushed = r => Date.now() - r.fresh > 8000, wordsIn = r => r.speech ? r.speech.split(' ').length : 0;
+const hushed = r => Listen.quiet || Date.now() - r.fresh > 8000, wordsIn = r => r.speech ? r.speech.split(' ').length : 0;
 function earOf(r) { // what the sign says, and how it looks
   if (partOf(r) === 'read') return ['off', 'Microphone off while you read.'];
   if (!Listen.live) return r.speech ? ['lost', 'The microphone stopped. I kept your words so far.'] : ['off', 'Not listening yet.'];

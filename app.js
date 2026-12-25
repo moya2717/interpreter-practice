@@ -166,8 +166,11 @@ function voiceAnswer(r) {
   if (r.consent) return `<div class="note"><p>Your phone turns what you say into text, and an iPhone may send the sound to Apple to do that. This app keeps your marks and the words you fix, never the sound.</p><div class="two">${button('listen', 'Turn it on', 'main', 'on')}${button('listen', 'Not now', 'plain', '')}</div></div>`;
   if (r.dictate) return `<div class="form"><label for="said">Tap the box, then the microphone on your keyboard. Switch it to ${wants(r) === 'es' ? 'Spanish' : 'English'} first.</label><textarea id="said" rows="2">${esc(S.form.said)}</textarea><div class="two">${button('typed', 'Check my answer', 'main')}${button('voice2', 'Listen instead', 'plain')}</div></div>`;
   if (r.check) { const sure = confirmRisky(r); return `<div class="note"><p>I heard this. Tap a word I got wrong.</p><p class="heard" lang="${wants(r)}">${saidWords(r)}</p>${r.fixing == null ? `${sure.ask}<div class="two">${button('again', 'Say it again', 'plain')}${button('marks', sure.yes, 'main')}</div>` : ''}</div>`; }
-  return `<div class="speak">${button('answer', !Listen.live ? r.silent ? 'Try again' : 'Answer by voice' : Listen.ready ? 'Done speaking' : 'Wait for the microphone', Listen.live ? 'live' : listening() ? 'main' : 'plain')}<p data-heard role="status">${Listen.live ? Listen.ready ? hasTrust(r) ? 'Go ahead, I’m listening. A short pause is fine.' : 'Go ahead, I’m listening. Take your time, pauses are fine.' : 'Turning it on…' : r.silent || ''}</p>${r.silent && !Listen.live ? button('dictate', 'Use the keyboard’s microphone', 'quiet') : ''}</div>`;
+  return `<div class="speak">${button('answer', !Listen.live ? r.silent ? 'Try again' : 'Answer by voice' : Listen.ready ? 'Done speaking' : 'Wait for the microphone', Listen.live ? 'live' : listening() ? 'main' : 'plain')}<p data-heard role="status">${Listen.live ? listeningNow(r) : r.silent || ''}</p>${r.silent && !Listen.live ? button('dictate', 'Use the keyboard’s microphone', 'quiet') : ''}</div>`;
 }
+const listeningNow = r => !Listen.ready ? 'Turning it on…'
+  : Listen.quiet ? `Take your time. Already speaking and no words here? ${button('relisten', 'Start the microphone again', 'small')}`
+  : `Go ahead, I’m listening. ${hasTrust(r) ? 'A short pause is fine.' : 'Take your time, pauses are fine.'}`;
 const hearing = r => Listen.live || r.check; // your answer isn't settled yet
 const wants = r => r.kind === 'terms' ? (r.cards[r.at].flip ? 'en' : 'es') : target(r, r.now).lang;
 
@@ -193,7 +196,7 @@ function answer() {
   Recorder.clear(); r.check = false;
   r.silent = '';
   Listen.start(wants(r), {
-    ready() { draw(); const run = Listen.run; setTimeout(() => S.run === r && Listen.run === run && Listen.deaf() && ($('[data-heard]').innerHTML = `I don’t hear anything yet. If you’re already speaking, ${button('relisten', 'start the microphone again', 'link')}`), 6000); },
+    changed: draw,
     hear: text => { const el = $('[data-heard]'); if (el) el.textContent = text; },
     done(guesses) { Local.set('listened', true); heardAnswer(guesses); },
     fail(why) {
@@ -330,7 +333,7 @@ function play() {
   r.heard = true; keep(); draw();
   const el = $('.play');
   if (!sound?.sound || !Voice.recorded) return Voice.say(plain(line), lang, el);
-  sound.play([cut], (scene ? sideOf(scene, who).pitch : isRally(r) && playerOf(r.now.n).speed || 1) * Voice.speed, { deep: !!scene, begun: () => (Voice.lit = el).classList.add('speaking'), otherwise: () => Voice.speak(plain(line), lang, el) });
+  sound.play([cut], (scene ? sideOf(scene, who).pitch : isRally(r) && playerOf(r.now.n).speed || 1) * Voice.speed, { deep: !!scene, begun: () => (Voice.lit = el).classList.add('speaking'), ended: () => Voice.letGo(), otherwise: () => Voice.speak(plain(line), lang, el) });
 }
 
 /* After each step ---------------------------------------------------------- */
@@ -475,7 +478,7 @@ const acts = {
   nextcard() { const r = S.run; Voice.hush(); if (r.at + 1 === r.cards.length) return finishStep(); r.at++; r.phase = 'ask'; r.said = r.silent = ''; go({}); },
   answer: () => answer(), dictate() { S.run.dictate = true; draw(); }, listen(v) { S.run.consent = false; if (v) Local.set('listen', v); v && !isSight(S.run) ? answer() : draw(); },
   typed() { const [text] = take('said'); if (text) { heardAnswer([text]); markAnswer(); } else say('Say or type your answer first.'); }, voice2() { S.run.dictate = false; draw(); },
-  marks: markAnswer, again() { S.run.check = false; answer(); }, relisten() { Listen.cancel(); answer(); },
+  marks: markAnswer, again() { S.run.check = false; answer(); }, relisten() { Answers.unheard('started again', wants(S.run)); Listen.cancel(); answer(); },
   ...misheardActs, ...feedbackActs, ...hearingActs,
   listenoff() { Local.set('listen', null); draw(); },
   recall: how => finishStep({ recall: how }), finish: () => finishStep(), next: () => finishTool(),

@@ -91,8 +91,12 @@ const Recorder = {
   },
   end() { if (this.rec.state !== 'inactive') this.rec.stop(); return this.finished; }, // a call can have ended it already
   async stop() {
-    if (!this.live) return; this.live = false; const done = this.end(); this.room?.close(); this.blob = await done;
-    this.stream.getTracks().forEach(t => t.stop()); this.url = URL.createObjectURL(this.blob);
+    if (!this.live) return this.free(); const done = this.end(); this.live = false; this.blob = await done; this.free(); this.url = URL.createObjectURL(this.blob);
+  },
+  // Lets go of the microphone, even one that a failed start left open. Says whether it was.
+  free() {
+    const open = this.stream?.getTracks().filter(t => t.readyState === 'live') || []; this.live = false; open.forEach(t => t.stop());
+    if (this.room && this.room.state !== 'closed') this.room.close(); return open.length > 0;
   },
   turn() { const done = this.end(); try { this.take(); } catch { this.live = false; } return done; }, // hands over this recording and goes on with the next
   // How loud the microphone is right now, from 0 to 1, or null where the phone won't say. "sound" is when it last heard any: 0 for never, null for can't tell.
