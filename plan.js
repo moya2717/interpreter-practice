@@ -3171,15 +3171,15 @@ const PLAN = {
     "Good morning. My name is {1:Teresa Luna Medrano}.",
     "¿{1:Dónde} estaba usted {2:la noche|la tarde|al anochecer} {3:del 3 de marzo}?",
     "I was at {1:the laundromat|the laundry} on {2:Fourth Street}, {3:doing laundry|washing clothes|doing my laundry}.",
-    "¿{1:A qué hora|Qué hora} {2:llegó allí|llegó ahí|llegó}?",
+    "¿{1:A qué hora} {2:llegó allí|llegó ahí|llegó}?",
     "At about {1:seven fifteen|a quarter past seven}, {2:more or less|give or take|approximately}.",
-    "¿Estaba usted {1:sola|solo}, o {2:había alguien con usted|estaba alguien con usted|alguien la acompañaba|acompañada}?",
-    "I was with {1:my youngest son|my younger son|my youngest child}, who is {2:nine years old|nine}.",
+    "¿Estaba usted {1:sola}, o {2:había alguien con usted|estaba alguien con usted|alguien la acompañaba|acompañada}?",
+    "I was with {1:my youngest son|my younger son}, who is {2:nine years old|nine}.",
     "¿{1:Qué pasó|Qué sucedió|Qué ocurrió} con {2:su mochila}?",
     "I left it {1:on a chair}, and {2:when I turned around|when I looked back}, {3:it was gone|it wasn't there anymore|it was no longer there}.",
-    "¿{1:Qué} tenía {2:dentro|adentro|en} de la mochila?",
+    "¿{1:Qué} tenía {2:dentro de la mochila|adentro de la mochila|en la mochila}?",
     "{1:My wallet|My purse}, {2:the car keys|my car keys} and {3:eighty dollars}.",
-    "¿{1:Vio quién|Vio usted quién} {2:se la llevó|la tomó|la agarró|la robó}?",
+    "¿{1:Vio quién|Vio usted quién} {2:se la llevó|la tomó|la agarró}?",
     "I saw {1:a skinny man|a thin man|a skinny guy} who {2:ran out|took off running|went running out|left running} through {3:the back door}.",
     "¿Ve usted {1:a ese hombre|al hombre} {2:en la sala|en la sala del tribunal|en el tribunal|en la corte} {3:hoy|el día de hoy}?",
     "Well, {1:I think|I believe} it's him, but {2:I'm not completely sure|I am not completely sure|I'm not entirely sure|I'm not totally sure}."
@@ -3255,22 +3255,22 @@ const PLAN = {
     ]
    ],
    "answers": [
-    "{1:Señor Robles|Sr. Robles}, ¿{2:cuánto tiempo|cuánto} lleva {3:viviendo en la casa|vivir en la casa} de {4:la calle Walnut|Walnut Street}?",
+    "{1:Señor Robles|Sr. Robles}, ¿{2:cuánto tiempo|cuánto} lleva {3:viviendo en la casa} de {4:la calle Walnut|Walnut Street}?",
     "I've been living there for {1:six years} with {2:my wife} and {3:my two daughters}.",
     "Por favor, {1:dígale al tribunal|dígale a la corte|diga al tribunal|cuéntele al tribunal} {2:qué lo despertó|qué fue lo que lo despertó|qué le despertó} la noche del {3:14 de junio}.",
     "I heard {1:a loud noise|a loud sound}, like {2:glass breaking|breaking glass|glass shattering}, and {3:the dog started barking|the dog began to bark|the dog started to bark|the dog began barking}.",
     "¿{1:Qué hizo usted|Qué hizo} {2:después} de oír {3:que se quebró el vidrio|que se rompió el vidrio|el vidrio quebrarse|romperse el vidrio}?",
     "I told {1:my wife} to {2:call} {3:911}, and {4:I grabbed a flashlight|I got a flashlight|I took a flashlight}.",
     "¿{1:Bajó usted|Bajó|Fue abajo}, o {2:se quedó en el cuarto|se quedó en la recámara|se quedó en el dormitorio|se quedó en la habitación}?",
-    "{1:I went down slowly|I went downstairs slowly|I went down quietly|I went down very slowly}, {2:without turning on the light|without turning the light on|without turning on the lights}, because {3:I didn't want them to see me|I did not want them to see me|I didn't want to be seen}.",
+    "{1:I went down slowly|I went downstairs slowly|I went down very slowly}, {2:without turning on the light|without turning the light on|without turning on the lights}, because {3:I didn't want them to see me|I did not want them to see me|I didn't want to be seen}.",
     "¿{1:Cuántas personas|A cuántas personas} vio en {2:la sala}?",
-    "There were {1:two}. One was wearing {2:a gray sweatshirt|a gray hoodie} and the other was {3:next to the window|by the window|near the window}.",
+    "There were {1:two}. One was wearing {2:a gray sweatshirt|a gray hoodie} and the other was {3:next to the window|by the window}.",
     "¿{1:Qué} {2:llevaban|cargaban|traían} cuando {3:salieron de su casa|se fueron de su casa}?",
     "They took {1:the television|the TV}, {2:a laptop|a laptop computer|a portable computer} and {3:my wife's jewelry box}.",
-    "¿{2:Cuánto} {3:valían|costaban} esas cosas, {4:en total|todas juntas|todo junto}, {1:más o menos|aproximadamente|como}?",
+    "¿{2:Cuánto} {3:valían} esas cosas, {4:en total|todas juntas|todo junto}, {1:más o menos|aproximadamente}?",
     "{1:I don't know exactly|I do not know exactly}, but {2:I would say|I'd say} about {3:two thousand three hundred dollars|twenty-three hundred dollars}.",
     "¿Había visto usted {1:alguna vez} {2:a alguno de esos hombres|a cualquiera de esos hombres|a uno de esos hombres} {3:antes de esa noche}?",
-    "The one {1:in the sweatshirt|with the sweatshirt|in the hoodie|with the hoodie}, {2:yes}, because {3:he used to work|he worked before} at {4:the gas station on the corner|the corner gas station}."
+    "The one {1:in the sweatshirt|with the sweatshirt|in the hoodie|with the hoodie}, {2:yes}, because {3:he used to work} at {4:the gas station on the corner|the corner gas station}."
    ]
   },
   {
@@ -3340,15 +3340,15 @@ const PLAN = {
     "¿{1:A qué velocidad|Qué tan rápido} {2:diría usted|diría} que iba {3:la camioneta} cuando {4:se le acercó por detrás|se acercó por detrás|llegó por detrás}?",
     "It was coming {1:very fast|really fast}, {2:maybe|perhaps} at {3:fifty miles an hour|fifty miles per hour}, and on that street {4:the limit|the speed limit} is {5:thirty-five}.",
     "¿El conductor {1:bajó la velocidad|redujo la velocidad|disminuyó la velocidad}, {2:frenó|pisó el freno} o {3:trató de cambiar de carril|intentó cambiar de carril} {4:antes del choque|antes del accidente}?",
-    "{1:No, not at all|Not at all}. {2:He never braked|He never hit the brakes|It never braked|He never stopped}. He hit me {3:from behind} and {4:pushed me|threw me|shoved me|knocked me} into {5:the middle of the intersection}.",
+    "{1:No, not at all|Not at all}. {2:He never braked|He never hit the brakes|It never braked}. He hit me {3:from behind} and {4:pushed me|threw me|shoved me|knocked me} into {5:the middle of the intersection}.",
     "{1:Después del choque|Después del accidente}, ¿{2:se bajó de su carro|salió de su carro|se bajó de su auto|se bajó de su coche} y {3:habló con el conductor|habló con el chofer} de la camioneta?",
     "Yes, {1:I got out as best I could|I got out the best I could|I got out however I could}, because {3:my neck} {2:hurt a lot|was hurting a lot|hurt badly|was really hurting}, and {4:I asked} the man {5:if he was okay|if he was all right|if he was OK|whether he was okay}.",
-    "¿Qué {1:notó|observó} usted en la manera en que {2:hablaba|estaba hablando|hablaba él} y en la manera en que {3:estaba parado|estaba de pie|se paraba}?",
-    "{1:He was slurring his words|He slurred his words|slurring words}, {2:he smelled like beer|he smelled of beer}, and he had to {3:hold on to the door|grab the door|hold onto the door} {4:so he wouldn't fall|so he would not fall|to keep from falling|so as not to fall}.",
+    "¿Qué {1:notó|observó} usted en la manera en que {2:hablaba|estaba hablando|hablaba él} y en la manera en que {3:estaba parado|estaba de pie}?",
+    "{1:He was slurring his words|He slurred his words}, {2:he smelled like beer|he smelled of beer}, and he had to {3:hold on to the door|grab the door|hold onto the door} {4:so he wouldn't fall|so he would not fall|to keep from falling|so as not to fall}.",
     "¿Él {1:le dijo algo} sobre {2:dónde había estado|de dónde venía} o {3:cuánto} había {4:tomado|bebido} {5:esa noche}?",
-    "He told me he was coming from {1:a party|the party} at {2:a cousin's|a cousin's house|a cousin} and that he had {3:only|just} had {4:two beers}, but {5:I didn't believe him|I did not believe him}.",
-    "¿Recibió {1:atención médica|tratamiento|la atendieron|la trataron} por {2:sus lesiones|sus heridas}, y ha tenido que {3:faltar al trabajo} {4:por causa de ellas|a causa de ellas|debido a ellas|por eso|por ellas}?",
-    "I went {1:to the emergency room|to the ER|to urgent care|to emergency} {2:that same night}. They put {3:a neck brace|a cervical collar|a collar} on me, and {4:I missed} {5:eleven days} of work."
+    "He told me he was coming from {2:a cousin's} {1:party} and that he had {3:only} had {4:two beers}, but {5:I didn't believe him|I did not believe him}.",
+    "¿{1:Recibió atención médica|Recibió tratamiento|La atendieron|La trataron} por {2:sus lesiones|sus heridas}, y ha tenido que {3:faltar al trabajo} {4:por causa de ellas|a causa de ellas|debido a ellas|por eso|por ellas}?",
+    "I went {1:to the emergency room|to the ER} {2:that same night}. They put {3:a neck brace|a cervical collar} on me, and {4:I missed} {5:eleven days} of work."
    ]
   },
   {
@@ -3405,17 +3405,17 @@ const PLAN = {
     ]
    ],
    "answers": [
-    "{1:Señor Paredes|Sr. Paredes}, permítame llevarlo de regreso al {2:sábado 17 de octubre}. ¿Podría {3:describirle|describir} {4:al jurado|para el jurado} qué estaba haciendo {5:en el restaurante} entre {6:las nueve} y {7:las nueve y media} de esa noche?",
+    "{1:Señor Paredes|Sr. Paredes}, permítame llevarlo de regreso al {2:sábado 17 de octubre}. ¿Podría {3:describirle|describir} {4:al jurado} qué estaba haciendo {5:en el restaurante} entre {6:las nueve} y {7:las nueve y media} de esa noche?",
     "Of course. {1:I'm a cook|I am a cook}, and at that hour I was {2:cleaning the grill|cleaning the griddle}, because {3:we close} {4:at ten}. From the kitchen you can see {5:almost all|nearly all|almost the whole} of the dining room, {6:except|but not} {7:the tables in the back|the tables at the back}.",
-    "{1:En algún momento|En cierto momento} usted oyó a {2:dos hombres} {3:discutiendo|discutir|discutían|peleando} cerca del {4:mostrador de enfrente|mostrador del frente|mostrador}. ¿Qué les oyó decir {5:exactamente}, y {6:cuál de los dos} {7:levantó la voz primero|alzó la voz primero|fue el primero en levantar la voz}?",
-    "{1:At first|In the beginning} they were {2:just|only} talking loudly. Then {3:the taller one|the tallest one|the taller man} {4:yelled at|shouted at|screamed at} the other one to {5:pay him} the {6:four hundred dollars} he owed him, or {7:he was going to regret it|he would regret it|he was going to be sorry|he'd be sorry}.",
+    "{1:En algún momento|En cierto momento} usted oyó a {2:dos hombres} {3:discutiendo|discutir} cerca del {4:mostrador del frente|mostrador de enfrente|mostrador principal}. ¿Qué les oyó decir {5:exactamente}, y {6:cuál de los dos} {7:levantó la voz primero|alzó la voz primero|fue el primero en levantar la voz}?",
+    "{1:At first|In the beginning} they were {2:just|only} talking loudly. Then {3:the taller one|the taller man} {4:yelled at|shouted at|screamed at} the other one to {5:pay him} the {6:four hundred dollars} he owed him, or {7:he was going to regret it|he would regret it|he was going to be sorry|he'd be sorry}.",
     "Cuando usted {1:salió de la cocina}, ¿{2:a qué distancia|qué tan lejos} estaba de ellos, y había algo que {3:le tapara la vista|le bloqueara la vista|le obstruyera la vista|le impidiera ver}, como {4:una pared|un muro}, {5:una puerta} u {6:otros clientes}?",
-    "I was {1:about|around|like} {2:three meters|ten feet} away, {3:no more|no more than that}. {4:There was nothing} blocking me, although the truth is {5:it all happened so fast|everything happened so fast|it all happened so quickly} that {6:I didn't notice|I did not notice|I didn't pay attention} who else was there.",
+    "I was {1:about|around|like} {2:three meters} away, {3:no more|no more than that}. {4:There was nothing} blocking me, although the truth is {5:it all happened so fast|everything happened so fast|it all happened so quickly} that {6:I didn't notice|I did not notice|I didn't pay attention} who else was there.",
     "¿Vio usted {1:al acusado} {2:agarrar la botella|tomar la botella|levantar la botella|recoger la botella}, o {3:solo|solamente|únicamente} la notó {4:después} de que el otro hombre {5:ya estaba en el piso|ya estaba en el suelo} {6:agarrándose la cabeza|sujetándose la cabeza|con las manos en la cabeza}?",
     "I saw when {1:he grabbed it|he picked it up|he took it} {2:from the counter|off the counter} with {3:his right hand}. He hit him {4:only once|just once|one time}, here, {5:above the eyebrow}, and the young man {6:fell backwards|fell on his back|fell backward}.",
     "{1:La noche} del {2:incidente}, usted le dijo al {3:oficial Daniels|agente Daniels} que {4:no vio|no había visto} quién tiró {5:el primer golpe|el primer puñetazo}. ¿Está {6:cambiando su declaración|cambiando su testimonio} {7:hoy|el día de hoy}, señor?",
-    "{1:No, sir, I'm not changing it|No, sir, I am not changing it|I'm not changing it}. What I told {2:the officer} is that {3:I didn't see|I did not see} {4:the shoving|the pushing|the shoves}. {5:The blow with the bottle|The bottle hit|The hit with the bottle|The bottle}, {6:I did see|I did see it|I saw}, and {7:I told her that too|I told her that as well|I also told her that}.",
-    "¿{1:Había estado bebiendo|Había bebido|Había estado tomando|Había tomado} usted {2:esa noche}, y {3:traía puestos los lentes|llevaba puestos los lentes|tenía puestos los lentes|traía los anteojos|llevaba los lentes} que {4:nos dijo antes|nos dijo hace rato|nos dijo anteriormente} que necesita para {5:ver las cosas a distancia|ver cosas de lejos|ver de lejos|ver a distancia}?",
+    "{1:No, sir, I'm not changing it|No, sir, I am not changing it}. What I told {2:the officer} is that {3:I didn't see|I did not see} {4:the shoving|the pushing|the shoves}. {5:The blow with the bottle|The bottle hit|The hit with the bottle}, {6:I did see|I did see it|I saw}, and {7:I told her that too|I told her that as well|I also told her that}.",
+    "¿{1:Había estado bebiendo|Había bebido|Había estado tomando|Había tomado} usted {2:esa noche}, y {3:traía puestos los lentes|llevaba puestos los lentes|tenía puestos los lentes|traía puestos los anteojos|llevaba los lentes} que {4:nos dijo antes|nos dijo hace rato|nos dijo anteriormente} que necesita para {5:ver las cosas a distancia|ver cosas de lejos|ver de lejos|ver a distancia}?",
     "{1:I don't drink|I do not drink} {2:when I work|when I'm working}, {3:ever|never}. And yes, {4:I was wearing my glasses|I had my glasses on|I had glasses on}. {5:Without them} {6:I couldn't|I could not|I wouldn't be able to} {7:read the orders} they hang for me in {8:the window|the little window|the pass-through window}."
    ]
   },
@@ -3475,16 +3475,16 @@ const PLAN = {
    "answers": [
     "{1:Señora Fuentes|Señorita Fuentes|Sra. Fuentes}, cuando {2:los dos oficiales|los dos agentes|los dos policías} tocaron a su puerta la mañana del {3:2 de febrero|dos de febrero}, ¿le mostraron {4:una orden de registro|una orden de cateo|una orden de allanamiento}, o {5:simplemente|solamente|solo} {6:le preguntaron si podían entrar|le preguntaron si podían pasar} y {7:echar un vistazo|dar un vistazo|echar una mirada|mirar alrededor}?",
     "{1:They didn't show me any paper|They did not show me any paper|They didn't show me any papers|They showed me no papers}. One of them said something to me {2:in English} that {3:I didn't understand well|I did not understand well|I didn't really understand|I didn't fully understand}, and {4:my nephew}, who is {5:twelve years old|twelve}, explained to me that they wanted to come in {6:to look for my brother|to search for my brother}.",
-    "¿Entendió usted que tenía {1:el derecho de negarse|derecho a negarse|el derecho a rehusarse|el derecho de rechazar}, y alguien le explicó {2:en algún momento|en cualquier momento}, {3:en español}, que {4:no tenía que|no estaba obligada a} dejarlos entrar al apartamento {5:sin una orden|sin orden}?",
-    "{1:No, nobody|No, no one|Nobody|No one} explained it to me. {2:I thought} that {3:if I told them no|if I said no}, they were going to {4:arrest me|take me into custody|take me away|detain me}, so {5:I stepped aside|I moved aside|I moved to one side} and they came in without me telling them {6:yes or no|either yes or no}.",
-    "{1:Una vez que estaban adentro|Una vez adentro|Una vez dentro|Ya adentro}, ¿{2:a qué cuartos|en qué cuartos|a cuáles cuartos|a qué habitaciones} entraron, y {3:dónde estaba usted|dónde estaban usted} y {4:su sobrino} mientras {5:abrían los cajones y los clósets|abrían los cajones y los armarios} y {6:miraban debajo de las camas|buscaban debajo de las camas|revisaban debajo de las camas}?",
+    "¿Entendió usted que tenía {1:el derecho de negarse|derecho a negarse|el derecho a rehusarse}, y alguien le explicó {2:en algún momento}, {3:en español}, que {4:no tenía que|no estaba obligada a} dejarlos entrar al apartamento {5:sin una orden|sin orden}?",
+    "{1:No, nobody|No, no one|Nobody|No one} explained it to me. {2:I thought} that {3:if I told them no|if I said no}, they were going to {4:arrest me|take me into custody|detain me}, so {5:I stepped aside|I moved aside|I moved to one side} and they came in without me telling them {6:yes or no|either yes or no}.",
+    "{1:Una vez que estaban adentro|Una vez adentro|Una vez dentro|Ya adentro}, ¿{2:a qué cuartos|en qué cuartos|a cuáles cuartos|a qué habitaciones} entraron, y {3:dónde estaban usted} y {4:su sobrino} mientras {5:abrían los cajones y los clósets|abrían los cajones y los armarios} y {6:miraban debajo de las camas|buscaban debajo de las camas|revisaban debajo de las camas}?",
     "{1:First} they went into {2:my brother's bedroom|my brother's room} and {3:then into mine|then mine|after that mine|afterwards into mine}. They told us {4:to stay seated|to remain seated|to stay sitting} in {5:the living room}, and we were there for {6:about|around|like} {7:forty-five minutes}, {8:without even being able to go to the bathroom|not even able to go to the bathroom|we couldn't even go to the bathroom}.",
     "{1:El Estado|La fiscalía} ha {2:presentado|introducido} {3:una caja pequeña de metal|una cajita de metal|una pequeña caja metálica}, marcada como {4:Prueba del Estado|Prueba de la fiscalía|Evidencia del Estado|Exhibición del Estado} {5:número 4|cuatro}. ¿Ha visto esa caja {6:alguna vez} antes, y si es así, puede decirnos {7:dónde se guardaba normalmente|dónde se guardaba|dónde la guardaban} y {8:de quién era|a quién le pertenecía|a quién pertenecía}?",
     "Yes, I had seen it {1:once or twice|one or two times}, on {2:the closet shelf|the shelf in the closet|the shelf of the closet}, in my brother's closet. {3:I never opened it}, {4:nor did I ask him|and I didn't ask him|and I never asked him|or asked him} {5:what was in it|what he had in it|what it had inside|what was inside}, because he's {6:very private|very reserved} and {7:he gets angry|he gets mad|he gets upset} if people touch his things.",
     "¿{1:No es cierto|No es verdad} que usted {2:paga la renta|paga el alquiler} de {3:todo el apartamento|el apartamento entero|el apartamento completo}, que su nombre es {4:el único} en {5:el contrato|el contrato de arrendamiento|el contrato de renta}, y que tiene {6:llave de todos los cuartos|una llave de cada cuarto|la llave de cada habitación}, {7:incluso el de su hermano|incluyendo el de su hermano|incluido el de su hermano}?",
     "{1:The lease|The contract} is {2:in my name}, {3:that's true|that is true|that's right}, and the rent is {4:nine hundred fifty dollars|nine hundred and fifty dollars}. But he gives me {5:half every month|half each month|half of it every month}, and {6:the key to his room}, he has it, {7:not me|I don't}.",
     "{1:Una última pregunta|Una pregunta más}, {2:señora Fuentes|señorita Fuentes}. ¿Alguien {3:le ha prometido algo|le prometió algo}, o {4:la ha amenazado|la amenazó} de alguna manera, {5:a cambio de venir aquí hoy|a cambio de que viniera hoy|a cambio de venir hoy} y {6:decirle al jurado|contarle al jurado} lo que nos acaba de decir {7:bajo juramento}?",
-    "{1:No, nobody|No, no one|Nobody|No one} promised me anything {2:or threatened me|nor threatened me}. My brother {3:doesn't even know|does not even know} that I came. I'm here because I received {4:the summons|the subpoena}, and because I want {5:people to know|it to be known|it known} {6:what really happened|what truly happened} {7:that day}."
+    "{1:No, nobody|No, no one|Nobody|No one} promised me anything {2:or threatened me|nor threatened me}. My brother {3:doesn't even know|does not even know} that I came. I'm here because I received {4:the subpoena|the summons}, and because I want {5:people to know|it to be known|it known} {6:what really happened|what truly happened} {7:that day}."
    ]
   },
   {
@@ -3542,13 +3542,13 @@ const PLAN = {
    ],
    "answers": [
     "{1:Señor Zamora|Sr. Zamora}, usted declaró en {2:el interrogatorio directo} que la tienda cerró a {3:las once} {4:la noche del robo}. ¿{5:Cómo es posible}, entonces, que {6:el recibo} marcado como {7:Prueba de la defensa|Prueba del acusado|Evidencia de la defensa|Exhibición de la defensa} {8:número 2|dos} muestre una venta a las {9:once y diecisiete|once diecisiete}?",
-    "What happens is that {1:the door closes|the door is locked} {2:at eleven}, but {3:if there are still customers inside|if customers are still inside}, {4:we help them|we serve them|we wait on them|we take care of them}. That night there were {5:two people} left {6:in line|in the line}, and {7:the last one paid by card|the last one paid with a card|the last one paid with a credit card}, so the receipt {8:has to be|must be} hers.",
-    "Por favor describa, {1:con el mayor cuidado posible|lo más cuidadosamente posible|lo más detalladamente que pueda|lo más cuidadosamente que pueda}, a la persona que entró {2:justo después de eso|inmediatamente después|justo después}, incluyendo {3:su estatura|su altura}, {4:su complexión|su constitución}, {5:qué llevaba puesto|qué traía puesto|cómo iba vestido|la ropa que llevaba}, y {6:cualquier cosa inusual|cualquier cosa fuera de lo común|algo inusual|algo raro} en su manera de {7:caminar o de hablarle|caminar o hablar|caminaba o hablaba}.",
-    "He was a man {1:of medium height|of average height}, {2:about|around|like} {3:one meter seventy|one point seven meters|five foot seven}, {4:kind of chubby|rather heavyset|a bit chubby|on the heavy side}, with {5:jeans|denim pants} and {6:a black cap|a black hat}. {7:He was limping|He limped} {8:a little|a bit|slightly} on {9:his left leg|the left leg}, and {10:he spoke softly|he spoke quietly|he talked quietly|he was speaking softly|he spoke in a low voice}, as if {11:he didn't want anyone else to hear him|he did not want anyone else to hear|he didn't want anybody else to hear him}.",
-    "Usted dijo que él {1:puso una pistola sobre el mostrador|puso una pistola en el mostrador|puso un arma en el mostrador}. ¿{2:Se la apuntó|Le apuntó con ella|Lo apuntó con ella|Le apuntó}, dijo {3:qué haría con ella|lo que haría con ella|qué iba a hacer con ella}, o {4:solo|solamente|simplemente} {5:la dejó ahí|la dejó allí} {6:donde usted pudiera verla|donde usted la podía ver|donde la pudiera ver|donde usted podía verla}?",
+    "What happens is that {1:the door closes|the door is locked} {2:at eleven}, but {3:if there are still customers inside|if customers are still inside}, {4:we help them|we serve them|we wait on them|we take care of them}. That night there were {5:two people} left {6:in line|in the line}, and {7:the last one paid by card|the last one paid with a card}, so the receipt {8:has to be|must be} hers.",
+    "Por favor describa, {1:con el mayor cuidado posible|lo más cuidadosamente posible|lo más detalladamente que pueda|lo más cuidadosamente que pueda}, a la persona que entró {2:justo después de eso|inmediatamente después|justo después}, incluyendo {3:su estatura|su altura}, {4:su complexión|su constitución}, {5:qué llevaba puesto|qué traía puesto|cómo iba vestido|la ropa que llevaba}, y {6:cualquier cosa inusual|cualquier cosa fuera de lo común} en su manera de {7:caminar o de hablarle|caminar o hablar}.",
+    "He was a man {1:of medium height|of average height}, {2:about|around|like} {3:one meter seventy|one point seven meters}, {4:kind of chubby|rather heavyset|a bit chubby|on the heavy side}, with {5:jeans|denim pants} and {6:a black cap}. {7:He was limping|He limped} {8:a little|a bit|slightly} on {9:his left leg|the left leg}, and {10:he spoke softly|he spoke quietly|he talked quietly|he was speaking softly|he spoke in a low voice}, as if {11:he didn't want anyone else to hear him|he did not want anyone else to hear|he didn't want anybody else to hear him}.",
+    "Usted dijo que él {1:puso una pistola sobre el mostrador|puso una pistola en el mostrador|puso un arma de fuego en el mostrador}. ¿{2:Le apuntó con ella|Lo apuntó con ella|Le apuntó}, dijo {3:qué haría con ella|lo que haría con ella|qué iba a hacer con ella}, o {4:solo|solamente|simplemente} {5:la dejó ahí|la dejó allí} {6:donde usted pudiera verla|donde usted la podía ver|donde la pudiera ver|donde usted podía verla}?",
     "{1:He didn't point it at me|He did not point it at me}. He put it {2:on the counter|on top of the counter}, with {3:his hand on top of it|his hand on it|his hand over it}, and he said to me, “{4:Take it easy|Stay calm|Relax|Keep calm}, just {5:give me what's in the register|give me what is in the register|give me the money in the register} and {6:nobody gets hurt|no one gets hurt}.” I felt {7:the blood drain to my feet|my blood run to my feet|all the blood go to my feet|the blood rush to my feet}.",
     "¿{1:Cuánto dinero} le dio usted, {2:cómo supo la cantidad|cómo sabía la cantidad|cómo supo cuánto era}, y {3:en algún momento} apretó {4:la alarma silenciosa} que {5:su gerente|su jefe|su supervisor} {6:declaró|testificó} que está {7:debajo de la caja|debajo de la caja registradora|bajo la caja}?",
-    "I gave him {1:everything there was|all there was|everything we had}, which was {2:six hundred forty-eight dollars|six hundred and forty-eight dollars}, because I had just done {3:the register count|the cash count|the cash-out|counted the register}. {4:I didn't press|I did not press|I didn't push} the alarm {5:until he left|until he had left|until he went out}, because I was afraid {6:he would notice|he'd notice|he would realize} and {7:shoot me}.",
+    "I gave him {1:everything there was|all there was|everything we had}, which was {2:six hundred forty-eight dollars|six hundred and forty-eight dollars}, because I had just {3:done the register count|done the cash count|counted the register|cashed out the register}. {4:I didn't press|I did not press|I didn't push} the alarm {5:until he left|until he had left|until he went out}, because I was afraid {6:he would notice|he'd notice|he would realize} and {7:shoot me}.",
     "{1:Ocho días después|Ocho días más tarde}, {2:una detective} le mostró {3:seis fotografías|seis fotos}. Antes de que usted escogiera {4:el número tres|la número tres}, ¿ella {5:le sugirió de alguna manera|le insinuó de alguna manera|sugirió de alguna forma} {6:cuál debía escoger|cuál debía elegir|cuál debería escoger}, o le dijo que ya tenían {7:a alguien detenido|a alguien bajo custodia|a alguien en custodia}?",
     "{1:No}, she {2:only|just} told me {3:to take my time}, and that {4:maybe|perhaps} the person {5:wasn't even|was not even} in the photos. I recognized {6:number three} by {7:his eyes|the eyes} and by {8:a scar} he has on {9:his chin|the chin}.",
     "Y sin embargo, en {1:la declaración que usted firmó|la declaración que firmó} {2:la noche del robo}, usted {3:nunca mencionó} {4:una cicatriz|ninguna cicatriz}. ¿Podría explicarles a {5:los miembros del jurado} {6:por qué omitió|por qué dejó fuera|por qué no mencionó|por qué no incluyó} algo {7:tan importante|así de importante}?",
@@ -3561,7 +3561,7 @@ const PLAN = {
    "lines": [
     [
      "Q",
-     "{m:What kind of work} do you {m:do}?"
+     "{m:What kind of work do you do}?"
     ],
     [
      "A",
@@ -3609,18 +3609,18 @@ const PLAN = {
     ]
    ],
    "answers": [
-    "¿{1:En qué trabaja|Qué tipo de trabajo|Qué clase de trabajo|A qué se dedica|Qué trabajo} {2:usted|trabaja|hace|dedica}?",
+    "¿{1:En qué trabaja|A qué se dedica|Qué tipo de trabajo hace|Qué clase de trabajo hace|Qué trabajo hace|Qué tipo de trabajo realiza}?",
     "I've been {1:a cook} at {2:a restaurant} for {3:four years}.",
-    "¿{1:A qué hora|Qué hora} {2:salió del trabajo|salió de trabajar|se fue del trabajo} {3:el viernes}?",
+    "¿{1:A qué hora} {2:salió del trabajo|salió de trabajar|se fue del trabajo} {3:el viernes}?",
     "I left {1:at ten|at ten o'clock}, {2:like always|as always|as usual|like I always do}.",
     "¿{1:Dónde} estaba {3:estacionado|parqueado} {2:su carro|su auto|su coche|su vehículo}?",
     "It was {1:behind the restaurant|in back of the restaurant}, {2:next to the fence|by the fence|beside the fence}.",
     "¿{1:Vio a alguien|Vio usted a alguien|Vio a alguna persona} {2:cerca del carro|cerca del auto|cerca del coche|cerca de su carro}?",
-    "{1:I didn't see anyone|I did not see anyone|I didn't see anybody|I saw no one}, but {2:I heard a bang|I heard a thud|I heard a blow|I heard a hit|I heard a noise}.",
+    "{1:I didn't see anyone|I did not see anyone|I didn't see anybody|I saw no one}, but {2:I heard a bang|I heard a thud|I heard a blow|I heard a hit}.",
     "¿{1:Qué} hizo usted {2:después} de {3:oír el ruido|escuchar el ruido|que oyó el ruido}?",
     "{1:I ran to the car|I ran to my car} and saw {2:the scratched door|the door was scratched|the door scratched}.",
-    "¿{2:Cuánto} costó {3:la reparación|el arreglo}, {1:más o menos|aproximadamente|alrededor de|como}?",
-    "It cost me {1:almost|nearly} {2:six hundred dollars}, {3:not counting|without counting|not including} {4:the paint|the painting}."
+    "¿{2:Cuánto} costó {3:la reparación|el arreglo}, {1:más o menos|aproximadamente}?",
+    "It cost me {1:almost|nearly} {2:six hundred dollars}, {3:not counting|without counting|not including} {4:the paint|the paint job}."
    ]
   }
  ],
