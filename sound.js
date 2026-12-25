@@ -19,8 +19,8 @@ const Voice = {
     const clip = this.recorded && this.clips[`${lang}:${text}`];
     clip ? this.play(clip, el, () => this.speak(text, lang, el)) : this.speak(text, lang, el);
   },
-  play(clip, el, otherwise, ended) {
-    this.start(new Blob([Uint8Array.from(atob(clip), c => c.charCodeAt(0))], { type: 'audio/mpeg' }), this.speed, { begun: () => this.light(el), otherwise, ended });
+  play(clip, el, otherwise) {
+    this.start(new Blob([Uint8Array.from(atob(clip), c => c.charCodeAt(0))], { type: 'audio/mpeg' }), this.speed, { begun: () => this.light(el), otherwise });
   },
   start(blob, speed, { begun, ended, otherwise, deep }) {
     this.hush();
@@ -56,8 +56,13 @@ const Voice = {
     this.last = null; clearTimeout(this.wait); this.player.pause(); this.lit?.classList.remove('speaking'); this.lit = null;
     if (this.works && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel();
   },
-  // An iPhone won't listen while a recording still holds the sound, so give it back first.
-  letGo() { this.hush(); URL.revokeObjectURL(this.player.src); this.player.removeAttribute('src'); this.player.load(); },
+  // An iPhone won't listen while a recording still holds the sound, so give it back first. Says whether a line was over, or cut short.
+  letGo() { const p = this.player, line = !p.src ? '' : p.ended ? ' line over' : ' line cut'; this.hush(); URL.revokeObjectURL(p.src); p.removeAttribute('src'); p.load(); return line; },
+  // And it gives it back only when something of a second or more plays to its end. A silence will do, at twice the speed.
+  release() {
+    this.hush(); const p = this.player, mine = this.last = {}; p.src = URL.createObjectURL(wav(new Float32Array(8000), 8000)); p.defaultPlaybackRate = p.playbackRate = 2;
+    return new Promise(ok => { p.onended = ok; p.play().catch(ok); setTimeout(ok, 1500); }).then(() => { if (this.last === mine) this.letGo(); });
+  },
   failed() {},
 };
 Voice.load();
@@ -77,13 +82,20 @@ const tape = file => ({
 });
 if (Voice.works) speechSynthesis.getVoices(); // iPhones load the list only once asked
 
+// Numbers from -1 to 1 as a sound that plays.
+function wav(part, rate) {
+  const out = new DataView(new ArrayBuffer(44 + part.length * 2)), text = (at, s) => [...s].forEach((c, i) => out.setUint8(at + i, c.charCodeAt(0)));
+  text(0, 'RIFF'); out.setUint32(4, 36 + part.length * 2, true); text(8, 'WAVEfmt '); out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, 1, true); out.setUint32(24, rate, true); out.setUint32(28, rate * 2, true); out.setUint16(32, 2, true); out.setUint16(34, 16, true); text(36, 'data'); out.setUint32(40, part.length * 2, true);
+  part.forEach((v, i) => out.setInt16(44 + i * 2, Math.max(-1, Math.min(1, v)) * 32767, true));
+  return new Blob([out], { type: 'audio/wav' });
+}
+
 const Recorder = {
   works: !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder), url: null, blob: null, heard: null, check: null, live: false,
   async start(how) {
     this.clear(); this.how = how;
-    await this.hold(); this.take(); this.live = true;
+    this.stream = await navigator.mediaDevices.getUserMedia({ audio: true }); this.measure(this.stream); this.take(); this.live = true;
   },
-  async hold() { this.stream = await navigator.mediaDevices.getUserMedia({ audio: true }); this.measure(this.stream); }, // open and measured, with nothing recorded
   take() { // one recording, on the microphone that's already open
     const rec = this.rec = new MediaRecorder(this.stream, this.how), parts = [];
     rec.ondataavailable = e => parts.push(e.data);
@@ -115,12 +127,7 @@ const Recorder = {
   },
   // Read as numbers, so any second of it can be measured or played back exactly.
   async read() { return this.heard ||= await new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, 16000).decodeAudioData(await this.blob.arrayBuffer()); },
-  cut(from, to) { // a stretch of it as its own small sound
-    const rate = this.heard.sampleRate, part = this.heard.getChannelData(0).subarray(Math.max(0, from * rate | 0), Math.max(1, to * rate | 0)), out = new DataView(new ArrayBuffer(44 + part.length * 2)), text = (at, s) => [...s].forEach((c, i) => out.setUint8(at + i, c.charCodeAt(0)));
-    text(0, 'RIFF'); out.setUint32(4, 36 + part.length * 2, true); text(8, 'WAVEfmt '); out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, 1, true); out.setUint32(24, rate, true); out.setUint32(28, rate * 2, true); out.setUint16(32, 2, true); out.setUint16(34, 16, true); text(36, 'data'); out.setUint32(40, part.length * 2, true);
-    part.forEach((v, i) => out.setInt16(44 + i * 2, Math.max(-1, Math.min(1, v)) * 32767, true));
-    return new Blob([out], { type: 'audio/wav' });
-  },
+  cut(from, to) { const rate = this.heard.sampleRate; return wav(this.heard.getChannelData(0).subarray(Math.max(0, from * rate | 0), Math.max(1, to * rate | 0)), rate); }, // a stretch of it as its own small sound
   hear(from, to, more) { Voice.start(this.cut(from, to), 1, { otherwise: () => say('It didn’t play. Tap once more.'), ...more }); },
   // Keeps only the last part, so listening back starts where you started speaking. If the phone can't read it, all of it stays.
   async keepLast(sec) {

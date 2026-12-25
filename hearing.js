@@ -8,13 +8,12 @@ function wordsRight(text, line) {
 const OF = READ.reduce((n, line) => n + tokens(line, 'es').length, 0), rounds = () => Local.get('hearing') || [];
 
 function hearingView() {
-  if (S.mic) return micView(S.mic);
   const h = S.hearing ||= { ear: Listen.tongue('es'), mic: 'phone' }, done = rounds().slice().sort((a, b) => b.right - a.right), now = Listen.tongue('es');
   if (h.at != null) return `<header class="pad"><p class="date">${button('hearingstop', 'Stop', 'quiet')}<span>Line ${h.at + 1} of ${READ.length}</span></p><h1>Read it aloud.</h1><p>Spanish, ${EARS[h.ear]}. ${h.mic === 'phone' ? 'The phone’s own microphone.' : 'Your headphones’ microphone.'}</p></header>
   <section><div class="card"><p class="big" lang="es">${READ[h.at]}</p></div><div class="speak">${button('hearingread', !Listen.live ? 'Start reading' : Listen.ready ? 'Done reading' : 'Wait for the microphone', Listen.live ? 'live' : 'main')}<p data-heard>${Listen.quiet ? 'No words yet. If you’re already reading, tap Done and try this line again.' : ''}</p></div>
   ${h.last ? `<p class="note">The line before: ${h.last.right} of ${h.last.of} words. It heard “${esc(h.last.text)}”.</p>` : ''}</section>`;
   return `<header class="pad"><h1>What hears you best?</h1><p>Read five short lines, once for each setting you want to compare. It takes about a minute, and I count the words your phone gets right.</p></header>
-  <section><div class="note"><p><b>Words not coming in after a line plays?</b> A test of about a minute finds the way your phone hears you.</p>${button('micstart', 'Test my microphone', 'main')}</div><h3>Spanish as spoken in</h3><div class="two">${Object.entries(EARS).map(([k, v]) => button('hearingear', v, h.ear === k ? 'on' : 'plain', k)).join('')}</div>
+  <section><h3>Spanish as spoken in</h3><div class="two">${Object.entries(EARS).map(([k, v]) => button('hearingear', v, h.ear === k ? 'on' : 'plain', k)).join('')}</div>
     <h3>Microphone</h3><div class="two">${Object.entries(MICS).map(([k, v]) => button('hearingmic', v, h.mic === k ? 'on' : 'plain', k)).join('')}</div>
     <p>${h.mic === 'phone' ? 'Disconnect your headphones first, because an iPhone listens through them whenever they’re connected. Hold the phone a hand’s length from your mouth.' : 'Connect your headphones first. Your iPhone then listens through them.'}</p>
     ${button('hearingstart', 'Start', 'main')}
@@ -35,7 +34,7 @@ const hearingActs = {
         if (++h.at < READ.length) return go({});
         Local.set('hearing', [...rounds(), { ear: h.ear, mic: h.mic, right: h.right, day: iso() }].slice(-12)); h.at = null; go({}); say(`${h.right} of ${OF} words right.`);
       },
-      fail(why) { if (!here()) return; draw(); say(/no-speech|silent/.test(why) ? 'I didn’t catch that. Try once more.' : `Your phone can’t listen with this setting right now (${why}).`); },
+      fail(why) { if (!here()) return; Answers.unheard(why, h.ear, { kind: 'reading check', at: h.at }); draw(); say(/language/.test(why) ? 'Your phone can’t use this Spanish. Pick another one.' : /not-allowed/.test(why) ? 'Your phone won’t let this app use the microphone.' : 'The microphone gave me no words. Read the line once more.'); },
     }, h.ear);
     draw();
   },

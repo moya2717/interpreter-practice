@@ -183,7 +183,7 @@ function heardAnswer(guesses) {
   say(''); draw(); keep();
 }
 function markAnswer() {
-  const r = S.run, again = !r.check; r.check = false; r.fixing = null;
+  const r = S.run, again = !r.check; r.check = false; r.fixing = null; r.fixes = Misheard.add(r.raw, r.said, Listen.tongue(wants(r)), again ? r.fixes : 0);
   const kept = { said: r.said, raw: r.raw, ear: Listen.tongue(wants(r)), how: Listen.how };
   if (r.kind === 'terms') { const c = r.cards[r.at]; r.match = cardMatchAll(c, r.guesses, wants(r)); r.phase = 'show'; Answers.add({ ...kept, card: `${c.en} / ${c.es}`, match: r.match === false ? 'no match' : r.match === true ? 'match' : r.match }); return go({}); }
   const i = r.lines[r.at], t = target(r, r.now), { marks, extra, spot, swaps } = judgeAll(r.guesses, t.parts, t.lang, details(r.now.n, i).map(d => d.term), !again || r.sure), before = again && r.marked || {}, missed = new Set(again ? r.missed[i] : []);
@@ -203,7 +203,7 @@ function answer() {
     hear: text => { const el = $('[data-heard]'); if (el) el.textContent = text; },
     done(guesses) { Local.set('listened', true); heardAnswer(guesses); },
     fail(why) {
-      Answers.unheard(why, wants(r));
+      Answers.unheard(why, Listen.tongue(wants(r)));
       if (/language|not-allowed/.test(why) && Local.get('ear')) { Local.set('ear', null); r.silent = 'Your phone can’t use that Spanish here, so I went back to United States.'; return draw(); }
       if (/not-allowed/.test(why) && !Local.get('listened')) { r.dictate = true; draw(); return say('Your phone won’t let this app listen. Use the microphone on your keyboard instead.'); }
       r.silent = why === 'no-speech' ? 'No words came through. Your answer isn’t marked.' : `Your phone gave me no sound (${why}). Your answer isn’t marked.`; draw();
@@ -471,8 +471,8 @@ function classView() {
 const take = (...ids) => { const v = ids.map(id => (S.form[id] || '').trim()); ids.forEach(id => delete S.form[id]); return v; };
 const acts = {
   ...lawyerActs, ...sceneActs, ...rallyActs, ...stealActs, ...pickActs, ...docketActs, ...sightActs, ...deliveryActs, ...caseActs, ...simActs, ...examActs, ...courseActs,
-  tab(t) { Listen.cancel(); S.mic = null; go({ tab: t, date: null, pick: null }); }, today: () => go({ tab: 'today', date: null }), days: () => go({ tab: 'days' }), day: d => go({ tab: 'today', date: d === today().date ? null : d }),
-  start: i => start(+i), leave() { if (Listen.quiet && !isSight(S.run) && S.tab !== 'hearing') Answers.unheard('closed', wants(S.run)); if (S.run.kind === 'lawyer' && S.run.row && S.run.phase !== 'end') endRound(); keepPart(S.run); Listen.cancel(); Voice.hush(); Recorder.drop(); Awake.let(); go({ run: null, said: '', exam: unfinished(S.run) || S.exam }); },
+  tab(t) { Listen.cancel(); go({ tab: t, date: null, pick: null }); }, today: () => go({ tab: 'today', date: null }), days: () => go({ tab: 'days' }), day: d => go({ tab: 'today', date: d === today().date ? null : d }),
+  start: i => start(+i), leave() { if (Listen.quiet && !isSight(S.run) && S.tab !== 'hearing') Answers.unheard('closed', Listen.tongue(wants(S.run))); if (S.run.kind === 'lawyer' && S.run.row && S.run.phase !== 'end') endRound(); keepPart(S.run); Listen.cancel(); Voice.hush(); Recorder.drop(); Awake.let(); go({ run: null, said: '', exam: unfinished(S.run) || S.exam }); },
   phase: p => { S.run.phase = p; S.run.peek = S.run.consent = S.run.dictate = false; go({}); }, peek() { S.run.peek = !S.run.peek; go({}); },
   say: (text, el) => Voice.say(text, 'es', el),
   quiz() { S.run.phase = 'ask'; go({}); },
@@ -485,8 +485,8 @@ const acts = {
   nextcard() { const r = S.run; Voice.hush(); if (r.at + 1 === r.cards.length) return finishStep(); r.at++; r.phase = 'ask'; r.said = r.silent = ''; go({}); },
   answer: () => answer(), dictate() { S.run.dictate = true; draw(); }, listen(v) { S.run.consent = false; if (v) Local.set('listen', v); v && !isSight(S.run) ? answer() : draw(); },
   typed() { const [text] = take('said'); if (text) { heardAnswer([text]); markAnswer(); } else say('Say or type your answer first.'); }, voice2() { S.run.dictate = false; draw(); },
-  marks: markAnswer, again() { S.run.check = false; answer(); }, relisten() { Answers.unheard('started again', wants(S.run)); Listen.cancel(); answer(); },
-  ...misheardActs, ...feedbackActs, ...hearingActs, ...micActs,
+  marks: markAnswer, again() { const r = S.run; Misheard.add(r.raw, r.said, Listen.tongue(wants(r))); r.check = false; answer(); }, relisten() { Answers.unheard('started again', Listen.tongue(wants(S.run))); Listen.cancel(); answer(); },
+  ...misheardActs, ...feedbackActs, ...hearingActs,
   listenoff() { Local.set('listen', null); draw(); },
   recall: how => finishStep({ recall: how }), finish: () => finishStep(), next: () => finishTool(),
   play: no => no || play(),
@@ -597,7 +597,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && S.
 
 // A saved change from another device redraws the page, but never under someone's typing or in the middle of a line.
 Store.changed = () => { if (typing()) S.stale = true; else if (!S.run) draw(); else if ($('#saving')) $('#saving').textContent = SAVING[Store.state] || ''; };
-Cases.load(); if (S.mic && !S.mic.done) S.mic = null; delete S.noListen; delete S.noMic; if (S.run) S.run.dictate = S.run.consent = false; if (S.run?.said && !S.run.guesses) S.run.guesses = [S.run.said];
+Cases.load(); delete S.noListen; delete S.noMic; if (S.run) S.run.dictate = S.run.consent = false; if (S.run?.said && !S.run.guesses) S.run.guesses = [S.run.said];
 if (S.run && S.run.i != null && (!dayOf(S.run.day) || S.run.day > iso())) S.run = null;
 Voice.loaded = () => document.querySelectorAll('[data-sound]').forEach(el => el.textContent = nosound());
 Voice.failed = () => say('Your phone’s voice didn’t start. Close the app fully, open it again and try once more.');
