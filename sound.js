@@ -61,6 +61,8 @@ const Voice = {
 };
 Voice.load();
 
+const BYTES = 5000; // the recordings hold this many bytes a second, as in voice.py
+
 // One long recording per game, fetched the first time you open it. Its lines go out as slices, back to back as one sound, so the phone has no gap to stop in.
 const tape = file => ({
   sound: null, state: '',

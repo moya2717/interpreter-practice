@@ -4,7 +4,7 @@ const PACES = [80, 100, 120, 140, 160], RANGE = [2, 6]; // words a minute; secon
 const speeches = () => [...COURT.parts, ...Cases.speeches], caseNames = () => [...new Set(speeches().map(p => p.case))], Court = tape(COURT.file);
 const partsOf = name => speeches().filter(p => p.case === name), byPhone = name => partsOf(name).some(p => p.kind === 'book'); // a case from your books has no recording, so the phone reads it
 function simSet() { const set = { case: '', part: 0, pace: 100, how: 'taps', words: false, ...S.sim }; if (!partsOf(set.case).length) set.case = caseNames()[0]; if (byPhone(set.case) && set.how === 'recording') set.how = 'taps'; return set; }
-const secs = ([from, to]) => (to - from) / 3000; // the recordings hold 3,000 bytes a second
+const secs = ([from, to]) => (to - from) / BYTES;
 const isSim = r => r.now?.t === 'sim';
 
 // The whole round on one clock: when each line starts, and each phrase to time, in seconds of the recording.

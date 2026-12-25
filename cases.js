@@ -28,7 +28,7 @@ function readCase(text) {
     ...several(file.hearing, 'The hearing', (l, i) => ({ witness: 'A', lawyer: 'Q' })[l?.who] || stop(`Line ${i + 1} of the hearing doesn’t say who speaks.`)) };
   const speech = file.speech && { kind: 'book', case: title, book, part: words(file.speech.part, 'The speech’s name', 60), who: words(file.speech.who, 'The speaker', 60), wpm: 150, ...several(file.speech.lines, 'The speech', () => 'Q') };
   if (speech) { // no recording, so each line gets a length from its words, and every second one ends on a phrase to time
-    speech.cuts = speech.lines.map(([, l]) => [0, plain(l).split(' ').length * 60 / speech.wpm * 3000]); speech.cues = Object.fromEntries(speech.lines.map(([, l], i) => [i, [segments(l).filter(s => s.kind).length - 1, speech.cuts[i][1] / 3000]]).filter(([i]) => i % 2));
+    speech.cuts = speech.lines.map(([, l]) => [0, plain(l).split(' ').length * 60 / speech.wpm * BYTES]); speech.cues = Object.fromEntries(speech.lines.map(([, l], i) => [i, [segments(l).filter(s => s.kind).length - 1, speech.cuts[i][1] / BYTES]]).filter(([i]) => i % 2));
   }
   return { title, book, hearing, speech, unlisted };
 }
