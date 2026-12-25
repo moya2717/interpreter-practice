@@ -77,7 +77,7 @@ function lawyerView(r) {
     <p class="note">${best.row ? `Your best is ${best.row} in a row. ${best.level > 1 ? `You’ve reached level ${best.level}.` : `Level 2 starts after ${plural(STRETCHES, 'stretch', 'stretches')}.`}` : 'It starts slow, with easy terms. Then it gets faster, and the terms get harder and closer together.'}</p>
     ${back.length ? `<p>Coming back for you: ${back.slice(0, 4).map(t => `<b>${esc(t.en)}</b>`).join(', ')}${more > 0 ? ` and ${more} more` : ''}.</p>` : ''}
     ${best.level > 1 ? `<h3>Start at level</h3>${choices('lawyerlevel', Array.from({ length: Math.min(best.level, LEVELS.length) }, (_, i) => [i + 1, i + 1]), level)}` : ''}
-    <div class="foot"><p>Headphones make it easier to hear the lawyer over yourself.</p>${Lawyer.sound ? button('chase', 'Start the round', 'main') : Lawyer.state === 'failed' ? `<p>The speeches didn’t download. Check your signal.</p>${button('speeches', 'Try again', 'main')}` : '<p role="status">Getting the speeches. It’s 3.5 MB, and only this once.</p>'}</div>`;
+    <div class="foot"><p>Headphones make it easier to hear the lawyer over yourself.</p>${Lawyer.sound ? button('chase', 'Start the round', 'main') : Lawyer.state === 'failed' ? `<p>The speeches didn’t download. Check your signal.</p>${button('speeches', 'Try again', 'main')}` : '<p role="status">Getting the speeches. It’s 6 MB, and only this once.</p>'}</div>`;
   }
   const level = levelOf(r.at), pace = paceOf(r.at);
   const top = `<p class="count">Level ${level}, ${levelName(level)}. About ${pace} words a minute.</p>`;
@@ -97,7 +97,7 @@ function lawyerView(r) {
   ${dropped.length ? `${termList(Object.keys(r.marks))}
   <p class="after">From tomorrow the lawyer brings ${dropped.length === 1 ? 'it' : 'them'} back, and so do your cards.</p>` : ''}
   ${line ? `<p class="line">${line.text.split(/(\{[^}]*\})/).map(s => { const m = s.match(/^\{([\d-]+):(.*)\}$/); return m ? `<b class="${m[1] in r.marks ? 'lost' : ''}">${esc(m[2])}</b>` : esc(s); }).join('')}</p>${Lawyer.sound ? button('slower', 'Hear it slowly', 'small', line.id) : ''}` : ''}
-  <div class="foot"><p class="count">Counted from your own marks. It isn’t an exam score.</p><div class="two">${button('leave', 'Finish', 'plain')}${button('chase', 'Go again', 'main')}</div></div>`;
+  ${endFoot(button('chase', 'Go again', 'main'))}`;
 }
 
 const lawyerActs = {
@@ -105,5 +105,5 @@ const lawyerActs = {
   speeches() { Lawyer.load(); draw(); }, lawyerlevel(n) { S.lawyerLevel = +n; keep(); draw(); },
   chase: beginRound, talk, keepup: keepUp,
   dropped(key) { const m = S.run.marks; key in m ? delete m[key] : m[key] = 0; keep(); draw(); },
-  slower: (id, el) => chatter([LINES[id]], 90, { begun: () => (Voice.lit = el).classList.add('speaking'), otherwise: () => say('The sound didn’t start. Try once more.') }),
+  slower: (id, el) => chatter([LINES[id]], 90, { begun: () => Voice.light(el), otherwise: () => say('The sound didn’t start. Try once more.') }),
 };

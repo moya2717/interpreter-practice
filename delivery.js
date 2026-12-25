@@ -32,4 +32,4 @@ function deliveryStats(all) {
   return plays.length ? `<h2>Delivery</h2><p>Long pauses, ums and restarts, for each minute you spoke. Lower is smoother.</p><ul class="rows">${plays.slice(-7).map(p => `<li><b>${short(p.day)}</b><span>${clock(p.delivery.sec)}</span>${bar([[slips(p.delivery), 'b']], top)}<i>${slips(p.delivery).toFixed(1)} a minute</i></li>`).join('')}</ul>` : '';
 }
 const count = (key, by) => { const d = S.run.delivery; d[key] = Math.max(0, d[key] + by); keep(); $(`[data-arg="${key}"] output`).textContent = d[key]; }; // no redraw, so the recording keeps playing
-const deliveryActs = { delivery: checkDelivery, heardone: key => count(key, 1), notone: key => count(key, -1), hearpause: (at, el) => Recorder.hear(+at - 2, +at + 6, { begun: () => (Voice.lit = el).classList.add('speaking') }) };
+const deliveryActs = { delivery: checkDelivery, heardone: key => count(key, 1), notone: key => count(key, -1), hearpause: (at, el) => Recorder.hear(+at - 2, +at + 6, { begun: () => Voice.light(el) }) };

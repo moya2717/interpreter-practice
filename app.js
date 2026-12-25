@@ -105,6 +105,9 @@ function deck({ sets, review = [], flagged }) {
   return { cards: list.map((t, i) => ({ ...t, flip: i % 2 })), at: 0, marks: {} };
 }
 
+// A round of its own, outside the day's steps.
+const openGame = (name, tool, more) => go({ run: { day: iso(), i: null, kind: 'drill', name, sec: 0, results: [], tools: [tool], tool: 0, ...more } });
+
 function openTool(tool) {
   if (tool.t === 'sim') return simTool();
   if (tool.t === 'weakest') {
@@ -316,13 +319,14 @@ const lineToMark = (id, i, n, missed, more = '') => { const { who, text, answer 
   return `<div class="said"><p lang="${from}">${esc(plain(text))}</p><p class="answer" lang="${to}">${keyed(parts, lost, 'lost', k => `${n}:${k}:${id}:${i}`)}</p><div data-help>${lineHelp(id, i, parts, lost, to)}</div>${more}</div>`; };
 function toggle(lost, k, el) { const at = lost.indexOf(k); at < 0 ? lost.push(k) : lost.splice(at, 1); el.setAttribute('aria-pressed', at < 0); keep(); }
 
+const UNANSWERED = { heard: false, addedHere: false, said: '', silent: '', sure: false, marked: null, check: false, dictate: false, consent: false }; // a line before you've said anything
 function nextLine() {
   const r = S.run, t = r.now, i = r.lines[r.at], wasHeard = r.phase === 'hear' || t.mode !== 'score';
   if (t.mode !== 'mock') r.missed[i] ||= [];
   r.added += r.addedHere ? 1 : 0; Recorder.clear();
   const words = isDocket(r) && courtWords(t.n, r.missed); if (words) r.marks = lostCards(words);
   if (r.at + 1 === r.lines.length) return finishTool({ t: 'script', n: t.n, mode: t.mode, pick: t.pick, lines: r.missed, added: r.added, repeats: r.repeats, ...words });
-  go({ run: { ...r, at: r.at + 1, phase: t.mode === 'score' ? 'mark' : 'hear', heard: false, addedHere: false, said: '', silent: '', sure: false, marked: null, check: false, dictate: false, consent: false } });
+  go({ run: { ...r, at: r.at + 1, ...UNANSWERED, phase: t.mode === 'score' ? 'mark' : 'hear' } });
   if (wasHeard && t.mode !== 'score') play();
 }
 
@@ -334,7 +338,7 @@ function play() {
   r.heard = true; keep(); draw();
   const el = $('.play');
   if (!sound?.sound || !Voice.recorded) return Voice.say(plain(line), lang, el);
-  sound.play([cut], (scene ? sideOf(scene, who).pitch : isRally(r) && playerOf(r.now.n).speed || 1) * Voice.speed, { deep: !!scene, begun: () => (Voice.lit = el).classList.add('speaking'), otherwise: () => Voice.speak(plain(line), lang, el) });
+  sound.play([cut], (scene ? sideOf(scene, who).pitch : isRally(r) && playerOf(r.now.n).speed || 1) * Voice.speed, { deep: !!scene, begun: () => Voice.light(el), otherwise: () => Voice.speak(plain(line), lang, el) });
 }
 
 /* After each step ---------------------------------------------------------- */
@@ -348,6 +352,8 @@ function endView(r, day) {
     ? `<p>Now your class. Log your hours after it, and one game that goes with it will be waiting.</p>${button('leave', 'Finish', 'main')}`
     : button('start', `Next: ${lower(stepName(day.steps[next]))}, ${day.steps[next].min} min`, 'main', next)}</div>`;
 }
+
+const OWN_MARKS = '<p class="count">Counted from your own marks. It isn’t an exam score.</p>', endFoot = next => `<div class="foot">${OWN_MARKS}<div class="two">${button('leave', 'Finish', 'plain')}${next}</div></div>`;
 
 function termsResult(r) {
   const seen = r.cards.filter(c => c.key in r.marks && !c.again), missed = seen.filter(c => !r.marks[c.key]);
@@ -376,7 +382,7 @@ function progressView() {
   const all = docs(), h = termHistory(all), terms = allTerms(all), count = { solid: 0, learning: 0, missed: 0, new: 0 }, tip = advice(all);
   terms.forEach(t => count[termState(h[t.key])]++);
   const whole = wholeRuns(all), kinds = lostByKind(scriptRuns(all).filter(r => r.mode !== 'sim')).sort((a, b) => b.lost - a.lost), others = runs(all).filter(r => r.t === 'tally' || r.t === 'clips'), stars = ladder(all);
-  const past = PLAN.days.filter(d => d.date <= iso()), did = PLAN.days.filter(d => dayState(all, d)).length;
+  const past = PLAN.days.filter(d => d.date <= iso()), on = new Set(byTime(all).filter(d => PRACTICE.includes(d.type)).map(d => d.day)), did = past.filter(d => on.has(d.date)).length;
   return `<header class="pad"><h1>${tip ? esc(tip.head) : 'Your progress starts with your first session.'}</h1>
     <p>${tip ? esc(tip.body) : 'Finish an interpreting drill and this page will tell you what you lose most.'}</p></header>
   <section>
@@ -466,7 +472,7 @@ const take = (...ids) => { const v = ids.map(id => (S.form[id] || '').trim()); i
 const acts = {
   ...lawyerActs, ...sceneActs, ...rallyActs, ...stealActs, ...pickActs, ...docketActs, ...sightActs, ...deliveryActs, ...caseActs, ...simActs, ...examActs, ...courseActs,
   tab(t) { Listen.cancel(); S.mic = null; go({ tab: t, date: null, pick: null }); }, today: () => go({ tab: 'today', date: null }), days: () => go({ tab: 'days' }), day: d => go({ tab: 'today', date: d === today().date ? null : d }),
-  start: i => start(+i), leave() { if (Listen.quiet && !isSight(S.run) && S.tab !== 'hearing') Answers.unheard('closed', wants(S.run)); if (S.run.kind === 'lawyer' && S.run.row && S.run.phase !== 'end') endRound(); keepPart(S.run); Listen.cancel(); Voice.hush(); Recorder.stop(); Recorder.clear(); Awake.let(); go({ run: null, said: '', exam: unfinished(S.run) || S.exam }); },
+  start: i => start(+i), leave() { if (Listen.quiet && !isSight(S.run) && S.tab !== 'hearing') Answers.unheard('closed', wants(S.run)); if (S.run.kind === 'lawyer' && S.run.row && S.run.phase !== 'end') endRound(); keepPart(S.run); Listen.cancel(); Voice.hush(); Recorder.drop(); Awake.let(); go({ run: null, said: '', exam: unfinished(S.run) || S.exam }); },
   phase: p => { S.run.phase = p; S.run.peek = S.run.consent = S.run.dictate = false; go({}); }, peek() { S.run.peek = !S.run.peek; go({}); },
   say: (text, el) => Voice.say(text, 'es', el),
   quiz() { S.run.phase = 'ask'; go({}); },
@@ -503,7 +509,7 @@ const acts = {
   clips: n => finishTool({ t: 'clips', title: S.run.now.title, right: +n, of: S.run.now.of }),
   more: k => { S.run[k]++; keep(); draw(); }, less: k => { S.run[k] = Math.max(0, S.run[k] - 1); keep(); draw(); },
   tally() { const r = S.run; finishTool({ t: 'tally', skill: r.now.skill, title: r.now.title, left: r.left, added: r.added, changed: r.changed }); },
-  ladderlog() { const tool = { t: 'ladder', skill: 'sim' }; go({ run: { day: iso(), i: null, kind: 'drill', sec: 0, results: [], tools: [tool], tool: 0, ...openTool(tool) } }); },
+  ladderlog() { const tool = { t: 'ladder', skill: 'sim' }; openGame('', tool, openTool(tool)); },
   skill(k) { S.run.skill = k; keep(); draw(); }, pace(v) { S.run.speed = S.lastSpeed = v; keep(); draw(); }, mins(v) { S.run.mins = S.run.mins === +v ? null : +v; keep(); draw(); },
   ladder() {
     const r = S.run, [fix] = take('fix'), mins = r.mins ?? Math.round((r.away || 0) / 60); if (r.mins != null) r.away = r.mins * 60;
@@ -575,15 +581,17 @@ document.addEventListener('input', e => { S.form[e.target.id] = e.target.value; 
 document.addEventListener('focusout', () => setTimeout(() => S.stale && !typing() && (S.stale = false, draw())));
 
 // Only time with the page in view counts.
-setInterval(() => {
+function clockBeat() {
   const r = S.run; if (!r || document.hidden || r.phase === 'end') return;
   r.sec++; const c = $('[data-clock]'), t = $('[data-timer]');
   if (c) c.textContent = clock(r.sec); if (t) t.textContent = clock(remaining(r)); if (r.sec % 5 === 0) keep();
-}, 1000);
+}
+// What moves by itself on a screen starts here, once every part of the app is in.
+for (const [beat, ms] of [[clockBeat, 1000], [micBeat, 100], [simBeat, 120], [sightBeat, 200], [examBeat, 200], [() => Patience.watch(), 250]]) setInterval(beat, ms);
 // Practising on another site counts too: the clock runs from the tap on its link until you're back, up to 40 minutes.
 document.addEventListener('click', e => { if (S.run && e.target.closest('[data-away]')) { S.run.out = Date.now(); keep(); } });
 const back = () => { const r = S.run; if (document.hidden || !r?.out || Date.now() - r.out < 5000) return; r.away = (r.away || 0) + Math.min(2400, (Date.now() - r.out) / 1000); r.out = 0; keep(); };
-document.addEventListener('visibilitychange', () => { if (S.run?.phase === 'talk') { Voice.hush(); Recorder.stop(); S.run.phase = 'ready'; go({}); } }); // a call or another app cut the lawyer off
+document.addEventListener('visibilitychange', () => { if (S.run?.phase === 'talk') { Voice.hush(); Recorder.drop(); S.run.phase = 'ready'; go({}); } }); // a call or another app cut the lawyer off
 document.addEventListener('visibilitychange', back); addEventListener('pageshow', back);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.opened !== iso()) { S.opened = iso(); if (!S.run) go({ date: null }); } });
 

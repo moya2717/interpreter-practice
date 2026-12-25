@@ -19,7 +19,7 @@ function rule(stood) { // the judge decides, and the jury notices
 /* Screens ------------------------------------------------------------------ */
 
 const recordBox = (r, d) => bothSides(r.now.n, d.at, [d.k], d.says);
-const objectionView = (r, show, d = doubtNow(r)) => `${objectionScene(r)}<p class="count">The other lawyer stands up.</p><h1>Objection!</h1><p class="big">“${esc(d.claim)}”</p>
+const objectionView = (r, show, d = doubtNow(r)) => `${objectionScene(r)}<p class="count">The other lawyer stands up.</p><h1>Objection!</h1><p class="big">“${esc(d.claim.replace(/“/g, '‘').replace(/”/g, '’'))}”</p>
   <h3>On the record</h3>${recordBox(r, d)}<p>Judge the words you see here, even if you said it another way. The lawyer may be bluffing.</p>
   <div class="foot"><div class="two">${button('rule', 'Correct it', 'main', 0)}${button('rule', 'Stand by it', 'main', 1)}</div></div>`;
 function rulingView(r, show) {

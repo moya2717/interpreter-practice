@@ -29,7 +29,7 @@ function rallyPick() {
 }
 function openRally(id) {
   const rally = nextRally(PLAYERS.find(p => p.id === id)), tool = { t: 'script', n: rally.id, mode: 'rally', pick: 'all' };
-  go({ run: { day: iso(), i: null, kind: 'drill', name: 'The rally', sec: 0, results: [], tools: [tool], tool: 0, ...openTool(tool), phase: 'meet', slips: [], before: longest(rallyRuns(docs())) } });
+  openGame('The rally', tool, { ...openTool(tool), phase: 'meet', slips: [], before: longest(rallyRuns(docs())) });
   rally.tape.load();
 }
 const returnLabel = r => r.missed[r.lines[r.at]]?.length || r.addedHere ? r.fault ? 'End the rally' : 'Try it once more' : r.at + 1 === r.lines.length ? 'Finish' : 'Kept it all, make it longer';
@@ -37,7 +37,7 @@ function returned() { // after your marks: a longer sentence, a second serve, or
   const r = S.run, i = r.lines[r.at], lost = r.missed[i] ||= [], clean = !lost.length && !r.addedHere;
   r.slips = [...new Set([...r.slips, ...lost])];
   if (clean && r.at + 1 < r.lines.length) { r.fault = false; return nextLine(); }
-  if (!clean && !r.fault) { r.added += r.addedHere ? 1 : 0; Recorder.clear(); go({ run: { ...r, fault: true, phase: 'hear', heard: false, addedHere: false, said: '', silent: '', sure: false, marked: null, missed: {} } }); return play(); }
+  if (!clean && !r.fault) { r.added += r.addedHere ? 1 : 0; Recorder.clear(); go({ run: { ...r, fault: true, phase: 'hear', ...UNANSWERED, missed: {} } }); return play(); }
   const lines = { [i]: r.slips }, words = courtWords(r.now.n, lines); r.marks = lostCards(words);
   finishTool({ t: 'script', n: r.now.n, mode: 'rally', pick: 'all', lines, row: clean ? details(r.now.n, i).length : r.at && details(r.now.n, i - 1).length, added: r.added + (r.addedHere ? 1 : 0), repeats: r.repeats, ...words });
 }
@@ -65,6 +65,6 @@ function rallyEnd(x) {
   return `${rallyLast(x)}<h1>${whole ? 'You kept the whole sentence.' : x.row ? `${plural(x.row, 'detail')} in one breath.` : 'Out on the serve.'}</h1><p>${x.row > before ? before ? `A new best. It was ${before}.` : 'That’s the one to beat.' : `Your best is ${before}.`}${kind ? ` ${KINDS[kind].name} got away this time. Picture the scene while you listen, then tell what you see.` : ''}</p>
   ${bothSides(x.n, i, lost)}
   ${wonBack(x)}
-  <div class="foot"><p class="count">Counted from your own marks. It isn’t an exam score.</p><div class="two">${button('leave', 'Finish', 'plain')}${button('player', 'Next rally', 'main', playerOf(x.n).id)}</div></div>`;
+  ${endFoot(button('player', 'Next rally', 'main', playerOf(x.n).id))}`;
 }
 const rallyActs = { rally: () => go({ run: null, tab: 'games', pick: 'rally' }), player: openRally, returned };

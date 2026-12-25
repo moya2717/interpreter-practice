@@ -13,7 +13,7 @@ function dealDocket() {
 }
 function openDocket() {
   const lines = dealDocket(), tool = { t: 'script', n: 'docket', mode: 'docket', pick: 'docket' };
-  go({ run: { day: iso(), i: null, kind: 'drill', name: 'The docket', sec: 0, results: [], tools: [tool], tool: 0, now: tool, phase: 'meet', lines, at: 0, missed: {}, added: 0, repeats: 0 } });
+  openGame('The docket', tool, { now: tool, phase: 'meet', lines, at: 0, missed: {}, added: 0, repeats: 0 });
   loadDocket(S.run);
 }
 const loadDocket = r => r.lines.forEach(id => DOCKET.tapeOf(id).load());
@@ -28,5 +28,5 @@ function docketMeet(r) {
 }
 const GAVEL = '<svg viewBox="0 0 120 120" aria-hidden="true"><g transform="rotate(-32 60 50)"><rect class="wood" x="38" y="22" width="44" height="26" rx="5"/><rect class="band" x="33" y="20" width="8" height="30" rx="4"/><rect class="band" x="79" y="20" width="8" height="30" rx="4"/><rect class="wood" x="56" y="48" width="8" height="52" rx="4"/></g><rect class="band" x="14" y="98" width="56" height="10" rx="5"/></svg>';
 const docketEnd = x => { const s = scoreRun(x); return `${benchLast(x)}<h1>Court is adjourned.</h1>${outcome(s)}<p>And ${x.kept.length} of ${x.kept.length + x.dropped.length} court terms.</p>${workOn(worstOf(x))}${wonBack(x)}
-  <div class="foot"><p class="count">Counted from your own marks. It isn’t an exam score.</p><div class="two">${button('leave', 'Finish', 'plain')}${button('docket', 'A new list', 'main')}</div></div>`; };
+  ${endFoot(button('docket', 'A new list', 'main'))}`; };
 const docketActs = { docket: openDocket };

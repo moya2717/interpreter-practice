@@ -5,7 +5,7 @@ const SIGHT = 6 * 60, ALOUD = 4 * 60, isSight = r => r.now?.mode === 'sight', si
 function openSight() { // the least read document, and the other direction from last time
   const plays = sightRuns(docs()), last = scriptOf(S.run?.now?.n || plays.at(-1)?.n), times = p => plays.filter(x => x.n === p.id).length, pull = pulling();
   const cost = p => times(p) + (p.who === last?.who) / 2 - pull(p.id), paper = shuffle(PAPERS.filter(p => p !== last)).sort((a, b) => cost(a) - cost(b))[0], tool = { t: 'script', n: paper.id, mode: 'sight', pick: 'sight' };
-  Recorder.clear(); go({ run: { day: iso(), i: null, kind: 'drill', name: 'Sight translation', sec: 0, results: [], tools: [tool], tool: 0, ...openTool(tool), phase: 'meet', helped: 0 } });
+  Recorder.clear(); openGame('Sight translation', tool, { ...openTool(tool), phase: 'meet', helped: 0 });
 }
 const WAYS = {
   live: ['Follow me live', 'The document lights up as you speak, phrase by phrase. If I miss one, it gets a dotted line and you keep going. At the end you see what you kept.'],
@@ -25,11 +25,11 @@ const partOf = r => Date.now() < aloudAt(r) ? 'read' : Date.now() < r.till ? 'al
 function startAloud() { S.run.aloud = Date.now(); keep(); turnPart(); }
 function turnPart() { turnFoot(); light(S.run); scrollTo(0, 0); }
 const turnFoot = () => $('[data-part]').outerHTML = sightFoot(S.run), footNow = r => partOf(r) + (voiced(r) ? (Listen.live ? ' live' : '') + (r.speech ? ' spoken' : '') + (Listen.ready && hushed(r) ? ' hushed' : '') : '');
-setInterval(() => {
+function sightBeat() {
   const r = S.run, foot = $('[data-part]'); if (!foot || !r || r.phase !== 'read' || r.leaving && Listen.live) return;
   if (foot.dataset.part === 'read' && partOf(r) !== 'read') turnPart(); else if (foot.dataset.now !== footNow(r)) turnFoot();
   $('[data-left]').textContent = leftIn(r); if (voiced(r)) $('[data-ear]').textContent = earOf(r)[1]; if (r.way === 'live' && partOf(r) !== 'read' && !$('[data-lit=now]')) light(r);
-}, 200);
+}
 async function doneSight() {
   const r = S.run; if (r.phase !== 'read' || r.leaving && Listen.live) return; r.used = Math.round((Date.now() - r.till) / 1000 + SIGHT); r.spoke = Math.round((Date.now() - aloudAt(r)) / 1000);
   Awake.let(); $('[data-do=sightdone]').textContent = 'One moment…'; if (Listen.live) { r.leaving = true; return Listen.stop(); }
@@ -92,7 +92,7 @@ function sightView(r) {
 }
 const paperLines = r => { let at = -1; return r.lines.map(i => `<p>${numbered(lineOf(r.now.n, i).text).map(p => p.kind ? `<span data-at="${++at}" ${r.way === 'test' ? '' : `role="button" tabindex="0" data-do="stuck" data-arg="${i}:${p.k}"`}>${esc(p.text)}</span>` : `<i data-at="${at + 1}">${esc(p.text)}</i>`).join('')}</p>`).join(''); };
 function checkView(r, paper) {
-  const [from, to] = paper.who === 'Q' ? ['en', 'es'] : ['es', 'en'], of = r.lines.reduce((n, i) => n + details(paper.id, i).length, 0), lost = c => r.missed[c.i]?.includes(c.k);
+  const to = paper.who === 'Q' ? 'es' : 'en', of = r.lines.reduce((n, i) => n + details(paper.id, i).length, 0), lost = c => r.missed[c.i]?.includes(c.k);
   const partOfLine = (i, k) => answerParts(lineOf(paper.id, i).answer).find(p => p.k === k), read = {}, beside = (words, i, k) => (read[i + words] ||= exact(words || '', answerParts(lineOf(paper.id, i).answer), to))[k];
   const row = (c, at) => { const x = beside(c.words ?? (c.mine || c.all), c.i, c.k), own = details(paper.id, c.i)[c.k];
     return detailRow({ p: partOfLine(c.i, c.k), x, state: lost(c) ? 'lost' : c.said ? 'heard' : 'unsure', from: own.text, key: own.term, lang: to, why: !x.mine ? 'I didn’t hear this one.' : c.said || lost(c) ? '' : maybePhone(x, to),
@@ -116,6 +116,6 @@ function sightEnd(x) {
   const paper = scriptOf(x.n), s = scoreRun(x);
   return `${counterLast(x)}<h1>You kept ${s.of - s.lost} of ${s.of} details.</h1><p>${esc(paper.title)}, into ${intoOf(paper)}, in ${timesOf(x)}.${x.used > SIGHT ? ' That’s over the six minutes, so let go of a phrase sooner when you’re stuck.' : ''}${x.helped ? ` I gave you ${plural(x.helped, 'phrase')}.` : ''}</p>${workOn(worstOf(x))}
   ${x.delivery ? `<h3>Your delivery</h3><p>${deliveryText(x.delivery)}</p>` : ''}${wonBack(x)}
-  <div class="foot"><p class="count">Counted from your own marks. It isn’t an exam score.</p><div class="two">${button('leave', 'Finish', 'plain')}${button('sight', 'Another document', 'main')}</div></div>`;
+  ${endFoot(button('sight', 'Another document', 'main'))}`;
 }
 const sightActs = { sight: openSight, sightstart: startSight, sightaloud: startAloud, sightspeak: speakUp, sightcall: call, sightdone: doneSight, sightfinish: finishSight, stuck, sightrec(v) { Local.set('sight', v); S.run.consent = false; draw(); } };

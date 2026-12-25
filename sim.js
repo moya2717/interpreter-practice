@@ -19,7 +19,7 @@ const Sim = { score: null, over: 0, offset: null, heard: null, now() { return th
 
 async function startSim() {
   const r = S.run, set = simSet(), parts = partsOf(set.case); Sim.byPhone = byPhone(set.case); if (!Sim.byPhone && !Court.sound) return Court.load();
-  Awake.hold(); Voice.hush(); if (r.phase === 'talk' || set.how !== 'recording') { await Recorder.stop(); Recorder.clear(); }
+  Awake.hold(); Voice.hush(); if (r.phase === 'talk' || set.how !== 'recording') Recorder.drop();
   if (set.how === 'recording' && !Recorder.live) { // first the microphone, while any sound is yours, and the speech at your next tap
     try { await Recorder.start(); } catch { S.sim = { ...set, how: 'taps' }; say('Your phone didn’t let this app use the microphone, so I went back to taps.'); }
     r.phase = 'setup'; return go({});
@@ -43,7 +43,7 @@ async function simDone() {
   if (S.run === r) go({});
 }
 
-setInterval(() => { // while the speech runs, only these pieces of the screen change
+function simBeat() { // while the speech runs, only these pieces of the screen change
   const r = S.run; if (!r || !isSim(r) || r.phase !== 'talk' || !Sim.score) return;
   const { cues, lines, length, rate } = Sim.score, t = Sim.now(), left = Math.max(0, (length - t) / rate);
   if (Sim.offset === null && t > .15 && Recorder.live) Sim.offset = (performance.now() - Recorder.began) / 1000 - t / rate;
@@ -54,7 +54,7 @@ setInterval(() => { // while the speech runs, only these pieces of the screen ch
     const n = lines.findLastIndex(l => l.at <= t), near = lines.slice(Math.max(0, n - 1), n + 1).flatMap(l => { const ws = l.text.split(' '), step = (secs(l.cut) - .3) / ws.length; return ws.map((w, i) => [w, l.at + (i + 1) * step]); });
     $('[data-words]').innerHTML = near.filter(([, at]) => at <= t && (t - at) / rate < 11).map(([w, at]) => { const back = (t - at) / rate; return back >= RANGE[0] && back <= RANGE[1] ? `<b>${esc(w)}</b>` : esc(w); }).join(' ');
   }
-}, 120);
+}
 
 const half = s => Math.round(s * 2) / 2;
 function said(n) { const c = Sim.score.cues[n]; if (!c) return; S.run.lag[n] = half(Math.max(0, (Sim.now() - c.at) / Sim.score.rate)); keep(); }
@@ -127,12 +127,12 @@ function simView(r) {
     <h3>Speed, in words a minute</h3>${choices('simpace', PACES.map(p => [p, p]), set.pace)}<p>${mins < 1.6 ? 'About a minute and a half' : `About ${half(mins)} minutes`}. Your plan aims for about 120, the exam’s speed.</p>
     <h3>Time your décalage</h3>${choices('simhow', Object.entries(HOW).filter(([k]) => k !== 'recording' || Recorder.works && !byPhone(set.case)).map(([k, [name]]) => [k, name]), set.how)}<p>${HOW[set.how][1]}</p>
     <h3>Show the words</h3>${choices('simwords', [['', 'No, like the exam'], ['1', 'Yes, to learn']], set.words ? '1' : '')}<p>${set.words ? 'You’ll see the speech as it’s spoken. The bold words were said 2 to 6 seconds ago, so your voice should be right there.' : 'You only listen, as on the exam.'}</p>
-    <div class="foot">${byPhone(set.case) ? `<p>Your phone’s own voice reads this one, so turn silent mode off. Its speed is close to what you pick, not exact.</p>${button('simstart', 'Start', 'main')}` : Court.sound ? button('simstart', 'Start', 'main') : Court.state === 'failed' ? `<p>The speeches didn’t download. Check your signal.</p>${button('simload', 'Try again', 'main')}` : '<p role="status">Getting the speeches. It’s 4 MB, and only this once.</p>'}</div>`;
+    <div class="foot">${byPhone(set.case) ? `<p>Your phone’s own voice reads this one, so turn silent mode off. Its speed is close to what you pick, not exact.</p>${button('simstart', 'Start', 'main')}` : Court.sound ? button('simstart', 'Start', 'main') : Court.state === 'failed' ? `<p>The speeches didn’t download. Check your signal.</p>${button('simload', 'Try again', 'main')}` : '<p role="status">Getting the speeches. It’s 6 MB, and only this once.</p>'}</div>`;
   }
   const part = scriptOf(r.ids[0]), top = `<p class="count">${esc(part.case)}, ${esc(r.ids.length > 1 ? 'both speeches' : lower(part.part))}. ${r.pace} words a minute.</p>`;
   if (r.phase === 'talk') return `${top}<div class="bar"><i class="a" data-bar style="width:0"></i></div><p class="count" data-left></p>
-    <div class="card court">${boothScene(r)}<p class="big">Interpret into Spanish, right behind.</p>${r.words ? '<p class="caption" data-words></p>' : ''}${micSign('Microphone off. Nothing is recorded this round.')}</div>
-    <div class="foot">${r.how === 'taps' ? '<button class="cue" data-do="simsaid" data-cue data-arg="">Next phrase coming</button>' : ''}${button('simstart', 'Start over', 'quiet')}</div>`;
+    <div class="card court">${r.words ? '' : boothScene(r)}<p class="big">Interpret into Spanish, right behind.</p>${r.words ? '<p class="caption" data-words></p>' : ''}${micSign('Microphone off. Nothing is recorded this round.')}</div>
+    <div class="foot held">${r.how === 'taps' ? '<button class="cue" data-do="simsaid" data-cue data-arg="">Next phrase coming</button>' : ''}${button('simstart', 'Start over', 'quiet')}</div>`;
   if (r.phase === 'wait') return `${top}<div class="card"><p class="big">Getting your recording ready.</p></div>`;
   if (r.phase === 'listen') { const c = Sim.score.cues[r.at]; return `<p class="count">Your décalage, phrase ${r.at + 1} of ${Sim.score.cues.length}</p><div class="card"><p class="big">Tap when you hear yourself finish saying it.</p><p><b>${esc(c.en)}</b><br><span lang="es" class="es">${esc(c.es)}</span></p>${button('simhear', 'Play from there', 'small')}</div>
     <div class="foot">${button('simthere', 'There', 'main tall', 1)}<div class="two">${button('simthere', 'I didn’t say it', 'plain', '')}${button('simskip', 'Skip the rest', 'plain')}</div></div>`; }
@@ -151,16 +151,16 @@ function simEnd(xs) {
   : s.felt ? `<p>It felt ${{ close: 'too close', in: 'comfortable', behind: 'like falling behind' }[s.felt]}. That’s your impression, not a measurement.</p>` : s.how === 'off' ? '' : '<p>There were no taps, so there’s no décalage for this round.</p>'}
   <h3>Next</h3><p>${why}</p>
   ${wonBack(s)}
-  <div class="foot"><p class="count">Counted from your own marks. It isn’t an exam score.</p>${S.run.i == null ? `<div class="two">${button('leave', 'Finish', 'plain')}${button('simagain', `Again at ${pace}`, 'main', pace)}</div>` : ''}</div>`;
+  ${S.run.i == null ? endFoot(button('simagain', `Again at ${pace}`, 'main', pace)) : `<div class="foot">${OWN_MARKS}</div>`}`;
 }
 
 const simTool = () => { Court.load(); return { now: { t: 'sim' }, phase: 'setup' }; }, setSim = change => { S.sim = { ...simSet(), ...change }; keep(); draw(); };
 const simActs = {
-  sim() { go({ run: { day: iso(), i: null, kind: 'drill', name: 'Simultaneous', sec: 0, results: [], tools: [{ t: 'sim' }], tool: 0, ...simTool() } }); },
-  simhere() { go({ run: { ...S.run, ...simTool() } }); }, simload() { Court.load(); draw(); }, simstart: startSim, async simback() { await Recorder.stop(); Recorder.clear(); Awake.let(); draw(); },
+  sim() { openGame('Simultaneous', { t: 'sim' }, simTool()); },
+  simhere() { go({ run: { ...S.run, ...simTool() } }); }, simload() { Court.load(); draw(); }, simstart: startSim, simback() { Recorder.drop(); Awake.let(); draw(); },
   simcase: c => setSim({ case: c }), simpart: n => setSim({ part: +n }), simpace: n => setSim({ pace: +n }), simhow: how => setSim({ how }), simwords: v => setSim({ words: !!v }),
   simsaid(n, el) { if (el.classList.contains('on')) { said(+n); el.classList.remove('on'); el.innerHTML = 'Got it'; } },
   simhear: hearCue, simthere: there, simskip() { Voice.hush(); S.run.phase = 'mark'; go({}); }, simfelt(k) { S.run.felt = k; S.run.phase = 'mark'; go({}); },
-  simline(n, el) { const l = Sim.score.lines[n], at = inRecording(l.at); Recorder.hear(at + 1, at + secs(l.cut) / Sim.score.rate + 5, { begun: () => (Voice.lit = el).classList.add('speaking') }); },
+  simline(n, el) { const l = Sim.score.lines[n], at = inRecording(l.at); Recorder.hear(at + 1, at + secs(l.cut) / Sim.score.rate + 5, { begun: () => Voice.light(el) }); },
   simfinish: simFinish, simagain(pace) { S.sim = { ...simSet(), pace: +pace }; simActs.sim(); },
 };

@@ -125,7 +125,8 @@ function dayState(docs, day) {
   if (day.course && done[0]) return 'course';
   return done.some(Boolean) ? 'part' : '';
 }
-const minutes = docs => Math.round(byTime(docs).reduce((n, d) => n + (['step', 'extra', 'exam'].includes(d.type) ? d.min || 0 : 0), 0));
+const PRACTICE = ['step', 'extra', 'exam']; // the entries that are practice, not notes or class hours
+const minutes = docs => Math.round(byTime(docs).reduce((n, d) => n + (PRACTICE.includes(d.type) ? d.min || 0 : 0), 0));
 const weakest = (docs, mock) => steps(docs).filter(s => s.weak?.mock === mock).pop()?.weak.part;
 
 if (typeof module === 'object') module.exports = { segments, plain, details, termHistory, termState, allTerms, scoreRun, scriptRuns, wholeRuns, lostByKind, pickLines, advice, dayState, weakest, minutes, runs, ladder, owed, droppedSince, bestRound };

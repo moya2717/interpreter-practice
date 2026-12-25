@@ -25,7 +25,7 @@ function dealFight(foe) {
 }
 function openFight(id) {
   const foe = LADDER.find(f => f.id === id), fight = dealFight(foe), tool = { t: 'script', n: fight[0].n, mode: 'steal', pick: 'all' };
-  go({ run: { day: iso(), i: null, kind: 'drill', name: 'Steal the point', sec: 0, results: [], tools: [tool], tool: 0, ...openTool(tool), phase: 'meet', foe: id, fight, round: 0, lines: fight[0].lines } });
+  openGame('Steal the point', tool, { ...openTool(tool), phase: 'meet', foe: id, fight, round: 0, lines: fight[0].lines });
   loadRound(S.run);
 }
 const tapesOf = ({ n, plan }) => { const m = scriptOf(n); return [m.tape, ...plan?.some(p => p !== 'errors') ? [m.other] : []]; }, roundReady = x => tapesOf(x).every(t => t.sound || t.state === 'failed');
@@ -59,7 +59,7 @@ function nextRound() {
   const r = S.run, round = r.round + 1, { n, lines } = r.fight[round]; r.hidden = [...r.hidden || [], ...hiding()(n, lines)];
   startLine({ round, now: { ...r.now, n }, lines, at: 0, missed: {}, repeats: 0 });
 }
-function startLine(change) { go({ run: { ...S.run, phase: 'hear', heard: false, guess: null, claim: null, stood: null, said: '', silent: '', sure: false, marked: null, check: false, dictate: false, consent: false, addedHere: false, ...change } }); play(); }
+function startLine(change) { go({ run: { ...S.run, ...UNANSWERED, phase: 'hear', guess: null, claim: null, stood: null, ...change } }); play(); }
 
 const points = calls => [[8, 10], [9, 10], [10, 9], [10, 8]][wins(calls)];
 const HOLDS = { l: 'Rear naked choke', m: 'Triangle choke', n: 'Armbar', h: 'Guillotine choke', t: 'Kimura', p: 'Americana' }; // which one goes by the kind of detail it came down to

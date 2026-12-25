@@ -33,4 +33,3 @@ const Patience = {
   forgive(r, words = 0) { r.waited -= this.slips; r.restless -= this.slips; Object.assign(this, { slips: 0, words, from: Date.now() }); keep(); this.feel('', true); },
   feel(mood, anyway) { if (mood === this.mood && !anyway) return; this.mood = mood; const bar = $('[data-trust]'); if (bar) bar.outerHTML = trustBar(S.run); },
 };
-setInterval(() => Patience.watch(), 250);

@@ -54,17 +54,17 @@ function cutOff() {
 document.addEventListener('visibilitychange', () => { const r = S.run; if (document.hidden && r?.kind === 'exam' && r.phase === 'go' && r.part === SIM) cutOff(); });
 function reopenExam(r) { soundOf(r).load(); if (r.phase === 'go' && r.part === SIM) cutOff(); }
 function callOff() {
-  const r = S.run, at = Date.now(); Voice.hush(); Recorder.stop().then(() => Recorder.clear()); Awake.let(); Takes.clear();
+  const r = S.run, at = Date.now(); Voice.hush(); Recorder.drop(); Awake.let(); Takes.clear();
   Store.save('extra-' + at, { type: 'exam', day: r.day, at, exam: r.exam, off: true, min: Math.round(r.sec / 6) / 10 }); go({ run: null, exam: null, tab: 'exam' });
 }
-setInterval(() => {
+function examBeat() {
   const r = S.run; if (r?.kind !== 'exam' || document.hidden) return;
   const mic = $('[data-again]'); if (mic) mic.hidden = Recorder.live && Recorder.open();
   if (r.phase !== 'go') return; const now = r.seen = Date.now();
   if (now >= r.till) return endPart();
   const told = $('[data-told]'), busy = now < r.free; if (told) told.hidden = now < r.from + TO_READ * 1000;
   document.querySelectorAll('[data-wait]').forEach(b => b.disabled = busy);
-}, 200);
+}
 
 /* Marking ------------------------------------------------------------------- */
 
@@ -74,7 +74,7 @@ async function hearSelf() { // your version of this line. A tap on the way there
   if (Recorder.blob !== take) { Recorder.clear(); Recorder.blob = take; }
   try { await Recorder.read(); } catch { return say('I couldn’t read this recording, so mark it from memory.'); } if (S.run !== r || r.at !== i) return;
   const line = secs(cuts[i]), from = r.part === CONS ? line - .3 : (r.lead || 0) + secs(examOf(r).intro) + cuts.slice(0, i).reduce((n, c) => n + secs(c), 0) + 1;
-  Recorder.hear(Math.max(0, from), r.part === CONS ? from + 600 : from + line + 5, { begun: () => (Voice.lit = el)?.classList.add('speaking') });
+  Recorder.hear(Math.max(0, from), r.part === CONS ? from + 600 : from + line + 5, { begun: () => Voice.light(el) });
 }
 async function showTake() { // a document's recording plays whole
   const r = S.run, take = await Takes.get(takeKey(r.part)), spot = $('[data-take]'); if (!spot || S.run !== r) return;

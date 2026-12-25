@@ -5,7 +5,7 @@ const SHOWS = {
   contact: { name: 'First contact', ...CONTACT, tape: tape(CONTACT.file), meter: 'Trust', start: 5, full: 10, next: 'Meet others', open: 'Let them in', trial: true, size: '4 MB', act: 'See how they take it',
     how: 'You hear both sides through your translator, and they only hear you. Carry a whole line and trust grows. Lose or change something, even an insult, and it drops.',
     ends: [[1, 'The treaty is signed.'], [.8, 'They shake hands, or whatever those are.'], [.5, 'The peace holds, for now.'], [.05, 'They leave politely. Nobody signs.'], [0, 'The talks broke off.']], secrets: 'What they weren’t saying' },
-  witness: { name: 'Mock witness', ...WITNESS, tape: tape(WITNESS.file), meter: 'Jury', start: 6, full: 12, next: 'Next witness', open: 'Begin', size: '1.5 MB', act: 'See how the jury takes it',
+  witness: { name: 'Mock witness', ...WITNESS, tape: tape(WITNESS.file), meter: 'Jury', start: 6, full: 12, next: 'Next witness', open: 'Begin', size: '1.7 MB', act: 'See how the jury takes it',
     how: 'The jury hears only you. Carry a whole line and one more juror follows the story. Lose or change something, and jurors drift away. Keep every “I think”, every stumble and every change of story, because that’s what they judge. Twice, the other lawyer objects to a rendition, and may be bluffing.',
     ends: [[1, 'All twelve heard the real story.'], [.7, 'Most of the jury kept up.'], [.4, 'Half the jury is guessing.'], [.05, 'The jury asks to hear it all again.'], [0, 'The judge calls a break.']], secrets: 'Did you notice?' },
 };
@@ -41,7 +41,7 @@ function nextScene(kind, race) {
 }
 function openScene(kind, id = nextScene(kind).id, race) {
   const show = SHOWS[kind], tool = { t: 'script', n: id, mode: 'scene', pick: 'scene' };
-  go({ run: { day: iso(), i: null, kind: 'drill', name: show.name, sec: 0, results: [], tools: [tool], tool: 0, ...openTool(tool), phase: 'meet', race, level: show.start, trial: !!show.trial && !!S.trial, doubts: dealDoubts(scriptOf(id)), calls: [] } });
+  openGame(show.name, tool, { ...openTool(tool), phase: 'meet', race, level: show.start, trial: !!show.trial && !!S.trial, doubts: dealDoubts(scriptOf(id)), calls: [] });
   show.tape.load();
 }
 
@@ -117,7 +117,7 @@ function sceneEnd(x) {
   ${outcome(s)}${best ? `<p>Your best here was ${show.meter.toLowerCase()} at ${best} of ${show.full}.</p>` : ''}${workOn(worstOf(x))}${x.calls ? `<p>${callsText(x.calls)}</p>` : ''}${restlessNote(x)}
   ${wonBack(x)}
   ${scene.sides.A[1] || scene.sides.Q[1] ? `<h3>${show.secrets}</h3><div class="space sides ${stage(scene)}">${['A', 'Q'].map(w => sideOf(scene, w)).map((a, n) => `<div>${face(n ? facing(a.draw()) : a.draw())}<b>${esc(a.them)}</b><p>${esc(a.hides)}</p></div>`).join('')}</div>` : ''}
-  <div class="foot"><p class="count">Counted from your own marks. It isn’t an exam score.</p><div class="two">${button('leave', 'Finish', 'plain')}${button(scene.kind, show.next, 'main')}</div></div>`;
+  ${endFoot(button(scene.kind, show.next, 'main'))}`;
 }
 
 // A line and our version of it, with some details marked. The record may say something else in their place.
@@ -131,7 +131,7 @@ function trialEnd(x) {
     : `<p>You carried every word that could have turned it.${s.lost ? ` ${plural(s.lost, 'smaller detail')} got lost on the way.` : ''}</p>`}
   ${outcome(s)}${workOn(worstOf(x))}
   ${wonBack(x)}
-  <div class="foot"><p class="count">Counted from your own marks. It isn’t an exam score.</p><div class="two">${button('leave', 'Finish', 'plain')}${button(scene.kind, 'Another trial', 'main')}</div></div>`;
+  ${endFoot(button(scene.kind, 'Another trial', 'main'))}`;
 }
 
 const sceneActs = { contact: () => go({ run: null, tab: 'games', pick: 'contact' }), race: name => openScene('contact', nextScene('contact', name).id, name), witness: () => openScene('witness'), begin() { conceal(S.run); S.run.phase = 'hear'; go({}); play(); }, takeit: takeIt, sceneon: sceneOn, rule,

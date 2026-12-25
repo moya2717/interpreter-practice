@@ -10,11 +10,11 @@ function micSign(off, quiet = 'No sound is coming in. If you’re speaking, it i
   const [state, text, level = 0] = micState(off, quiet);
   return `<div class="mic" data-state="${state}" data-mic data-off="${esc(off)}" data-quiet="${esc(quiet)}"><p>${esc(text)}</p><i aria-hidden="true"><b style="width:${level * 100}%"></b></i></div>`;
 }
-setInterval(() => {
+function micBeat() {
   const el = $('[data-mic]'); if (!el) return; const [state, text, level = 0] = micState(el.dataset.off, el.dataset.quiet), words = el.querySelector('p');
   if (words.textContent !== text) { words.textContent = text; el.dataset.state = state; }
   el.querySelector('b').style.width = level * 100 + '%';
-}, 100);
+}
 
 // Nobody touches the phone while reading or interpreting, and a locked screen would cut off the clock and the recording.
 const Awake = {

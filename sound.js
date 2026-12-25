@@ -20,7 +20,7 @@ const Voice = {
     clip ? this.play(clip, el, () => this.speak(text, lang, el)) : this.speak(text, lang, el);
   },
   play(clip, el, otherwise, ended) {
-    this.start(new Blob([Uint8Array.from(atob(clip), c => c.charCodeAt(0))], { type: 'audio/mpeg' }), this.speed, { begun: () => (this.lit = el)?.classList.add('speaking'), otherwise, ended });
+    this.start(new Blob([Uint8Array.from(atob(clip), c => c.charCodeAt(0))], { type: 'audio/mpeg' }), this.speed, { begun: () => this.light(el), otherwise, ended });
   },
   start(blob, speed, { begun, ended, otherwise, deep }) {
     this.hush();
@@ -41,7 +41,7 @@ const Voice = {
       u.lang = voice?.lang.replace('_', '-') || (lang === 'es' ? 'es-US' : 'en-US'); u.rate = this.speed;
       if (voice) u.voice = voice;
       const again = mine(() => { this.hush(); second ? this.failed() : this.wait = setTimeout(() => speak(null, true), 100); });
-      u.onstart = mine(() => { clearTimeout(this.wait); (this.lit = el)?.classList.add('speaking'); });
+      u.onstart = mine(() => { clearTimeout(this.wait); this.light(el); });
       u.onend = mine(() => this.hush());
       u.onerror = again; // a voice that is listed but won't speak gives way to the phone's default
       this.wait = setTimeout(again, 3000);
@@ -51,6 +51,7 @@ const Voice = {
     const voice = this.best(lang);
     busy ? this.wait = setTimeout(() => speak(voice), 100) : speak(voice);
   },
+  light(el) { (this.lit = el)?.classList.add('speaking'); },
   hush() {
     this.last = null; clearTimeout(this.wait); this.player.pause(); this.lit?.classList.remove('speaking'); this.lit = null;
     if (this.works && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel();
@@ -92,7 +93,7 @@ const Recorder = {
   },
   end() { if (this.rec.state !== 'inactive') this.rec.stop(); return this.finished; }, // a call can have ended it already
   async stop() {
-    if (!this.live) return this.free(); const done = this.end(); this.live = false; this.blob = await done; this.free(); this.url = URL.createObjectURL(this.blob);
+    if (!this.live) return this.free(); const { rec } = this, done = this.end(); this.live = false; const blob = await done; if (this.rec !== rec) return; this.blob = blob; this.free(); this.url = URL.createObjectURL(this.blob);
   },
   // Lets go of the microphone, even one that a failed start left open. Says whether it was.
   free() {
@@ -125,5 +126,6 @@ const Recorder = {
   async keepLast(sec) {
     try { const { sampleRate, length } = await this.read(), all = length / sampleRate; if (all <= sec) return; const end = this.cut(all - sec, all); URL.revokeObjectURL(this.url); this.url = URL.createObjectURL(this.blob = end); this.heard = null; } catch {}
   },
+  drop() { this.free(); this.clear(); this.rec = null; }, // you closed the round, so what it has so far goes too
   clear() { if (this.url) URL.revokeObjectURL(this.url); this.url = this.blob = this.heard = this.check = null; },
 };
