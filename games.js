@@ -3,6 +3,7 @@ const gameCard = (act, name, skill, line, art) => `<button class="game" data-do=
 
 // The next game is the one for what you lose most, or the exam part you've practised least here in the last week.
 function nextUp(all) {
+  const game = matchedGame(all, today()); if (game && !playedToday(all, game.act)) return { act: game.act, face: ALIENS.Mur, head: `${game.head}: ${lower(GAMES[game.act])}`, body: game.line };
   const weak = weakKind(all), recent = runs(all).filter(r => local(r.day) > Date.now() - 7 * 864e5), part = r => r.mode === 'sight' || r.skill === 'sight' ? 'sight' : r.t === 'lawyer' || r.mode === 'sim' || r.skill === 'sim' ? 'sim' : 'cons', done = k => recent.filter(r => part(r) === k).length;
   if (weak) { const [who] = Object.entries(ALIENS).find(([, a]) => a.kind === weak.kind) || []; if (who) return { act: 'contact', face: ALIENS[who], head: `Work on ${lower(KINDS[weak.kind].name)}`, body: `You lost ${weak.lost} of ${weak.of} lately. The ${who} will test exactly that.` }; }
   if (!recent.length) return { act: 'contact', face: ALIENS.Orrun, head: 'Start with consecutive', body: 'Two sides, two languages, and only you in between.' };

@@ -36,37 +36,40 @@ function weekStrip(all, day) {
 function todayView() {
   const day = S.date ? dayOf(S.date) : today(), all = docs(), done = doneSteps(all, day), state = dayState(all, day);
   const next = done.findIndex(d => !d), left = Math.ceil((local(LAST) - local(iso())) / 864e5);
-  const enough = state === 'full' || state === 'course', focus = classFocus(all);
+  const enough = state === 'full' || state === 'course', focus = classFocus(all), game = S.date ? null : matchedGame(all, day), play = game && !playedToday(all, game.act);
+  const stepRow = i => { const s = day.steps[i]; return `
+      <li class="${done[i] ? 'done' : ''}">
+        <button data-do="start" data-arg="${i}"><b>${esc(stepName(s))}</b><i>${done[i] ? 'Done' : s.min ? s.min + ' min' : ''}</i>
+        <span>${esc(s.kind === 'procedure' ? 'Read it, then explain it aloud in Spanish and in English.' : s.text)}</span></button>
+      </li>`; };
   return `
   <header class="pad">
     <p class="date">${pretty(day.date)}${day.date === iso() && left > 0 ? `<span>${plural(left, 'day')} to go</span>` : ''}</p>
     ${weekStrip(all, day)}
-    <h1>${esc(day.title)}</h1>
+    <h1>${esc(dayTitle(day))}</h1>
     ${day.small && !enough ? `<p>A small dose, about ${day.steps.reduce((n, s) => n + s.min, 0)} minutes. The full plan starts ${pretty(START)}.</p>`
-      : day.course && !enough ? `<p>A class day, so the terms are all you need. No class today? Do all three.</p>`
+      : day.course && !enough ? `<p>Terms, then your class, then one game that goes with it. On a hard day, the terms are enough.</p>`
       : enough ? `<p>${wrapUp(all, day)}</p>` : ''}
-    ${next >= 0 && day.steps.some(s => s.min) ? button('start', enough ? `Keep going: ${lower(stepName(day.steps[next]))}` : `${next ? 'Continue' : 'Start'}: ${lower(stepName(day.steps[next]))}, ${day.steps[next].min} min`, enough ? 'plain' : 'main', next) : ''}
+    ${play && enough ? button(game.act, `Play ${GAMES[game.act]}, 10 min`, 'main') : next >= 0 && !(day.course && enough) && day.steps.some(s => s.min) ? button('start', `${next ? 'Continue' : 'Start'}: ${lower(stepName(day.steps[next]))}, ${day.steps[next].min} min`, 'main', next) : ''}
     ${S.date ? button('today', 'Back to today', 'quiet') : ''}
   </header>
   <section>
-    ${focus && !S.date ? `<p class="note">From your class: you wanted more practice with ${esc(lower(focus))}.</p>` : ''}
-    <ol class="steps">${day.steps.map((s, i) => `
-      <li class="${done[i] ? 'done' : ''}">
-        <button data-do="start" data-arg="${i}"><b>${esc(stepName(s))}</b><i>${done[i] ? 'Done' : s.min ? s.min + ' min' : ''}${day.course && i && !done[i] ? ', optional' : ''}</i>
-        <span>${esc(s.kind === 'procedure' ? 'Read it, then explain it aloud in Spanish and in English.' : s.text)}</span></button>
-      </li>`).join('')}</ol>
-    ${day.course || classDoc(all) ? hoursRow(all) : ''}
+    ${S.date ? '' : classTip(all, day) || (focus ? `<p class="note">From your class: you wanted more practice with ${esc(lower(focus))}.</p>` : '')}
+    ${day.course ? classDayView(all, day, stepRow) : `<ol class="steps">${day.steps.map((_, i) => stepRow(i)).join('')}</ol>
+    ${classDoc(all) && !finished(all) ? hoursRow(all) : ''}
+    ${game ? `<p class="note"><b>${game.head}: ${GAMES[game.act]}.</b> ${play ? game.line : 'Done for today.'}</p>` : ''}`}
     ${button('ladderlog', 'Log a LadderStar round', 'plain')}
     <p>${button('days', 'See every day', 'quiet')}</p>
   </section>`;
 }
 
+const dayTitle = day => day.course ? day.title.split(',')[0] : day.title; // on a class day the terms are the lesson
 function wrapUp(all, day) {
   const done = doneSteps(all, day).filter(Boolean), cards = done.flatMap(d => Object.values(d.cards || {})), missed = cards.filter(x => !x).length;
   const next = PLAN.days[PLAN.days.indexOf(day) + 1];
-  return [`Done for the day, ${plural(Math.round(done.reduce((n, d) => n + d.min, 0)), 'minute')}.`,
+  return [`${day.course ? 'Terms done' : 'Done for the day'}, ${plural(Math.round(done.reduce((n, d) => n + d.min, 0)), 'minute')}.`,
     cards.length ? missed ? `${plural(missed, 'missed term')} will come back in the next few days.` : 'You got every term right.' : '',
-    next && !S.date ? `Tomorrow: ${esc(lower(next.title))}.` : ''].filter(Boolean).join(' ');
+    next && !S.date ? `Tomorrow: ${esc(lower(dayTitle(next)))}.` : ''].filter(Boolean).join(' ');
 }
 
 function daysView() {
@@ -334,7 +337,7 @@ function endView(r, day) {
     ? `<h1>${{ clear: 'You know this one.', peek: 'Almost there.', notyet: 'It will come back.' }[r.recall]}</h1><p>Try it once more in your own words before bed. It takes a minute.</p>` : '<h1>Done.</h1>';
   if (['scene', 'rally', 'docket', 'sight'].includes(r.results[0]?.mode) || r.results[0]?.t === 'steal' || r.i == null && r.results[0]?.mode === 'sim') return say;
   return `${say}<div class="foot">${next < 0 ? button('leave', 'Finish', 'main') : rest
-    ? `<p>That’s all you need on a class day.</p><div class="two">${button('start', 'Keep going', 'plain', next)}${button('leave', 'Finish', 'main')}</div>`
+    ? `<p>Now your class. Log your hours after it, and one game that goes with it will be waiting.</p>${button('leave', 'Finish', 'main')}`
     : button('start', `Next: ${lower(stepName(day.steps[next]))}, ${day.steps[next].min} min`, 'main', next)}</div>`;
 }
 
@@ -420,6 +423,8 @@ function classFocus(all) { const n = classNotes(all).find(n => n.focus); return 
 
 function hoursRow(all) {
   const c = classDoc(all), mins = hoursOf(all).reduce((n, h) => n + h.min, 0), now = hoursOf(all).filter(h => h.day === iso()).reduce((n, h) => n + h.min, 0);
+  if (!c && iso() <= LASTCLASS) return startCourse();
+  if (onCourse(all)) return courseRow(all);
   if (!c) return `<p class="note">Taking a class? ${button('tab', 'Add it', 'link', 'class')} and log your hours here.</p>`;
   const left = Math.max(0, c.hours * 60 - mins), days = c.by ? Math.round((local(c.by) - local(iso())) / 864e5) + 1 : 0, h = m => `${Math.round(m / 6) / 10} h`;
   return `<div class="hours"><h2>${esc(c.name)}</h2><p>${h(mins)} of ${c.hours} h done${now ? `, ${h(now)} today` : ''}.${left && days > 0 && iso() >= START ? ` ${h(left / days)} a day gets you there by ${short(c.by)}.` : !left ? ' That’s all of it.' : ''}</p>
@@ -438,7 +443,7 @@ function classView() {
     : `<div class="form"><label for="n-text">In your own words, a line or two</label><textarea id="n-text" rows="3">${esc(S.form['n-text'])}</textarea>${button('asknote', 'Next', 'main')}</div>`}
   </header>
   <section>
-    ${setup ? '' : hoursRow(all) + button('editclass', 'Change the class', 'quiet')}
+    ${!c ? hoursRow(all) : setup ? '' : hoursRow(all) + button('editclass', 'Change the class', 'quiet')}
     <h2>Words from class</h2><p>They join your daily cards until they’re solid.</p>${wordForm('', true)}
     ${mine.length ? `<ul class="six">${mine.map(w => `<li><b>${esc(w.en)}</b><span lang="es">${esc(w.es) || 'No Spanish yet'}</span><em>${{ solid: 'Solid', missed: 'Missed', learning: 'Learning', new: 'New' }[termState(h[w.id])]}</em>${button('edit', 'Edit', 'link', w.id)}${button('drop', 'Delete', 'link', w.id)}</li>`).join('')}</ul>` : ''}
     <h2>Your notes</h2>
@@ -451,7 +456,7 @@ function classView() {
 
 const take = (...ids) => { const v = ids.map(id => (S.form[id] || '').trim()); ids.forEach(id => delete S.form[id]); return v; };
 const acts = {
-  ...lawyerActs, ...sceneActs, ...rallyActs, ...stealActs, ...docketActs, ...sightActs, ...deliveryActs, ...caseActs, ...simActs,
+  ...lawyerActs, ...sceneActs, ...rallyActs, ...stealActs, ...docketActs, ...sightActs, ...deliveryActs, ...caseActs, ...simActs, ...courseActs,
   tab(t) { Listen.cancel(); go({ tab: t, date: null }); }, today: () => go({ tab: 'today', date: null }), days: () => go({ tab: 'days' }), day: d => go({ tab: 'today', date: d === today().date ? null : d }),
   start: i => start(+i), leave() { if (S.run.kind === 'lawyer' && S.run.row && S.run.phase !== 'end') endRound(); keepPart(S.run); Listen.cancel(); Voice.hush(); Recorder.stop(); Recorder.clear(); go({ run: null, said: '' }); },
   phase: p => { S.run.phase = p; S.run.peek = S.run.consent = S.run.dictate = false; go({}); }, peek() { S.run.peek = !S.run.peek; go({}); },
@@ -522,10 +527,11 @@ const acts = {
   hours(m) { const at = Date.now(); Store.save('hours-' + at, { type: 'hours', day: iso(), min: +m, at }); },
   unhours() { const last = hoursOf(docs()).pop(); if (last) Store.remove(last.id); },
   asknote() { if (!(S.form['n-text'] || '').trim()) return say('Write a line first.'); go({ form: { ...S.form, asked: true } }); },
-  note(focus) { const at = Date.now(), [text] = take('n-text'); delete S.form.asked; Store.save('note-' + at, { type: 'note', day: iso(), text, focus, at }); go({}); say('Note saved.'); },
+  note(focus) { const at = Date.now(), [text] = take('n-text'); delete S.form.asked; Store.save('note-' + at, { type: 'note', day: iso(), text, focus, part: COURSE.indexOf(coursePlace(docs()).today), at }); go({}); say('Note saved.'); },
   word() {
     if (!(S.form['w-en'] || '').trim()) return say('Add the English word.');
-    const at = Date.now(), old = S.form.editing && docs()[S.form.editing], id = old ? S.form.editing : 'word-' + at, [en, es] = take('w-en', 'w-es'); delete S.form.editing;
+    const at = Date.now(), old = S.form.editing && docs()[S.form.editing], id = old ? S.form.editing : 'word-' + at, [en, es] = take('w-en', 'w-es'), held = !old && heldTerm(en, es); delete S.form.editing;
+    if (held) { Store.save('extra-' + at, { type: 'extra', kind: 'terms', day: iso(), min: 0, at, cards: { [held.key]: 0 }, part: 'your class' }); draw(); return say(`“${held.en}” is ${held.es}. It’s in the app already, so it goes back in your cards and hides in your games.`); }
     Store.save(id, { type: 'word', day: iso(), at, ...old, en, es }); draw(); say(`Added “${en}”.`); $('#w-en')?.focus();
   },
   edit(id) { const w = docs()[id]; S.form['w-en'] = w.en; S.form['w-es'] = w.es; S.form.editing = id; draw(); $('#w-en').focus(); },

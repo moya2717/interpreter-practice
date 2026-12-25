@@ -54,7 +54,7 @@ section>:is(.two,.three)+p{margin-top:12px}
 .six+.main,.six+.plain{margin-top:18px}
 .log li{padding:12px 0;display:grid;grid-template-columns:4em minmax(0,1fr);gap:0 10px}.log i{grid-column:2}
 .notes li{padding:12px 0}.notes p{margin:2px 0;white-space:pre-wrap;overflow-wrap:anywhere}.notes em{margin-right:10px}
-.hours{padding-block:16px;margin-top:16px}.hours h2{margin-top:0}
+.hours{padding-block:16px;margin-top:16px}.hours h2{margin-top:0}.hours+*{margin-top:16px}
 
 /* A session */
 .run{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
