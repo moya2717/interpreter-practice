@@ -30,6 +30,13 @@ function openScene(kind, id = nextScene(kind).id) {
   show.tape.load();
 }
 
+// The court terms in the lines you interpreted. One you lost counts as a missed card, so it comes back in your daily practice.
+function courtWords(n, missed) {
+  const all = Object.entries(missed).flatMap(([i, lost]) => details(n, i).map((d, k) => ({ key: d.term, lost: lost.includes(k) }))).filter(t => t.key), dropped = [...new Set(all.filter(t => t.lost).map(t => t.key))];
+  return { kept: [...new Set(all.map(t => t.key))].filter(key => !dropped.includes(key)), dropped };
+}
+const lostCards = ({ dropped }) => Object.fromEntries(dropped.map(key => [key, 0]));
+const wonBack = dropped => dropped.length ? `<h3>Court words to win back</h3>${termList(dropped)}<p class="after">They join your daily cards.</p>` : '';
 const termsOf = scene => [...new Set(scene.lines.flatMap((_, i) => details(scene.id, i).map(d => d.term)).filter(t => t && !/^trap/.test(t)))].map(term);
 const lostIn = (r, i) => r.missed[i] || [];
 function takeIt() { // after your marks: the other side reacts, and the meter moves
@@ -48,10 +55,8 @@ function onRecord() { // the trial goes on from whatever you said, and nobody wa
 function sceneOn() {
   const r = S.run; if ((r.level || r.trial) && r.at + 1 < r.lines.length) return nextLine();
   r.added += r.addedHere ? 1 : 0; Recorder.clear();
-  // A court term you lost counts as a missed card, so it comes back in your daily practice.
-  const said = r.lines.slice(0, r.at + 1).flatMap(i => details(r.now.n, i).map((d, k) => d.term && [d.term, !lostIn(r, i).includes(k)])).filter(Boolean), dropped = said.filter(([, ok]) => !ok).map(([t]) => t);
-  r.marks = Object.fromEntries(dropped.map(t => [t, 0]));
-  finishTool({ t: 'script', n: r.now.n, mode: 'scene', pick: 'scene', lines: r.missed, added: r.added, repeats: r.repeats, ...(r.trial ? { trial: true, turned: r.turned ?? undefined } : { level: r.level }), kept: [...new Set(said.map(([t]) => t))].filter(t => !dropped.includes(t)), dropped });
+  const words = courtWords(r.now.n, r.missed); r.marks = lostCards(words);
+  finishTool({ t: 'script', n: r.now.n, mode: 'scene', pick: 'scene', lines: r.missed, added: r.added, repeats: r.repeats, ...(r.trial ? { trial: true, turned: r.turned ?? undefined } : { level: r.level }), ...words });
 }
 
 /* Screens ------------------------------------------------------------------ */
@@ -77,8 +82,7 @@ function sceneView(r) {
   if (r.phase === 'hear') return `${top}${r.trial ? '' : meter(show, r.level)}<div class="card hear space ${scene.kind}">
       ${button('play', `${face(side.art)}<span>${!r.heard ? 'Play the line' : !r.trial ? 'Play it again' : r.repeats < 2 ? `Repeat, ${2 - r.repeats} left` : 'No repeats left'}</span>`, `play who ${from}`, r.heard && r.trial && r.repeats >= 2 ? 'no' : '')}
       <p class="big">Interpret it into ${from === 'en' ? 'Spanish' : 'English'} for ${other.listener.replace(/^The /, 'the ')}.</p>
-      ${r.heard && !Recorder.live ? voiceAnswer(r) : ''}
-      ${r.heard && Recorder.works && !S.noMic && !Listen.live && !r.consent && !r.dictate ? button('record', Recorder.live ? 'Stop recording' : 'Record it to listen back', Recorder.live ? 'small live' : 'small') : ''}
+      ${answerTools(r)}
     </div><div class="foot">${Listen.live ? '' : button('reveal', 'Show the answer', r.heard && !listening() ? 'main' : 'plain')}</div>`;
   // How it went over
   const lost = lostIn(r, i), turns = scene.turns[i] || {}, kinds = details(scene.id, i), told = lost.filter(k => turns[k]), them = other.listener;
@@ -94,7 +98,7 @@ function sceneEnd(x) {
   const best = Math.max(0, ...scenePlays(docs(), scene.kind).slice(0, -1).filter(p => p.n === x.n).map(p => p.level || 0));
   return `<h1>${show.ends.find(([at]) => x.level / show.full >= at)[1]}</h1>${meter(show, x.level)}
   <p>You carried ${s.of - s.lost} of ${s.of} details.${best ? ` Your best here was ${best} of ${show.full}.` : ''}${worst ? ` ${KINDS[worst.kind].name} were hardest: ${worst.lost} of ${worst.of} lost. ${KINDS[worst.kind].tip}` : ' Nothing was lost.'}</p>
-  ${x.dropped.length ? `<h3>Court words to win back</h3>${termList([...new Set(x.dropped)])}<p class="after">They join your daily cards.</p>` : ''}
+  ${wonBack(x.dropped)}
   <h3>${show.secrets}</h3><div class="space sides ${scene.kind}">${['A', 'Q'].map(w => sideOf(scene, w)).map(a => `<div>${face(a.art)}<b>${a.them}</b><p>${esc(a.hides)}</p></div>`).join('')}</div>
   <div class="foot"><p class="count">Counted from your own marks. It isn’t an exam score.</p><div class="two">${button('leave', 'Finish', 'plain')}${button(scene.kind, show.next, 'main')}</div></div>`;
 }
@@ -107,7 +111,7 @@ function trialEnd(x) {
     <p>Without it, the court believed that ${esc(wrong.belief)}. ${more.length ? `And ${plural(more.length, 'other loss', 'other losses')} would have turned it too.` : ''} With every word in place: ${lower(esc(scene.verdict))}</p>${button('rewind', 'Go back to that word', 'plain wide', `${x.n}:${wrong.at}`)}`
     : `<p>You carried every word that could have turned it.${s.lost ? ` ${plural(s.lost, 'smaller detail')} got lost on the way.` : ''}</p>`}
   <p>In all, you carried ${s.of - s.lost} of ${s.of} details.</p>
-  ${x.dropped.length ? `<h3>Court words to win back</h3>${termList(x.dropped)}<p class="after">They join your daily cards.</p>` : ''}
+  ${wonBack(x.dropped)}
   <div class="foot"><p class="count">Counted from your own marks. It isn’t an exam score.</p><div class="two">${button('leave', 'Finish', 'plain')}${button(scene.kind, 'Another trial', 'main')}</div></div>`;
 }
 

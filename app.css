@@ -118,6 +118,7 @@ input,textarea{width:100%;font:inherit;color:var(--ink);background:var(--card);b
 .verdict{margin-bottom:18px}.said b.lost{padding:2px 7px;-webkit-box-decoration-break:clone;box-decoration-break:clone}.wide{width:100%;margin-bottom:16px}
 
 .space.witness{background:linear-gradient(#3b2a22,#241812)}.sides.witness p{color:#eadfd6}.jurors{display:grid;grid-template-columns:repeat(6,34px);gap:14px 10px}.jurors i{width:34px;height:38px;opacity:.28;background:radial-gradient(circle at 50% 10px,#ffd9ae 9px,#0000 10px),radial-gradient(ellipse 17px 18px at 50% 38px,#ffd9ae 98%,#0000)}.jurors .lit{opacity:1}
+.net,.mesh,.arc{fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round}.mesh{stroke-width:1.5;opacity:.5}.arc{stroke:var(--blue);stroke-dasharray:1 8}.ball{fill:var(--coral)}.card.art{display:grid;place-items:center;margin-bottom:16px}.card.art svg{width:180px}
 
 /* Simultaneous */
 .podium .skin{fill:var(--mid)}.podium .hair,.podium .coat{fill:var(--ink)}.podium .tie{fill:var(--coral)}.podium .desk{fill:var(--blue)}.podium .wave{fill:none;stroke:var(--blue-ink);stroke-width:6;stroke-linecap:round}

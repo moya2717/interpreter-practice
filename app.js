@@ -251,19 +251,22 @@ function mockSummary(mock) {
 
 /* Witness scripts: hear a line, interpret it, then mark what got lost ------ */
 
+// Once you've heard a line: answer by voice, or record yourself.
+const answerTools = r => !r.heard ? '' : (Recorder.live || r.now.mode === 'mock' ? '' : voiceAnswer(r)) + (Recorder.works && !S.noMic && !Listen.live && !r.consent && !r.dictate ? button('record', Recorder.live ? 'Stop recording' : 'Record it to listen back', Recorder.live ? 'small live' : 'small') : '');
+
 function scriptView(r, t) {
   if (r.phase !== 'mark' && sceneOf(r)) return sceneView(r);
+  if (r.phase !== 'mark' && isRally(r)) return rallyView(r);
   const script = scriptOf(t.n), { who, text: line } = lineOf(t.n, r.lines[r.at]), from = who === 'Q' ? 'en' : 'es', scene = sceneOf(r);
   const same = t.mode === 'same', to = target(r, t), into = to.lang === 'es' ? 'Spanish' : 'English', last = r.at + 1 === r.lines.length;
-  const top = `<p class="count">${esc(script.title[0].toUpperCase() + script.title.slice(1))}, line ${r.at + 1}${r.trial ? '' : ` of ${r.lines.length}`}. ${scene ? sideOf(scene, who).them : who === 'Q' ? 'The lawyer' : 'The witness'}, in ${from === 'en' ? 'English' : 'Spanish'}.</p>`;
+  const top = isRally(r) ? rallyTop(r) : `<p class="count">${esc(script.title[0].toUpperCase() + script.title.slice(1))}, line ${r.at + 1}${r.trial ? '' : ` of ${r.lines.length}`}. ${scene ? sideOf(scene, who).them : who === 'Q' ? 'The lawyer' : 'The witness'}, in ${from === 'en' ? 'English' : 'Spanish'}.</p>`;
   if (r.phase === 'hear') {
     const mock = t.mode === 'mock', spent = mock && r.repeats >= 2;
     return `${top}<div class="card hear">
       ${button('play', r.heard ? (mock ? `Repeat, ${2 - r.repeats} left` : 'Play it again') : 'Play the line', `play ${from}`, r.heard && spent ? 'no' : '')}
       <p class="big">${same ? `Retell it in ${into}, without notes.` : t.mode === 'other' ? `Retell it in ${into}, without notes.` : `Interpret it into ${into}.`}</p>
       ${Voice.missing(from) && !Voice.recorded ? `<p class="note">This device has no ${from === 'en' ? 'English' : 'Spanish'} voice. Record the script with your phone’s recorder, or read the line once and cover it.</p>` : ''}
-      ${r.heard && !mock && !Recorder.live ? voiceAnswer(r) : ''}
-      ${r.heard && Recorder.works && !S.noMic && !Listen.live && !r.consent && !r.dictate ? button('record', Recorder.live ? 'Stop recording' : 'Record it to listen back', Recorder.live ? 'small live' : 'small') : ''}
+      ${answerTools(r)}
     </div>
     <div class="foot">${!r.heard && !r.at ? `<p>${mock ? 'As on the exam, you get two repeats in all. Keep your phone’s recorder running on another device, if you have one, so you can score this on Monday.' : `<span data-sound>${nosound()}</span>`}${S.noMic ? ' Recording isn’t available here, so use Voice Memos if you want to hear yourself.' : ''}</p>` : ''}
     ${mock ? button('nextline', last ? 'Finish' : 'Next line', 'main') : Listen.live ? '' : button('reveal', 'Show the answer', r.heard && !listening() ? 'main' : 'plain')}</div>`;
@@ -275,7 +278,7 @@ function scriptView(r, t) {
   ${Recorder.url ? `<audio controls src="${Recorder.url}"></audio>` : ''}
   ${r.said ? `<p class="note">I heard: “${esc(r.said)}”</p><p>${missed.length ? 'I marked the details I didn’t hear. Tap any mark that’s wrong, since other right words count too.' : r.unsure?.length ? '' : 'I heard every detail. Tap any you think you lost or changed.'}${r.unsure?.length ? ` I’m not sure about the dotted ${r.unsure.length === 1 ? 'one' : 'ones'}, so tap ${r.unsure.length === 1 ? 'it' : 'any'} that went wrong.` : ''}</p>${r.extra ? '<p>I heard a “no” or “not” that isn’t in the line. If it changed the meaning, tap “I added something”.</p>' : ''}` : '<p>Tap each underlined detail you lost or changed. Other right words count too.</p>'}
   <div class="foot">${button('added', r.addedHere ? 'You marked: I added something' : 'I added something', 'small' + (r.addedHere ? ' live' : ''))}
-  ${scene ? button('takeit', r.trial ? 'Put it on the record' : SHOWS[scene.kind].act, 'main') : button('nextline', last ? 'Finish' : 'Next line', 'main')}</div>`;
+  ${scene ? button('takeit', r.trial ? 'Put it on the record' : SHOWS[scene.kind].act, 'main') : isRally(r) ? button('returned', returnLabel(r), 'main') : button('nextline', last ? 'Finish' : 'Next line', 'main')}</div>`;
 }
 
 // What you should end up saying: our version in the other language, or the same line when you're only retelling it.
@@ -294,12 +297,12 @@ function nextLine() {
 }
 
 function play() {
-  const r = S.run, i = r.lines[r.at], { who, text: line } = lineOf(r.now.n, i), lang = who === 'Q' ? 'en' : 'es', scene = sceneOf(r), sound = scene && SHOWS[scene.kind].tape;
-  if (r.heard) { if ((r.now.mode === 'mock' || r.trial) && r.repeats >= 2) return; r.repeats++; }
+  const r = S.run, i = r.lines[r.at], { who, text: line } = lineOf(r.now.n, i), lang = who === 'Q' ? 'en' : 'es', scene = sceneOf(r), script = scriptOf(r.now.n), sound = scene ? SHOWS[scene.kind].tape : script.tape;
+  if (r.heard) { if ((r.now.mode === 'mock' || isRally(r) || r.trial) && r.repeats >= 2) return; r.repeats++; }
   r.heard = true; keep(); draw();
   const el = $('.play');
   if (!sound?.sound || !Voice.recorded) return Voice.say(plain(line), lang, el);
-  sound.play([scene.cuts[i] || scene.branches[i.slice(1)].cut], sideOf(scene, who).pitch * Voice.speed, { deep: true, begun: () => (Voice.lit = el).classList.add('speaking'), otherwise: () => Voice.speak(plain(line), lang, el) });
+  sound.play([script.cuts[i] || script.branches[i.slice(1)].cut], (scene ? sideOf(scene, who).pitch : 1) * Voice.speed, { deep: !!scene, begun: () => (Voice.lit = el).classList.add('speaking'), otherwise: () => Voice.speak(plain(line), lang, el) });
 }
 
 /* After each step ---------------------------------------------------------- */
@@ -308,7 +311,7 @@ function endView(r, day) {
   const next = r.i == null ? -1 : day.steps.findIndex((s, i) => i > r.i && !docs()[stepId(day.date, i)]), rest = day?.course && next > 0;
   const say = r.kind === 'terms' ? termsResult(r) : r.results.some(x => x.mode === 'sim') ? simEnd(r.results.filter(x => x.mode === 'sim')) : r.results.length ? r.results.map(resultText).join('') : r.kind === 'procedure'
     ? `<h1>${{ clear: 'You know this one.', peek: 'Almost there.', notyet: 'It will come back.' }[r.recall]}</h1><p>Try it once more in your own words before bed. It takes a minute.</p>` : '<h1>Done.</h1>';
-  if (r.results[0]?.mode === 'scene' || r.i == null && r.results[0]?.mode === 'sim') return say;
+  if (['scene', 'rally'].includes(r.results[0]?.mode) || r.i == null && r.results[0]?.mode === 'sim') return say;
   return `${say}<div class="foot">${next < 0 ? button('leave', 'Finish', 'main') : rest
     ? `<p>That’s all you need on a class day.</p><div class="two">${button('start', 'Keep going', 'plain', next)}${button('leave', 'Finish', 'main')}</div>`
     : button('start', `Next: ${lower(stepName(day.steps[next]))}, ${day.steps[next].min} min`, 'main', next)}</div>`;
@@ -323,6 +326,7 @@ function resultText(x) {
   if (x.t === 'clips') return `<h1>${x.right} of ${x.of} clips fully right.</h1>`;
   if (x.t === 'tally') { const n = x.left + x.added + x.changed; return `<h1>${n ? plural(n, 'slip') : 'No slips'} in ${lower(PARTS[x.skill])}.</h1>${n ? `<p>${x.left} left out, ${x.added} added, ${x.changed} with the meaning changed.</p>` : ''}${x.fix ? `<p>Next time: ${esc(x.fix)}</p>` : ''}`; }
   if (x.mode === 'scene') return sceneEnd(x);
+  if (x.mode === 'rally') return rallyEnd(x);
   if (x.mode === 'mock') return '<h1>The scripted part is done.</h1><p>You’ll mark it on scoring day.</p>';
   const s = scoreRun(x), worst = lostByKind([x]).filter(k => k.lost).sort((a, b) => b.lost - a.lost || b.share - a.share)[0], heavy = Object.values(x.lines).some(m => m.length > 3);
   return `<h1>You kept ${s.of - s.lost} of ${s.of} details.</h1>${worst ? `<p>${KINDS[worst.kind].name}: ${worst.lost} of ${worst.of} lost. ${KINDS[worst.kind].tip}</p>` : '<p>Nothing was lost.</p>'}
@@ -351,6 +355,7 @@ function progressView() {
     ${whole.length ? `<p>Details kept each time you went through a whole script.</p><ul class="rows">${whole.slice(-10).map(r => { const s = scoreRun(r); return `<li><b>${short(r.day)}</b><span>Script ${r.n}</span>${bar([[s.of - s.lost, 'a']], s.of)}<i>${s.of - s.lost} of ${s.of}</i></li>`; }).join('')}</ul>` : '<p>Your first whole script shows up here.</p>'}
     ${kinds.length ? `<h3>What gets lost</h3><ul class="rows wide">${kinds.map(k => `<li><b>${KINDS[k.kind].name}</b>${bar([[k.lost, 'c']], k.of)}<i>${k.lost} of ${k.of}</i></li>`).join('')}</ul>` : ''}
 
+    ${rallyStats(all)}
     ${sceneStats(all)}
     ${simStats(all)}
     ${lawyerStats(all)}
@@ -418,7 +423,7 @@ function classView() {
 
 const take = (...ids) => { const v = ids.map(id => (S.form[id] || '').trim()); ids.forEach(id => delete S.form[id]); return v; };
 const acts = {
-  ...lawyerActs, ...sceneActs, ...simActs,
+  ...lawyerActs, ...sceneActs, ...rallyActs, ...simActs,
   tab: t => go({ tab: t, date: null }), today: () => go({ tab: 'today', date: null }), days: () => go({ tab: 'days' }), day: d => go({ tab: 'today', date: d === today().date ? null : d }),
   start: i => start(+i), leave() { if (S.run.kind === 'lawyer' && S.run.row && S.run.phase !== 'end') endRound(); Listen.cancel(); Voice.hush(); Recorder.stop(); Recorder.clear(); go({ run: null, said: '' }); },
   phase: p => { S.run.phase = p; S.run.peek = S.run.consent = S.run.dictate = false; go({}); }, peek() { S.run.peek = !S.run.peek; go({}); },
@@ -447,7 +452,7 @@ const acts = {
     const r = S.run, i = r.lines[r.at], m = r.missed[i] ||= [], at = m.indexOf(+k);
     at < 0 ? m.push(+k) : m.splice(at, 1);
     el.setAttribute('aria-pressed', at < 0); keep();
-    const to = target(r, r.now); $('[data-help]').innerHTML = lineHelp(r.now.n, i, to.parts, m, to.lang, r.said);
+    const to = target(r, r.now); $('[data-help]').innerHTML = lineHelp(r.now.n, i, to.parts, m, to.lang, r.said); if (isRally(r)) $('[data-do=returned]').textContent = returnLabel(r);
   },
   added() { S.run.addedHere = !S.run.addedHere; keep(); draw(); }, nextline: nextLine,
   clips: n => finishTool({ t: 'clips', title: S.run.now.title, right: +n, of: S.run.now.of }),
@@ -546,6 +551,7 @@ if (S.run?.phase === 'listen') S.run.phase = 'mark'; // the recording is gone af
 if (S.run && isSim(S.run)) Court.load();
 if (S.run?.kind === 'lawyer') Lawyer.load();
 if (S.run && sceneOf(S.run)) SHOWS[sceneOf(S.run).kind].tape.load();
+if (S.run && isRally(S.run)) scriptOf(S.run.now.n).tape.load();
 draw(); Store.open();
 if (HOME && location.protocol === 'https:' && navigator.serviceWorker) {
   const updating = navigator.serviceWorker.controller; // a newer version shows at once and keeps your place, unless you're typing or recording

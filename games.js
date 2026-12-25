@@ -9,9 +9,10 @@ function nextUp(all) {
 }
 
 function gamesView() {
-  const all = docs(), next = nextUp(all), best = bestRound(all).row, back = owed(all, midnight()).length, rounds = simRounds(all), stands = scenePlays(all, 'witness'), last = rounds.at(-1), talks = scenePlays(all, 'contact'), trials = talks.filter(p => p.trial).length, right = talks.filter(p => p.trial && p.turned == null).length, signed = talks.filter(p => p.level === SHOWS.contact.full).length;
+  const all = docs(), next = nextUp(all), best = bestRound(all).row, back = owed(all, midnight()).length, rounds = simRounds(all), stands = scenePlays(all, 'witness'), last = rounds.at(-1), talks = scenePlays(all, 'contact'), rallies = rallyRuns(all), trials = talks.filter(p => p.trial).length, right = talks.filter(p => p.trial && p.turned == null).length, signed = talks.filter(p => p.level === SHOWS.contact.full).length;
   return `<header class="pad"><p class="date">Next for you</p><h1>${next.head}</h1><p>${next.body}</p>${button(next.act, 'Play now', 'main')}</header>
   <section>
+    ${gameCard('rally', 'The rally', 'Consecutive, for your memory', rallies.length ? `Your longest is ${plural(longest(rallies), 'detail')} in one breath, in ${plural(rallies.length, 'rally', 'rallies')}.` : 'One sentence. It grows by one detail every time you keep it all.', NET)}
     ${gameCard('contact', 'First contact', 'Consecutive, both ways', talks.length ? `${plural(talks.length, 'dispute')} so far, ${signed ? `${plural(signed, 'treaty', 'treaties')} signed` : 'no treaty yet'}. ${trials ? `${plural(right, 'right verdict')} in ${plural(trials, 'Butterfly trial')}.` : signed ? 'Ready for a Butterfly trial?' : ''}` : 'Aliens with treaties, hearings and grudges need an interpreter.', face((next.face || ALIENS.Ollo).art))}
     ${gameCard('sim', 'Simultaneous', 'Pick the case and the speed', last ? `Last time you kept ${last.of - last.lost} of ${last.of} at ${last.pace} words a minute${last.timed ? `, in range ${last.count('in')} of ${last.timed}` : ''}.` : 'Court speeches to interpret over, with your décalage timed.', PODIUM)}
     ${gameCard('lawyer', 'Runaway lawyer', 'Simultaneous, into Spanish', `${best ? `Your best is ${best} in a row.` : 'Can you keep up as it gets faster?'}${back ? ` ${plural(back, 'missed term')} to win back.` : ''}`, runner())}
