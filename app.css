@@ -1,7 +1,9 @@
-/* Two voices, two colors: blue is English, coral is Spanish. Everything else stays quiet. */
+/* Two voices, two colors: blue is English, coral is Spanish. Everything else stays quiet.
+   Feedback leaves those two alone: words are plain, and right, missed and not sure each have a sign as well as a color. */
 :root{color-scheme:light dark;
 --bg:light-dark(#f4f4f2,#0e0f12);--card:light-dark(#fff,#1b1d22);--ink:light-dark(#14151a,#f3f3f0);--soft:light-dark(#62646d,#a3a5ae);--line:light-dark(#e3e3df,#2f3138);
---blue:#2743e6;--blue-ink:light-dark(#2743e6,#9dabff);--tint:light-dark(#e8ebff,#232a52);--coral:light-dark(#d63f1e,#ff7d5c);--on-coral:light-dark(#fff,#1d0d08);--mid:light-dark(#aab5ff,#5566d8)}
+--blue:#2743e6;--blue-ink:light-dark(#2743e6,#9dabff);--tint:light-dark(#e8ebff,#232a52);--coral:light-dark(#d63f1e,#ff7d5c);--on-coral:light-dark(#fff,#1d0d08);--mid:light-dark(#aab5ff,#5566d8);
+--good:light-dark(#1a7f45,#5fd08a);--bad:light-dark(#c2331a,#ff8a6b);--miss:light-dark(#fde3dc,#5a261b)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -70,7 +72,7 @@ section>:is(.two,.three)+p{margin-top:12px}
 .line{line-height:1.75;font-weight:500;background:var(--card);border-radius:24px;padding:16px 20px;margin:0 0 14px}
 .key{cursor:pointer;padding:5px 2px;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:6px;text-decoration-color:color-mix(in srgb,currentColor 40%,transparent);-webkit-tap-highlight-color:transparent}
 .key.unsure{text-decoration-style:dotted;text-decoration-thickness:4px;text-decoration-color:currentColor}
-.key[aria-pressed=true]{background:var(--ink);color:var(--bg);text-decoration:line-through;border-radius:8px;padding-inline:6px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.key[aria-pressed=true]{background:var(--miss);text-decoration:none;font-weight:700;border-radius:8px;padding:2px 6px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 .speak,.card .form,.card .note{align-self:stretch;text-align:start}.speak button:not(.quiet){width:100%;min-height:56px;border-radius:18px;font-size:18px}.speak p{margin:8px 0 0}.speak p:empty{display:none}.foot .speak{margin-bottom:4px}
 audio{width:100%;margin:4px 0 14px}
 .pick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0}
@@ -83,7 +85,9 @@ label{display:block;font-weight:600;margin:12px 0 6px}
 .heard{font-size:20px;line-height:1.3}.word{display:inline;font-weight:500;min-height:0;padding:7px 1px;border-radius:6px;text-decoration:underline dotted var(--mid) 2px;text-underline-offset:5px}.word[aria-pressed=true]{background:var(--blue);color:#fff;padding-inline:6px}
 .log+*{margin-top:12px}.log.scores li{grid-template-columns:auto minmax(0,1fr)}.log.scores .link{padding:0}.run .note+p{margin-top:12px}
 .risk{color:var(--coral)!important;font-weight:700}.risky b{color:var(--coral)}.pills{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:4px}
-.pills>*{margin:0}.compare{margin:14px 0}.compare li{background:var(--card);border-radius:18px;padding:12px 16px;margin-bottom:8px;border-inline-start:5px solid var(--mid)}.compare .gone{border-color:var(--ink)}.compare .doubt{border-inline-start-style:dotted}.compare .kept{border-color:var(--blue)}.compare p{margin:0 0 6px}.compare li>p:last-child{margin:0}.compare .pills{margin:8px 0 2px}.compare b[lang=es]{color:var(--coral)}.compare b[lang=en]{color:var(--blue-ink)}
+.pills>*{margin:0}.compare{margin:0 0 4px}.compare li{background:var(--card);border-radius:18px;padding:12px 16px;margin-bottom:8px;position:relative;padding-inline-start:52px}.compare .sign{position:absolute;inset:14px auto auto 14px}.compare p{margin:0 0 6px}.compare li>p:last-child{margin:0}.compare .pills{margin:8px 0 2px}.compare :is([lang],.help [lang],.help .trick i){color:inherit}.compare .know{padding:0;background:none}.compare .trick,.foot .trick{margin:8px 0;font-size:16px}h2.signs{flex-wrap:nowrap;gap:10px;margin:0 0 10px}.compare details{margin:0}.compare summary{padding:6px 0 2px;font-size:16px}
+.sign{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--good);color:var(--card);font-size:15px;line-height:1;font-weight:800;flex:none}.sign.lost{background:var(--bad)}.sign.unsure{background:none;color:var(--ink);box-shadow:inset 0 0 0 2px var(--soft)}
+.signs{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 14px}.compare .count{font-size:15px;margin:0}.compare .fixed{font-size:20px;line-height:1.35}.fixed s{color:var(--soft);text-decoration-thickness:2px}.fixes{margin:4px 0 0}.fixes .heard{line-height:1.7}.outcome{margin:14px 0 0}
 .fix{display:block;font-size:17px;margin-top:12px}.fix label{display:block}.fix .two{margin-top:10px}.fix .chips button{background:var(--card)}.count .word,.foot>p .word{color:var(--ink)}
 input,textarea{width:100%;font:inherit;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:11px 14px;min-height:50px;appearance:none}.note input,.note textarea{background:var(--bg)}
 .form button{margin-top:14px}
@@ -92,8 +96,7 @@ input,textarea{width:100%;font:inherit;color:var(--ink);background:var(--card);b
 .pair span{display:block;color:var(--coral);font-weight:600}
 .help{margin:14px 0}.help h4{font-size:15px;font-weight:600;color:var(--soft);margin:16px 0 4px}.help li{padding:7px 0;line-height:1.4;font-size:16px}.help li+li{border-top:1px solid var(--line)}.help li b{display:block;font-size:17px}.help [lang=es]{color:var(--coral)}.help summary{padding:12px 0 0}
 .run>.help{background:var(--card);border-radius:20px;padding:4px 18px 14px}.mix{background:var(--tint);border-radius:14px;padding:12px 14px;margin:14px 0 0}
-.help i,.wordbox i{color:var(--soft);font-size:14px}.help .checked{font-size:14px;color:var(--soft);margin:14px 0 4px}
-.wordbox{background:var(--card);border-radius:18px;padding:12px 18px;margin:0 0 10px}.wordbox summary{padding:4px 0;color:inherit}.wordbox [lang=es]{color:var(--coral)}.wordbox>.help{margin:0}.said .wordbox{background:var(--bg);margin-top:8px}
+.help i{color:var(--soft);font-size:14px}.help .checked{font-size:14px;color:var(--soft);margin:14px 0 4px}
 .six .more{grid-column:1/3;margin:0}.six .more summary{padding:8px 0;font-size:15px}.six .help{margin:0 0 8px}
 
 /* The runaway lawyer */
@@ -107,8 +110,8 @@ input,textarea{width:100%;font:inherit;color:var(--ink);background:var(--card);b
 .game{width:100%;display:grid;grid-template-columns:minmax(0,1fr) 92px;align-items:center;gap:0 14px;text-align:left;background:var(--card);border-radius:20px;padding:16px 14px 16px 18px;margin:0 0 12px;min-height:124px;font-weight:400}
 .game :is(small,b,span){grid-column:1}.game small{font-size:14px;font-weight:600;color:var(--blue-ink)}.game b{font-size:20px}.game span{color:var(--soft);font-size:16px}.game svg{grid-column:2;grid-row:1/4;width:92px;height:92px;margin:0}
 .terms{display:grid;gap:8px;margin:6px 0 14px}.terms button{display:grid;text-align:left;font-weight:400;background:var(--card);border:2px solid transparent;border-radius:16px;padding:9px 16px}
-.terms span{color:var(--coral)}.terms [aria-pressed=true]{background:var(--ink);color:var(--bg)}.terms [aria-pressed=true] :is(b,span){color:inherit;text-decoration:line-through}
-.lost{background:var(--ink)!important;color:var(--bg)!important}b.lost{border-radius:8px;padding:2px 6px}
+.terms span{color:var(--coral)}.terms [aria-pressed=true]{background:var(--miss)}.terms [aria-pressed=true] b::before{content:'✕ '}
+.main.lost{background:var(--ink);color:var(--bg)}b.lost{background:var(--miss);border-radius:8px;padding:2px 6px}
 .after{margin-top:12px}.six+.after+.line{font-size:18px}
 
 /* Scenes: the aliens sit in the dark, whatever the phone's theme */
@@ -123,7 +126,7 @@ input,textarea{width:100%;font:inherit;color:var(--ink);background:var(--card);b
 .verdict{margin-bottom:18px}.said b.lost{padding:2px 7px;-webkit-box-decoration-break:clone;box-decoration-break:clone}.wide{width:100%;margin-bottom:16px}
 
 .space.witness{background:linear-gradient(#3b2a22,#241812)}.sides.witness p{color:#eadfd6}.jurors{display:grid;grid-template-columns:repeat(6,34px);gap:14px 10px}.jurors i{width:34px;height:38px;opacity:.28;background:radial-gradient(circle at 50% 10px,#ffd9ae 9px,#0000 10px),radial-gradient(ellipse 17px 18px at 50% 38px,#ffd9ae 98%,#0000)}.jurors .lit{opacity:1}
-.key.guess[aria-pressed=true]{text-decoration:none}.score{display:grid;grid-template-columns:1fr 1fr;margin:0 0 14px;border-radius:16px;overflow:hidden;background:var(--card);font-size:17px}.score span{display:flex;align-items:center;gap:10px;padding:10px 16px}.score span+span{justify-content:flex-end;border-left:2px dashed var(--line)}.score b{font-size:28px}
+.key.guess[aria-pressed=true]{background:var(--tint)}.score{display:grid;grid-template-columns:1fr 1fr;margin:0 0 14px;border-radius:16px;overflow:hidden;background:var(--card);font-size:17px}.score span{display:flex;align-items:center;gap:10px;padding:10px 16px}.score span+span{justify-content:flex-end;border-left:2px dashed var(--line)}.score b{font-size:28px}
 .sheet,.fold,.text{fill:var(--card);stroke:var(--ink);stroke-width:3;stroke-linejoin:round}.text{stroke:var(--line);stroke-width:5;stroke-linecap:round}
 .paper{background:var(--card);border-radius:6px;padding:20px 20px 8px;margin-bottom:16px;font:19px/1.75 Georgia,'Times New Roman',serif}.paper p{margin:0 0 14px}.paper span:active{background:var(--tint)}.held{position:sticky;bottom:0;background:var(--bg);padding-top:10px}.held .count{float:right;margin:0 0 0 12px}.held p{min-height:1.5em}
 .delivery{display:block;text-align:left;margin-bottom:16px}.delivery audio{width:100%}.tallies{display:flex;align-items:center;gap:14px;margin-top:8px}.tallies output{font-weight:700;margin-left:6px}
@@ -136,7 +139,7 @@ input,textarea{width:100%;font:inherit;color:var(--ink);background:var(--card);b
 .cases{margin-top:4px}.cases button{background:var(--card);border:2px solid transparent;font-weight:400;padding:12px 16px}.cases b,.cases span{display:block}.cases span{color:var(--soft);font-size:15px}.cases [aria-pressed=true]{border-color:var(--blue);background:var(--tint)}
 .court{min-height:180px}.caption{font-size:21px;line-height:1.5;text-align:start;align-self:stretch;color:var(--soft);margin:0;min-height:6em}.caption b{color:var(--ink);background:var(--tint);border-radius:6px;padding:1px 0;box-shadow:4px 0 var(--tint),-4px 0 var(--tint)}
 .cue{width:100%;min-height:112px;border-radius:24px;background:var(--card);color:var(--soft);font-weight:500;margin-bottom:6px}.cue.on{background:var(--blue);color:#fff}.cue b{display:block;font-size:24px;line-height:1.25;margin-top:4px}.tall{min-height:88px;margin-bottom:10px;font-size:22px}
-.es{color:var(--coral)}.said{background:var(--card);border-radius:20px;padding:14px 18px;margin-bottom:10px}.said p{margin:0 0 6px}.said [lang=en]{color:var(--soft);font-size:16px}.said [lang=es]{font-size:19px;line-height:1.7;color:var(--coral)}
+.es{color:var(--coral)}.said{background:var(--card);border-radius:20px;padding:14px 18px;margin-bottom:10px}.said p{margin:0 0 6px}.said>p:first-child:not(.answer){color:var(--soft);font-size:16px}.said>p+p,.said .answer{font-size:19px;line-height:1.7}.said .compare li{background:var(--bg)}
 .lag{display:block;width:100%;height:auto;background:var(--card);border-radius:20px;padding:8px 6px;overflow:visible}.lag text{font-size:12px;fill:var(--soft)}.lag .band{fill:var(--tint)}.lag .zero{stroke:var(--line);stroke-width:1.5}.lag .run{fill:none;stroke:var(--mid);stroke-width:2;stroke-linejoin:round}.lag circle{fill:var(--coral);stroke:var(--card);stroke-width:2}.lag .in{fill:var(--blue)}.lag .gap{stroke:var(--soft);stroke-width:2;stroke-linecap:round}
 
 /* Progress */

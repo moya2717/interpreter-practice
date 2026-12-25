@@ -40,8 +40,8 @@ function sightView(r) {
     ${r.lines.map(i => lineToMark(paper.id, i, i, r.missed)).join('')}<div class="foot">${button('sightfinish', lost ? 'See how it went' : 'I kept everything', 'main')}</div>`;
 }
 function sightEnd(x) {
-  const paper = scriptOf(x.n), s = scoreRun(x), worst = lostByKind([x]).filter(k => k.lost).sort((a, b) => b.lost - a.lost)[0];
-  return `${counterLast(x)}<h1>You kept ${s.of - s.lost} of ${s.of} details.</h1><p>${esc(paper.title)}, into ${intoOf(paper)}, in ${clock(x.used)}.${x.used > SIGHT ? ' That’s over the six minutes, so spend less time looking it over.' : ''}${x.helped ? ` I gave you ${plural(x.helped, 'phrase')}.` : ''}${worst ? ` ${KINDS[worst.kind].name} were hardest: ${worst.lost} of ${worst.of} lost.` : ''}</p>
+  const paper = scriptOf(x.n), s = scoreRun(x);
+  return `${counterLast(x)}<h1>You kept ${s.of - s.lost} of ${s.of} details.</h1><p>${esc(paper.title)}, into ${intoOf(paper)}, in ${clock(x.used)}.${x.used > SIGHT ? ' That’s over the six minutes, so spend less time looking it over.' : ''}${x.helped ? ` I gave you ${plural(x.helped, 'phrase')}.` : ''}</p>${workOn(worstOf(x))}
   ${x.delivery ? `<h3>Your delivery</h3><p>${deliveryText(x.delivery)}</p>` : ''}${wonBack(x)}
   <div class="foot"><p class="count">Counted from your own marks. It isn’t an exam score.</p><div class="two">${button('leave', 'Finish', 'plain')}${button('sight', 'Another document', 'main')}</div></div>`;
 }

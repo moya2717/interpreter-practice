@@ -40,9 +40,9 @@ function stealView(r) {
   if (r.phase === 'choose') return `${top}<p>${RIVAL} said this. Tap the words that changed the meaning.</p>
     <p class="big line" lang="${lang}">${answerParts(answer).map(p => p.versions ? `<span class="key guess" role="button" tabindex="0" aria-pressed="${r.guess === p.k}" data-do="guess" data-arg="${p.k}">${esc(p.k === error.k ? error.says : p.text)}</span>` : esc(p.text)).join('')}</p>
     <div class="foot">${button('claim', 'That’s the one', r.guess == null ? 'plain' : 'main')}</div>`;
-  const got = r.points.at(-1).caught, parts = answerParts(answer), [right, ...others] = parts.find(p => p.k === error.k).versions, or = v => `<b lang="${lang}">${esc(v)}</b>`;
-  return `${top}${duelScene(r)}<h1>${got ? 'Point stolen.' : `${RIVAL} keeps it.`}</h1><p>${esc(error.why)}</p>${bothSides(match.id, r.at, [error.k], error.says)}
-    <p>It should be ${or(right)}${others.length ? `, and ${others.map(or).join(', ')} would be right too` : ''}.</p>${details(match.id, r.at)[error.k].term ? lineHelp(match.id, r.at, parts, [error.k], lang) : ''}
+  const got = r.points.at(-1).caught, own = details(match.id, r.at)[error.k];
+  return `${top}${duelScene(r)}<h1>${got ? 'Point stolen.' : `${RIVAL} keeps it.`}</h1>
+    <ul class="compare">${detailRow({ p: answerParts(answer).find(p => p.k === error.k), lang, key: own.term, from: own.text, mine: error.says, whose: RIVAL, why: esc(error.why) })}</ul><h3>${RIVAL}’s version</h3>${bothSides(match.id, r.at, [error.k], error.says)}
     <div class="foot">${button('nextpoint', r.at + 1 === r.lines.length ? 'See the score' : 'Next line', 'main')}</div>`;
 }
 function stealEnd(x) {

@@ -99,10 +99,10 @@ function sceneView(r) {
 
 function sceneEnd(x) {
   if (x.trial) return trialEnd(x);
-  const scene = scriptOf(x.n), show = SHOWS[scene.kind], s = scoreRun(x), worst = lostByKind([x]).filter(k => k.lost).sort((a, b) => b.lost - a.lost)[0];
+  const scene = scriptOf(x.n), show = SHOWS[scene.kind], s = scoreRun(x);
   const best = Math.max(0, ...scenePlays(docs(), scene.kind).slice(0, -1).filter(p => p.n === x.n).map(p => p.level || 0));
   return `${meetingLast(x)}<h1>${show.ends.find(([at]) => x.level / show.full >= at)[1]}</h1>${meter(show, x.level)}
-  <p>You carried ${s.of - s.lost} of ${s.of} details.${best ? ` Your best here was ${best} of ${show.full}.` : ''}${worst ? ` ${KINDS[worst.kind].name} were hardest: ${worst.lost} of ${worst.of} lost. ${KINDS[worst.kind].tip}` : ' Nothing was lost.'}</p>${x.calls ? `<p>${callsText(x.calls)}</p>` : ''}${restlessNote(x)}
+  ${outcome(s)}${best ? `<p>Your best here was ${show.meter.toLowerCase()} at ${best} of ${show.full}.</p>` : ''}${workOn(worstOf(x))}${x.calls ? `<p>${callsText(x.calls)}</p>` : ''}${restlessNote(x)}
   ${wonBack(x)}
   ${scene.sides.A[1] || scene.sides.Q[1] ? `<h3>${show.secrets}</h3><div class="space sides ${stage(scene)}">${['A', 'Q'].map(w => sideOf(scene, w)).map(a => `<div>${face(a.art)}<b>${esc(a.them)}</b><p>${esc(a.hides)}</p></div>`).join('')}</div>` : ''}
   <div class="foot"><p class="count">Counted from your own marks. It isn’t an exam score.</p><div class="two">${button('leave', 'Finish', 'plain')}${button(scene.kind, show.next, 'main')}</div></div>`;
@@ -117,7 +117,7 @@ function trialEnd(x) {
   ${wrong ? `<h3>The word that turned it</h3>${bothSides(x.n, wrong.at, [wrong.k])}
     <p>Without it, the court believed that ${esc(wrong.belief)}. ${more.length ? `And ${plural(more.length, 'other loss', 'other losses')} would have turned it too.` : ''} With every word in place: ${lower(esc(scene.verdict))}</p>${button('rewind', 'Go back to that word', 'plain wide', `${x.n}:${wrong.at}`)}`
     : `<p>You carried every word that could have turned it.${s.lost ? ` ${plural(s.lost, 'smaller detail')} got lost on the way.` : ''}</p>`}
-  <p>In all, you carried ${s.of - s.lost} of ${s.of} details.</p>
+  ${outcome(s)}${workOn(worstOf(x))}
   ${wonBack(x)}
   <div class="foot"><p class="count">Counted from your own marks. It isn’t an exam score.</p><div class="two">${button('leave', 'Finish', 'plain')}${button(scene.kind, 'Another trial', 'main')}</div></div>`;
 }

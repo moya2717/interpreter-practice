@@ -127,8 +127,8 @@ function judge(text, parts, lang, terms = []) {
     let best = p.versions.map(v => ({ ...find(said, v, lang, used), v })).sort((a, b) => b.sure - a.sure || !!a.taken - !!b.taken)[0];
     // Another everyday word for it. Court terms have their own list, and numbers have no other word.
     if (best.sure < 2 && !terms[p.k]) for (const v of p.versions) for (const n of [0, 1]) { const mixed = sayings[n], g = grouped(tokens(v, lang), lang, [9, 1][n]).out; if (best.sure === 2 || !g.some(w => w[0] === '#')) continue; const hit = find(mixed.out, v, lang, new Set(), g.length, g); if (hit.sure > best.sure) best = { ...hit, v, spots: hit.spots.flatMap(s => { const end = mixed.from[s + 1] ?? said.length; return Array.from({ length: end - mixed.from[s] }, (_, j) => mixed.from[s] + j); }), at: mixed.from[hit.at], taken: hit.spots.some(s => used.has(mixed.from[s])) };}
-    // Not proof when the same words come up again in the line and you said them fewer times, or when they sat inside a phrase that means something else.
-    const need = content(best.v, lang), fewer = need.every(w => times(sample, w) > Math.max(1, times(said, w))), inside = best.sure === 2 && terms[p.k] && mixUp(terms[p.k], text, lang);
+    // Not proof when the same words come up again in the line and you said them fewer times, or when they sat inside a phrase that means something else, unless the line has that phrase too.
+    const need = content(best.v, lang), fewer = need.every(w => times(sample, w) > Math.max(1, times(said, w))), trap = best.sure === 2 && terms[p.k] && mixUp(terms[p.k], text, lang), inside = trap && trap !== mixUp(terms[p.k], parts.map(p => p.text).join(''), lang);
     marks[p.k] = best.sure === 2 && !best.taken && !fewer && !inside ? 'heard' : (!inside && otherWord(terms[p.k], p, text, said, lang)) || (best.sure || saidLocally('', p.versions.join(' '), text, lang) ? 'unsure' : 'lost');
     if (marks[p.k] === 'heard') { const swap = whoSwap(said, best.v, p.versions, lang, near(parts.indexOf(p) - 1, -1).slice(-3), near(parts.indexOf(p) + 1, 0).slice(0, 2)); if (swap) { swaps[p.k] = swap; marks[p.k] = 'unsure'; } }
     if (best.sure) spot[p.k] = best.spots;

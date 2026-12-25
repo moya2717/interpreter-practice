@@ -27,6 +27,6 @@ function docketMeet(r) {
     <div class="foot">${failed ? '<p>The voices didn’t download, so your phone’s own voice will read. It needs silent mode off.</p>' : ''}${ready ? `<div class="two">${button('docket', 'Another list', 'plain')}${button('begin', 'Call the first', 'main')}</div>` : '<p role="status">Getting the voices…</p>'}</div>`;
 }
 const GAVEL = '<svg viewBox="0 0 120 120" aria-hidden="true"><g transform="rotate(-32 60 50)"><rect class="wood" x="38" y="22" width="44" height="26" rx="5"/><rect class="band" x="33" y="20" width="8" height="30" rx="4"/><rect class="band" x="79" y="20" width="8" height="30" rx="4"/><rect class="wood" x="56" y="48" width="8" height="52" rx="4"/></g><rect class="band" x="14" y="98" width="56" height="10" rx="5"/></svg>';
-const docketEnd = x => { const s = scoreRun(x); return `${benchLast(x)}<h1>Court is adjourned.</h1><p>You kept ${s.of - s.lost} of ${s.of} details, and ${x.kept.length} of ${x.kept.length + x.dropped.length} court terms.</p>${wonBack(x)}
+const docketEnd = x => { const s = scoreRun(x); return `${benchLast(x)}<h1>Court is adjourned.</h1>${outcome(s)}<p>And ${x.kept.length} of ${x.kept.length + x.dropped.length} court terms.</p>${workOn(worstOf(x))}${wonBack(x)}
   <div class="foot"><p class="count">Counted from your own marks. It isn’t an exam score.</p><div class="two">${button('leave', 'Finish', 'plain')}${button('docket', 'A new list', 'main')}</div></div>`; };
 const docketActs = { docket: openDocket };

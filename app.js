@@ -151,10 +151,10 @@ function termsView(r) {
   }
   if (r.phase === 'help') { const c = r.cards[r.at]; return `<p class="count">Card ${r.at + 1} of ${r.cards.length}</p><h1 class="pair">${esc(c.en)}<span lang="es">${esc(c.es)}</span></h1>${button('say', 'Hear the Spanish', 'small', c.es)}${wordHelp(c.key, c.flip ? 'en' : 'es', r.said)}
     <div class="foot">${button('nextcard', r.at + 1 === r.cards.length ? 'Finish' : 'Next card', 'main')}</div>`; }
-  const c = r.cards[r.at], front = c.flip ? c.es : c.en, back = c.flip ? c.en : c.es, [f, b] = c.flip ? ['es', 'en'] : ['en', 'es'];
+  const c = r.cards[r.at], front = c.flip ? c.es : c.en, back = c.flip ? c.en : c.es, [f, b] = c.flip ? ['es', 'en'] : ['en', 'es'], wrong = mixUp(c.key, r.said, b);
   return `<p class="count">Card ${r.at + 1} of ${r.cards.length}${c.again ? ', once more' : c.set === 'class' ? ', from your class' : ''}</p>
   <div class="card"><p class="big" lang="${f}">${esc(front)}</p>${r.phase === 'show' ? `<p class="big back" lang="${b}">${esc(back)}</p>${button('say', 'Hear the Spanish', 'small', c.es)}` : ''}</div>
-  <div class="foot">${r.phase === 'show' ? `<p>${r.said ? `I heard “${saidWords(r)}”. ${r.match === true ? 'That matches.' : r.match === 'maybe' ? 'That’s close, but I’m not sure it’s the same.' : r.match ? `“${esc(r.match)}” is right too.` : 'That’s not the version here, but you decide.'}` : 'Did you have it?'} Another right version counts too.</p>${r.said ? cardMore(c, b) : ''}<div class="two">${button('card', 'Missed it', r.said && !r.match ? 'main' : 'plain', 0)}${button('card', 'Got it', r.said && (!r.match || r.match === 'maybe') ? 'plain' : 'main', 1)}</div>`
+  <div class="foot">${r.phase === 'show' ? `${r.said ? cardVerdict(r.match) : ''}<p>${r.said ? `I heard “${saidWords(r)}”.` : 'Did you have it?'}${wrong ? ` ${quoted(wrong[0].split(',')[0], b)}: ${esc(wrong[1])}.` : r.said && r.match && r.match !== 'maybe' ? '' : ' Another right version counts too, so you decide.'}</p>${nuance(c.key)}${r.said ? cardMore(c, b) : ''}<div class="two">${button('card', 'Missed it', r.said && !r.match ? 'main' : 'plain', 0)}${button('card', 'Got it', r.said && (!r.match || r.match === 'maybe') ? 'plain' : 'main', 1)}</div>`
     : `<p>Say it aloud in ${c.flip ? 'English' : 'Spanish'}, then check.</p>${voiceAnswer(r)}${hearing(r) ? '' : button('phase', 'Show the answer', listening() ? 'plain' : 'main', 'show')}`}</div>`;
 }
 
@@ -289,12 +289,11 @@ function scriptView(r, t) {
     ${mock ? button('nextline', last ? 'Finish' : 'Next line', 'main') : hearing(r) ? '' : button('reveal', 'Show the answer', r.heard && !listening() ? 'main' : 'plain')}</div>`;
   }
   const missed = r.missed[r.lines[r.at]] || [];
-  return `${top}${same ? '' : `<p lang="${from}">${esc(plain(line))}</p><p>One good version in ${into}:</p>`}
-  <p class="big line" lang="${to.lang}">${to.parts.map(p => p.versions ? `<span class="key ${r.said && r.unsure?.includes(p.k) ? 'unsure' : ''}" role="button" tabindex="0" aria-pressed="${missed.includes(p.k)}" data-do="miss" data-arg="${p.k}">${esc(p.text)}</span>` : esc(p.text)).join('')}</p>
-  <div data-help>${r.said && r.marked ? feedback(r, to.parts, to.lang) : lineHelp(t.n, r.lines[r.at], to.parts, missed, to.lang, r.said)}</div>
-  ${listenBack(r)}
-  ${r.said ? `<div class="note"><p>I heard this. Tap a word I got wrong.</p><p class="heard" lang="${to.lang}">${saidWords(r)}</p></div><p>${missed.length ? 'I marked the details I didn’t hear. Tap a detail in the answer to change its mark.' : r.unsure?.length ? '' : 'I heard every detail. Tap any you think you lost or changed.'}${r.unsure?.length ? ` I’m not sure about the dotted ${r.unsure.length === 1 ? 'one' : 'ones'}, so you decide.` : ''}</p>${r.extra ? '<p>I heard a “no” or “not” that isn’t in the line. If it changed the meaning, tap “I added something”.</p>' : ''}` : '<p>Tap each underlined detail you lost or changed. Other right words count too.</p>'}
-  <div class="foot"><div class="pills">${button('added', r.addedHere ? 'You marked: I added something' : 'I added something', 'small' + (r.addedHere ? ' live' : ''))}${r.said ? flagButton() : ''}</div>
+  return `${top}<div data-verdict>${verdict(r, to.parts)}</div>
+  <div class="said">${same ? '' : `<p lang="${from}">${esc(plain(line))}</p>`}<p class="answer" lang="${to.lang}">${keyed(to.parts, missed, 'miss', k => k, k => r.said && r.unsure?.includes(k))}</p></div>
+  <div data-help>${markHelp(r, to)}</div>${r.extra ? `<ul class="compare"><li class="doubt">${sign('unsure')}<p>I heard a “no” or “not” that isn’t in the line. Did it change the meaning?</p>${r.addedHere ? '' : `<div class="pills">${addedButton(r)}</div>`}</li></ul>` : ''}
+  ${listenBack(r)}${r.said ? setRight(r, to.lang) : `<div class="pills">${addedButton(r)}</div>`}
+  <div class="foot">
   ${scene ? button('takeit', r.trial ? 'Put it on the record' : SHOWS[scene.kind].act, 'main') : isRally(r) ? button('returned', returnLabel(r), 'main') : button('nextline', last ? 'Finish' : 'Next line', 'main')}</div>${trustBar(r)}`;
 }
 
@@ -304,9 +303,13 @@ function target(r, t) {
   return t.mode === 'same' ? { lang: from, parts: numbered(line).map(s => s.kind ? { k: s.k, text: s.text, versions: [s.text] } : s) } : { lang: from === 'en' ? 'es' : 'en', parts: answerParts(answer) };
 }
 
+// The answer with each detail to tap.
+const keyed = (parts, lost, act, arg, unsure = () => false) => parts.map(p => p.versions ? `<span class="key ${unsure(p.k) ? 'unsure' : ''}" role="button" tabindex="0" aria-pressed="${lost.includes(p.k)}" data-do="${act}" data-arg="${arg(p.k)}">${esc(p.text)}</span>` : esc(p.text)).join('');
+const markHelp = (r, { parts, lang }) => r.said && r.marked ? feedback(r, parts, lang) : lineHelp(r.now.n, r.lines[r.at], parts, r.missed[r.lines[r.at]] || [], lang);
+
 // One line of a long text and our version of it, to mark after you've said it all.
 const lineToMark = (id, i, n, missed, more = '') => { const { who, text, answer } = lineOf(id, i), [from, to] = who === 'Q' ? ['en', 'es'] : ['es', 'en'], parts = answerParts(answer), lost = missed[n] || [];
-  return `<div class="said"><p lang="${from}">${esc(plain(text))}</p><p lang="${to}">${parts.map(p => p.versions ? `<span class="key" role="button" tabindex="0" aria-pressed="${lost.includes(p.k)}" data-do="lost" data-arg="${n}:${p.k}:${id}:${i}">${esc(p.text)}</span>` : esc(p.text)).join('')}</p><div data-help>${lineHelp(id, i, parts, lost, to)}</div>${more}</div>`; };
+  return `<div class="said"><p lang="${from}">${esc(plain(text))}</p><p class="answer" lang="${to}">${keyed(parts, lost, 'lost', k => `${n}:${k}:${id}:${i}`)}</p><div data-help>${lineHelp(id, i, parts, lost, to)}</div>${more}</div>`; };
 function toggle(lost, k, el) { const at = lost.indexOf(k); at < 0 ? lost.push(k) : lost.splice(at, 1); el.setAttribute('aria-pressed', at < 0); keep(); }
 
 function nextLine() {
@@ -355,8 +358,8 @@ function resultText(x) {
   if (x.mode === 'docket') return docketEnd(x);
   if (x.mode === 'sight') return sightEnd(x);
   if (x.mode === 'mock') return '<h1>The scripted part is done.</h1><p>You’ll mark it on scoring day.</p>';
-  const s = scoreRun(x), worst = lostByKind([x]).filter(k => k.lost).sort((a, b) => b.lost - a.lost || b.share - a.share)[0], heavy = Object.values(x.lines).some(m => m.length > 3);
-  return `<h1>You kept ${s.of - s.lost} of ${s.of} details.</h1>${worst ? `<p>${KINDS[worst.kind].name}: ${worst.lost} of ${worst.of} lost. ${KINDS[worst.kind].tip}</p>` : '<p>Nothing was lost.</p>'}
+  const s = scoreRun(x), heavy = Object.values(x.lines).some(m => m.length > 3);
+  return `<h1>You kept ${s.of - s.lost} of ${s.of} details.</h1>${s.lost ? workOn(worstOf(x)) : '<p>Nothing was lost.</p>'}
   ${x.added ? `<p>You added something in ${plural(x.added, 'line')}.</p>` : ''}${heavy ? '<p>You lost more than three details in one line. Your plan says to go back to the previous script for a day when that happens.</p>' : ''}`;
 }
 
@@ -397,7 +400,7 @@ function progressView() {
     <p class="fine">Everything here comes from your own marks. It isn’t an exam score, and it can’t tell you whether you’ll pass. The details to listen for were picked for this app, not by exam raters, and nobody has checked the sample answers. Most of the Spanish terms are on a court’s own list, and each one’s word help says which court.</p>
     <h2>Voice</h2>
     <div class="two">${[['recorded', 'Recorded'], ['phone', 'Phone’s voice']].map(([v, l]) => button('voice', l, Voice.recorded === (v === 'recorded') ? 'on' : 'plain', v)).join('')}</div>
-    <p>Recordings play with your phone on silent. The phone’s voice may sound more natural, but silent mode mutes it.</p>
+    <p>Recordings play with your phone on silent. The phone’s own voice is there as a spare, and silent mode mutes it.</p>
     <div class="three">${[[.85, 'Slower'], [1, 'Normal'], [1.15, 'Faster']].map(([v, l]) => button('speed', l, Voice.speed === v ? 'on' : 'plain', v)).join('')}</div>
     <h2>Answering by voice</h2>
     <p>${listening() ? `It’s on, so your phone may send what you say to Apple to turn it into text. ${button('listenoff', 'Turn it off', 'link')}` : 'It’s off. You can turn it on when you answer a card or a line.'}</p>
@@ -485,7 +488,7 @@ const acts = {
   async reveal() { Voice.hush(); await Recorder.stop(); S.run.phase = 'mark'; go({}); },
   miss(k, el) {
     const r = S.run, i = r.lines[r.at], m = r.missed[i] ||= []; toggle(m, +k, el);
-    const to = target(r, r.now); Answers.mine(m); $('[data-help]').innerHTML = r.said && r.marked ? feedback(r, to.parts, to.lang) : lineHelp(r.now.n, i, to.parts, m, to.lang, r.said); if (isRally(r)) $('[data-do=returned]').textContent = returnLabel(r);
+    const to = target(r, r.now); Answers.mine(m); $('[data-help]').innerHTML = markHelp(r, to); $('[data-verdict]').innerHTML = verdict(r, to.parts); if (isRally(r)) $('[data-do=returned]').textContent = returnLabel(r);
   },
   lost(arg, el) {
     const [n, k, id, i] = arg.split(':'), m = S.run.missed[n] ||= [], { who, answer } = lineOf(id, i); toggle(m, +k, el);

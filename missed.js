@@ -43,7 +43,7 @@ function keepPart(r) {
 /* Screens ------------------------------------------------------------------ */
 
 const TRICK = { root: 'Where it comes from', apart: 'Keep them apart', trick: 'Memory trick' };
-const trickFor = key => TRICKS[key] ? `<p class="trick"><b>${TRICK[TRICKS[key][0]]}</b> ${esc(TRICKS[key][1]).replace(/\*(.+?)\*/g, '<i lang="es">$1</i>')}</p>` : '';
+const tip = (name, text) => `<p class="trick"><b>${name}</b> ${esc(text).replace(/\*(.+?)\*/g, '<i lang="es">$1</i>')}</p>`, trickFor = key => TRICKS[key] ? tip(TRICK[TRICKS[key][0]], TRICKS[key][1]) : '';
 
 const SHOWN = 5;
 const missedWord = w => `<li><details><summary><b>${esc(w.en)}</b><span lang="es">${esc(w.es)}</span><i>${w.missed} of ${w.met}</i></summary>

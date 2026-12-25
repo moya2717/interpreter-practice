@@ -52,9 +52,8 @@ function wordHelp(key, lang, said) {
 // A list of terms you missed, each one opening its word help.
 const termList = list => `<ul class="six">${list.map(t => t.key ? t : term(t)).map(t => `<li><b>${esc(t.en)}</b><span lang="es">${esc(t.es)}</span>${button('say', 'Hear it', 'small', t.es)}${WORDS[t.key] ? `<details class="more"><summary>Word help</summary>${wordHelp(t.key, 'es')}</details>` : ''}</li>`).join('')}</ul>`;
 
-// Under a line you're marking: help for each detail you lost. Court terms get the full entry, other words their other right versions.
-function lineHelp(id, i, parts, lost, lang, said) {
-  const own = details(id, i), seen = new Set(), list = lost.map(k => ({ part: parts.find(p => p.k === k), key: own[k]?.term })).filter(({ part, key }) => part && (WORDS[key] || part.versions.length > 1 || spokenFor('', part.versions.join(' '))) && !seen.has(key || part.k) && seen.add(key || part.k));
-  return list.map(({ part, key }, n) => WORDS[key] ? `<details class="wordbox" ${n || lost.length > 2 ? '' : 'open'}><summary>${esc(term(key).en)}, <span lang="es">${esc(term(key).es)}</span></summary>${wordHelp(key, lang, said)}</details>`
-    : `<div class="wordbox"><p><b lang="${lang}">${esc(part.text)}</b>${part.versions.length > 1 ? ` You could also say ${part.versions.slice(1).map(v => `<b lang="${lang}">${esc(v)}</b>`).join(', ')}.` : ''}</p>${spokenList(spokenFor('', part.versions.join(' ')))}</div>`).join('');
-}
+// Under a line you're marking: every detail you missed, looking the same as after a voice answer.
+const lineHelp = (id, i, parts, lost, lang) => {
+  const own = details(id, i), rows = parts.filter(p => lost.includes(p.k)).map(p => detailRow({ p, lang, key: own[p.k]?.term, from: own[p.k]?.text })).join('') + alsoKnow(own, lang, k => lost.includes(k));
+  return rows && `<ul class="compare">${rows}</ul>`;
+};
