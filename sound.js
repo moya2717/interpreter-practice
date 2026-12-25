@@ -19,8 +19,8 @@ const Voice = {
     const clip = this.recorded && this.clips[`${lang}:${text}`];
     clip ? this.play(clip, el, () => this.speak(text, lang, el)) : this.speak(text, lang, el);
   },
-  play(clip, el, otherwise) {
-    this.start(new Blob([Uint8Array.from(atob(clip), c => c.charCodeAt(0))], { type: 'audio/mpeg' }), this.speed, { begun: () => (this.lit = el)?.classList.add('speaking'), otherwise });
+  play(clip, el, otherwise, ended) {
+    this.start(new Blob([Uint8Array.from(atob(clip), c => c.charCodeAt(0))], { type: 'audio/mpeg' }), this.speed, { begun: () => (this.lit = el)?.classList.add('speaking'), otherwise, ended });
   },
   start(blob, speed, { begun, ended, otherwise, deep }) {
     this.hush();
@@ -80,8 +80,9 @@ const Recorder = {
   works: !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder), url: null, blob: null, heard: null, check: null, live: false,
   async start(how) {
     this.clear(); this.how = how;
-    this.stream = await navigator.mediaDevices.getUserMedia({ audio: true }); this.measure(this.stream); this.take(); this.live = true;
+    await this.hold(); this.take(); this.live = true;
   },
+  async hold() { this.stream = await navigator.mediaDevices.getUserMedia({ audio: true }); this.measure(this.stream); }, // open and measured, with nothing recorded
   take() { // one recording, on the microphone that's already open
     const rec = this.rec = new MediaRecorder(this.stream, this.how), parts = [];
     rec.ondataavailable = e => parts.push(e.data);

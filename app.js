@@ -168,8 +168,8 @@ function voiceAnswer(r) {
   if (r.check) { const sure = confirmRisky(r); return `<div class="note"><p>I heard this. Tap a word I got wrong.</p><p class="heard" lang="${wants(r)}">${saidWords(r)}</p>${r.fixing == null ? `${sure.ask}<div class="two">${button('again', 'Say it again', 'plain')}${button('marks', sure.yes, 'main')}</div>` : ''}</div>`; }
   return `<div class="speak">${button('answer', !Listen.live ? r.silent ? 'Try again' : 'Answer by voice' : Listen.ready ? 'Done speaking' : 'Wait for the microphone', Listen.live ? 'live' : listening() ? 'main' : 'plain')}<p data-heard role="status">${Listen.live ? listeningNow(r) : r.silent || ''}</p>${r.silent && !Listen.live ? button('dictate', 'Use the keyboard’s microphone', 'quiet') : ''}</div>`;
 }
-const listeningNow = r => !Listen.ready ? 'Turning it on…'
-  : Listen.quiet ? `Take your time. Already speaking and no words here? ${button('relisten', 'Start the microphone again', 'small')}`
+const listeningNow = r => Listen.quiet ? `${Listen.ready ? 'Take your time. Already speaking and no words here?' : 'The microphone is slow to turn on.'} ${button('relisten', 'Start the microphone again', 'small')}`
+  : !Listen.ready ? 'Turning it on…'
   : `Go ahead, I’m listening. ${hasTrust(r) ? 'A short pause is fine.' : 'Take your time, pauses are fine.'}`;
 const hearing = r => Listen.live || r.check; // your answer isn't settled yet
 const wants = r => r.kind === 'terms' ? (r.cards[r.at].flip ? 'en' : 'es') : target(r, r.now).lang;
@@ -329,11 +329,12 @@ function nextLine() {
 function play() {
   Listen.cancel();
   const r = S.run, i = r.lines[r.at], { who, text: line } = lineOf(r.now.n, i), lang = who === 'Q' ? 'en' : 'es', scene = sceneOf(r), script = scriptOf(r.now.n), [sound, cut] = isSteal(r) ? fightSound(r) : [scene ? SHOWS[scene.kind].tape : script.tapeOf?.(i) || script.tape, script.cuts?.[i] || script.branches?.[i.slice(1)].cut];
+  Mic.ready();
   if (r.heard) { if ((['mock', 'rally', 'steal'].includes(r.now.mode) || r.trial) && r.repeats >= (isSteal(r) ? foeOf(r).repeats : 2)) return; r.repeats++; }
   r.heard = true; keep(); draw();
   const el = $('.play');
   if (!sound?.sound || !Voice.recorded) return Voice.say(plain(line), lang, el);
-  sound.play([cut], (scene ? sideOf(scene, who).pitch : isRally(r) && playerOf(r.now.n).speed || 1) * Voice.speed, { deep: !!scene, begun: () => (Voice.lit = el).classList.add('speaking'), ended: () => Voice.letGo(), otherwise: () => Voice.speak(plain(line), lang, el) });
+  sound.play([cut], (scene ? sideOf(scene, who).pitch : isRally(r) && playerOf(r.now.n).speed || 1) * Voice.speed, { deep: !!scene, begun: () => (Voice.lit = el).classList.add('speaking'), otherwise: () => Voice.speak(plain(line), lang, el) });
 }
 
 /* After each step ---------------------------------------------------------- */
@@ -464,8 +465,8 @@ function classView() {
 const take = (...ids) => { const v = ids.map(id => (S.form[id] || '').trim()); ids.forEach(id => delete S.form[id]); return v; };
 const acts = {
   ...lawyerActs, ...sceneActs, ...rallyActs, ...stealActs, ...pickActs, ...docketActs, ...sightActs, ...deliveryActs, ...caseActs, ...simActs, ...examActs, ...courseActs,
-  tab(t) { Listen.cancel(); go({ tab: t, date: null, pick: null }); }, today: () => go({ tab: 'today', date: null }), days: () => go({ tab: 'days' }), day: d => go({ tab: 'today', date: d === today().date ? null : d }),
-  start: i => start(+i), leave() { if (S.run.kind === 'lawyer' && S.run.row && S.run.phase !== 'end') endRound(); keepPart(S.run); Listen.cancel(); Voice.hush(); Recorder.stop(); Recorder.clear(); Awake.let(); go({ run: null, said: '', exam: unfinished(S.run) || S.exam }); },
+  tab(t) { Listen.cancel(); S.mic = null; go({ tab: t, date: null, pick: null }); }, today: () => go({ tab: 'today', date: null }), days: () => go({ tab: 'days' }), day: d => go({ tab: 'today', date: d === today().date ? null : d }),
+  start: i => start(+i), leave() { if (Listen.quiet && !isSight(S.run) && S.tab !== 'hearing') Answers.unheard('closed', wants(S.run)); if (S.run.kind === 'lawyer' && S.run.row && S.run.phase !== 'end') endRound(); keepPart(S.run); Listen.cancel(); Voice.hush(); Recorder.stop(); Recorder.clear(); Awake.let(); go({ run: null, said: '', exam: unfinished(S.run) || S.exam }); },
   phase: p => { S.run.phase = p; S.run.peek = S.run.consent = S.run.dictate = false; go({}); }, peek() { S.run.peek = !S.run.peek; go({}); },
   say: (text, el) => Voice.say(text, 'es', el),
   quiz() { S.run.phase = 'ask'; go({}); },
@@ -479,7 +480,7 @@ const acts = {
   answer: () => answer(), dictate() { S.run.dictate = true; draw(); }, listen(v) { S.run.consent = false; if (v) Local.set('listen', v); v && !isSight(S.run) ? answer() : draw(); },
   typed() { const [text] = take('said'); if (text) { heardAnswer([text]); markAnswer(); } else say('Say or type your answer first.'); }, voice2() { S.run.dictate = false; draw(); },
   marks: markAnswer, again() { S.run.check = false; answer(); }, relisten() { Answers.unheard('started again', wants(S.run)); Listen.cancel(); answer(); },
-  ...misheardActs, ...feedbackActs, ...hearingActs,
+  ...misheardActs, ...feedbackActs, ...hearingActs, ...micActs,
   listenoff() { Local.set('listen', null); draw(); },
   recall: how => finishStep({ recall: how }), finish: () => finishStep(), next: () => finishTool(),
   play: no => no || play(),
@@ -588,7 +589,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && S.
 
 // A saved change from another device redraws the page, but never under someone's typing or in the middle of a line.
 Store.changed = () => { if (typing()) S.stale = true; else if (!S.run) draw(); else if ($('#saving')) $('#saving').textContent = SAVING[Store.state] || ''; };
-Cases.load(); delete S.noListen; delete S.noMic; if (S.run) S.run.dictate = S.run.consent = false; if (S.run?.said && !S.run.guesses) S.run.guesses = [S.run.said];
+Cases.load(); if (S.mic && !S.mic.done) S.mic = null; delete S.noListen; delete S.noMic; if (S.run) S.run.dictate = S.run.consent = false; if (S.run?.said && !S.run.guesses) S.run.guesses = [S.run.said];
 if (S.run && S.run.i != null && (!dayOf(S.run.day) || S.run.day > iso())) S.run = null;
 Voice.loaded = () => document.querySelectorAll('[data-sound]').forEach(el => el.textContent = nosound());
 Voice.failed = () => say('Your phone’s voice didn’t start. Close the app fully, open it again and try once more.');
