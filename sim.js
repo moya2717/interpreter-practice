@@ -1,8 +1,9 @@
 // Simultaneous: you choose a case and a speed, interpret over the speech, then see your décalage and what you lost.
 // Décalage is timed on real phrases: from the moment the speaker finishes one to your tap when you've said it, live or while hearing your own recording.
 const PACES = [80, 100, 120, 140, 160], RANGE = [2, 6]; // words a minute; seconds behind the speaker
-const CASES = [...new Set(COURT.parts.map(p => p.case))], Court = tape(COURT.file);
-const partsOf = name => COURT.parts.filter(p => p.case === name), simSet = () => ({ case: CASES[0], part: 0, pace: 100, how: 'taps', words: false, ...S.sim });
+const speeches = () => [...COURT.parts, ...Cases.speeches], caseNames = () => [...new Set(speeches().map(p => p.case))], Court = tape(COURT.file);
+const partsOf = name => speeches().filter(p => p.case === name), byPhone = name => partsOf(name).some(p => p.kind === 'book'); // a case from your books has no recording, so the phone reads it
+function simSet() { const set = { case: '', part: 0, pace: 100, how: 'taps', words: false, ...S.sim }; if (!partsOf(set.case).length) set.case = caseNames()[0]; if (byPhone(set.case) && set.how === 'recording') set.how = 'taps'; return set; }
 const secs = ([from, to]) => (to - from) / 3000; // the recordings hold 3,000 bytes a second
 const isSim = r => r.now?.t === 'sim';
 
@@ -14,20 +15,21 @@ function score(r) {
   return { lines, cues, length: at, rate: r.pace / (lines.reduce((n, l) => n + l.text.split(' ').length, 0) / at * 60) };
 }
 
-const Sim = { score: null, over: 0, offset: null, heard: null, now() { return this.over ? this.score.length + (Date.now() - this.over) / 1000 * this.score.rate : Voice.player.currentTime; } };
+const Sim = { score: null, over: 0, offset: null, heard: null, now() { return this.over ? this.score.length + (Date.now() - this.over) / 1000 * this.score.rate : this.byPhone ? Reader.now() : Voice.player.currentTime; } };
 
 async function startSim() {
-  const r = S.run, set = simSet(), parts = partsOf(set.case); if (!Court.sound) return Court.load();
+  const r = S.run, set = simSet(), parts = partsOf(set.case); Sim.byPhone = byPhone(set.case); if (!Sim.byPhone && !Court.sound) return Court.load();
   Object.assign(r, { ids: (parts[set.part] ? [parts[set.part]] : parts).map(p => p.id), pace: set.pace, how: set.how, words: set.words, lag: {}, missed: {}, felt: '', cue: 0 });
   r.hidden = r.ids.flatMap(id => hiding()(id));
   Object.assign(Sim, { score: score(r), over: 0, offset: null });
   Voice.hush(); await Recorder.stop(); Recorder.clear();
   if (r.how === 'recording') try { await Recorder.start(); } catch { r.how = 'taps'; say('Your phone won’t record here, so time it with taps this round.'); }
   r.phase = 'talk'; go({});
-  Court.play(Sim.score.lines.map(l => l.cut), Sim.score.rate, {
+  const heard = {
     ended() { if (S.run === r && r.phase === 'talk') Sim.over = Date.now(); }, // you're still a few seconds behind, so finish your sentence
     otherwise() { if (S.run !== r) return; Recorder.stop(); if (r.how === 'recording') { S.sim = { ...set, how: 'taps' }; } r.phase = 'setup'; go({}); say(r.how === 'recording' ? 'Your phone stopped the speech while recording. Start again with taps.' : 'The sound didn’t start. Tap to try again.'); },
-  });
+  };
+  Sim.byPhone ? Reader.play(Sim.score, r.pace, heard) : Court.play(Sim.score.lines.map(l => l.cut), Sim.score.rate, heard);
 }
 async function simDone() {
   const r = S.run; Sim.over = 0; r.phase = 'wait'; Voice.hush(); await Recorder.stop(); draw();
@@ -114,12 +116,12 @@ function simView(r) {
   if (r.phase === 'setup' || r.phase === 'ready') {
     const mins = chosen.reduce((n, p) => n + p.cuts.reduce((m, c) => m + secs(c), 0) * p.wpm, 0) / set.pace / 60, past = simRounds(docs());
     return `<h1>Pick your case</h1>${r.phase === 'ready' ? '<p class="note">The speech stopped, so this round starts over.</p>' : ''}
-    <div class="stack cases">${CASES.map(c => { const last = past.filter(p => p.case === c).pop(); return `<button data-do="simcase" data-arg="${esc(c)}" aria-pressed="${c === set.case}"><b>${esc(c)}</b><span>${last ? `Last time you kept ${last.of - last.lost} of ${last.of} at ${last.pace}.` : partsOf(c).map((p, i) => i ? lower(p.part) : p.part).join(', then ')}</span></button>`; }).join('')}</div>
-    <h3>Speech</h3>${choices('simpart', [...parts.map((p, i) => [i, p.part]), [2, 'Both, exam length']], set.part)}
+    <div class="stack cases">${caseNames().map(c => { const last = past.filter(p => p.case === c).pop(); return `<button data-do="simcase" data-arg="${esc(c)}" aria-pressed="${c === set.case}"><b>${esc(c)}</b><span>${last ? `Last time you kept ${last.of - last.lost} of ${last.of} at ${last.pace}.` : partsOf(c).map((p, i) => i ? lower(p.part) : p.part).join(', then ')}</span></button>`; }).join('')}</div>
+    ${byPhone(set.case) ? `<p class="note">${caseNote(parts[0])}</p>` : `<h3>Speech</h3>${choices('simpart', [...parts.map((p, i) => [i, p.part]), [2, 'Both, exam length']], set.part)}`}
     <h3>Speed, in words a minute</h3>${choices('simpace', PACES.map(p => [p, p]), set.pace)}<p>${mins < 1.6 ? 'About a minute and a half' : `About ${half(mins)} minutes`}. Your plan aims for about 120, the exam’s speed.</p>
-    <h3>Time your décalage</h3>${choices('simhow', Object.entries(HOW).filter(([k]) => k !== 'recording' || Recorder.works).map(([k, [name]]) => [k, name]), set.how)}<p>${HOW[set.how][1]}</p>
+    <h3>Time your décalage</h3>${choices('simhow', Object.entries(HOW).filter(([k]) => k !== 'recording' || Recorder.works && !byPhone(set.case)).map(([k, [name]]) => [k, name]), set.how)}<p>${HOW[set.how][1]}</p>
     <h3>Show the words</h3>${choices('simwords', [['', 'No, like the exam'], ['1', 'Yes, to learn']], set.words ? '1' : '')}<p>${set.words ? 'You’ll see the speech as it’s spoken. The bold words were said 2 to 6 seconds ago, so your voice should be right there.' : 'You only listen, as on the exam.'}</p>
-    <div class="foot">${Court.sound ? button('simstart', 'Start', 'main') : Court.state === 'failed' ? `<p>The speeches didn’t download. Check your signal.</p>${button('simload', 'Try again', 'main')}` : '<p role="status">Getting the speeches. It’s 4 MB, and only this once.</p>'}</div>`;
+    <div class="foot">${byPhone(set.case) ? `<p>Your phone’s own voice reads this one, so turn silent mode off. Its speed is close to what you pick, not exact.</p>${button('simstart', 'Start', 'main')}` : Court.sound ? button('simstart', 'Start', 'main') : Court.state === 'failed' ? `<p>The speeches didn’t download. Check your signal.</p>${button('simload', 'Try again', 'main')}` : '<p role="status">Getting the speeches. It’s 4 MB, and only this once.</p>'}</div>`;
   }
   const part = scriptOf(r.ids[0]), top = `<p class="count">${esc(part.case)}, ${esc(r.ids.length > 1 ? 'both speeches' : lower(part.part))}. ${r.pace} words a minute.</p>`;
   if (r.phase === 'talk') return `${top}<div class="bar"><i class="a" data-bar style="width:0"></i></div><p class="count" data-left></p>

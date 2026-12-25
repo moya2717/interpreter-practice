@@ -22,6 +22,7 @@ function gamesView() {
     ${gameCard('sim', 'Simultaneous', 'Pick the case and the speed', last ? `Last time you kept ${last.of - last.lost} of ${last.of} at ${last.pace} words a minute${last.timed ? `, in range ${last.count('in')} of ${last.timed}` : ''}.` : 'Court speeches to interpret over, with your décalage timed.', PODIUM)}
     ${gameCard('sight', 'Sight translation', 'Read it aloud, both ways', papers.length ? `${plural(papers.length, 'document')} so far. ${(s => `Last time you kept ${s.of - s.lost} of ${s.of}.`)(scoreRun(papers.at(-1)))}` : 'Six minutes, one document, and a partner when you’re stuck.', PAPER)}
     ${gameCard('lawyer', 'Runaway lawyer', 'Simultaneous, into Spanish', `${best ? `Your best is ${best} in a row.` : 'Can you keep up as it gets faster?'}${back ? ` ${plural(back, 'missed term')} to win back.` : ''}`, runner())}
+    ${casesView()}
     <p class="fine">Court terms you miss here come back in your daily cards, and hidden in later games. The scores come from your own marks.</p>
   </section>`;
 }

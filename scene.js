@@ -9,21 +9,24 @@ const SHOWS = {
     how: 'The jury hears only you. Carry a whole line and one more juror follows the story. Lose or change something, and jurors drift away. Keep every “I think”, every stumble and every change of story, because that’s what they judge. Twice, the other lawyer objects to a rendition, and may be bluffing.',
     ends: [[1, 'All twelve heard the real story.'], [.7, 'Most of the jury kept up.'], [.4, 'Half the jury is guessing.'], [.05, 'The jury asks to hear it all again.'], [0, 'The judge calls a break.']], secrets: 'Did you notice?' },
 };
-const SCENES = Object.values(SHOWS).flatMap(s => s.scenes);
-const sceneOf = r => r.now?.mode === 'scene' && SCENES.find(s => s.id === r.now.n);
+// A case from your books plays as a mock witness, with the phone's own voice.
+SHOWS.book = { ...SHOWS.witness, name: 'From your books', get scenes() { return Cases.scenes; }, tape: { load() {} }, next: 'Next case', how: 'The jury hears only you. Carry a whole line and one more juror follows the story. Lose or change something, and jurors drift away.' };
+const SCENES = [...SHOWS.contact.scenes, ...SHOWS.witness.scenes], inCourt = scene => scene.kind !== 'contact', stage = scene => inCourt(scene) ? 'witness' : 'contact';
+const sceneOf = r => r.now?.mode === 'scene' && [...SCENES, ...Cases.scenes].find(s => s.id === r.now.n);
 function sideOf(scene, who) {
-  const [name, hides, hint, pitch] = scene.sides[who], them = `${scene.kind === 'contact' ? 'The ' : ''}${name}`;
-  return { them, listener: scene.kind === 'witness' ? 'The jury' : them, hides, ...(ALIENS[name] || { hint, pitch: +pitch, art: PEOPLE[name], glad: JURY }) };
+  const [name, hides, hint, pitch] = scene.sides[who], them = `${inCourt(scene) ? '' : 'The '}${name}`;
+  return { them, listener: inCourt(scene) ? 'The jury' : them, hides, ...(!inCourt(scene) && ALIENS[name] || { hint, pitch: +pitch, art: PEOPLE[name] || lookOf(name), glad: JURY }) };
 }
+const lookOf = name => { const looks = Object.values(PEOPLE); return looks[[...name].reduce((n, c) => n + c.charCodeAt(0), 0) % looks.length]; }; // someone from a book always gets the same face
 const JURY = ['Twelve heads nod at the same time.', 'One juror stops writing, just to listen to you.', 'The jury leans in.', 'Even the bailiff is following the story.'];
 
 // The least played scene comes next, never the same aliens twice in a row, and sooner if its aliens train what you lose most.
 function nextScene(kind) {
-  const plays = scenePlays(docs(), kind), last = SCENES.find(s => s.id === plays.at(-1)?.n), times = s => plays.filter(p => p.n === s.id && !p.trial === !S.trial).length;
+  const plays = scenePlays(docs(), kind), last = scriptOf(plays.at(-1)?.n), times = s => plays.filter(p => p.n === s.id && !p.trial === !S.trial).length;
   const met = s => last && Object.values(s.sides).some(([a]) => Object.values(last.sides).some(([b]) => a === b)) ? .5 : 0;
   const weak = weakKind(docs())?.kind, helps = s => Object.values(s.sides).some(([a]) => ALIENS[a]?.kind === weak) ? -.75 : 0;
   const pull = pulling();
-  return shuffle(SHOWS[kind].scenes.filter(s => s.id !== S.run?.now?.n && s !== last)).sort((a, b) => times(a) + met(a) + helps(a) - pull(a.id) - times(b) - met(b) - helps(b) + pull(b.id))[0];
+  return shuffle(SHOWS[kind].scenes.filter(s => s.id !== S.run?.now?.n && s !== last)).sort((a, b) => times(a) + met(a) + helps(a) - pull(a.id) - times(b) - met(b) - helps(b) + pull(b.id))[0] || SHOWS[kind].scenes[0]; // the only one you have can come up again
 }
 function openScene(kind, id = nextScene(kind).id) {
   const show = SHOWS[kind], tool = { t: 'script', n: id, mode: 'scene', pick: 'scene' };
@@ -72,15 +75,15 @@ const MISHEARD = {
 function sceneView(r) {
   const scene = sceneOf(r), show = SHOWS[scene.kind], i = r.lines[r.at], { who } = lineOf(scene.id, i), from = who === 'Q' ? 'en' : 'es', side = sideOf(scene, who), other = sideOf(scene, who === 'Q' ? 'A' : 'Q');
   if (r.phase === 'meet') {
-    const [a, q] = [sideOf(scene, 'A'), sideOf(scene, 'Q')], card = (s, lang) => `<div>${face(s.art)}<b>${s.them}</b><span class="${lang}">${lang === 'es' ? 'In Spanish' : 'In English'}</span><p>${s.hint}</p></div>`, ready = show.tape.sound || show.tape.state === 'failed';
-    return `<p class="count">${esc(scene.place)}</p><h1>${esc(scene.title)}</h1><div class="space sides ${scene.kind}">${card(a, 'es')}${card(q, 'en')}</div>
+    const [a, q] = [sideOf(scene, 'A'), sideOf(scene, 'Q')], card = (s, lang) => `<div>${face(s.art)}<b>${esc(s.them)}</b><span class="${lang}">${lang === 'es' ? 'In Spanish' : 'In English'}</span><p>${esc(s.hint)}</p></div>`, ready = show.tape.sound || show.tape.state === 'failed' || scene.kind === 'book';
+    return `<p class="count">${esc(scene.place)}</p><h1>${esc(scene.title)}</h1><div class="space sides ${stage(scene)}">${card(a, 'es')}${card(q, 'en')}</div>
     ${show.trial ? choices('trial', [['', 'Talks'], ['1', 'Butterfly trial']], r.trial ? '1' : '') : ''}
     <p>${r.trial ? 'The harder one. The court believes whatever you say, and nobody warns you when something is lost. One word can turn the verdict. As on the exam, you get two repeats in all.' : show.how}</p>
-    <p class="note">You’ll practise consecutive, both ways, with ${termsIn(scene.id).filter(key => !/^trap/.test(key)).slice(0, 4).map(term).map(t => `<b>${esc(t.en)}</b>`).join(', ')} and more.</p>
+    ${scene.kind === 'book' ? `<p class="note">${caseNote(scene)} Your phone’s own voice reads it, so turn silent mode off.</p>` : `<p class="note">You’ll practise consecutive, both ways, with ${termsIn(scene.id).filter(key => !/^trap/.test(key)).slice(0, 4).map(term).map(t => `<b>${esc(t.en)}</b>`).join(', ')} and more.</p>`}
     <div class="foot">${show.tape.state === 'failed' ? '<p>The voices didn’t download, so your phone’s own voice will read. It needs silent mode off.</p>' : ''}${ready ? `<div class="two">${button(scene.kind, show.next, 'plain')}${button('begin', r.trial ? 'Open the trial' : show.open, 'main')}</div>` : '<p role="status">Getting their voices. It’s ${show.size}, and only this once.</p>'}</div>`;
   }
-  const top = `<p class="count">Line ${r.at + 1}${r.trial ? '' : ` of ${r.lines.length}`}. ${side.them}, in ${from === 'en' ? 'English' : 'Spanish'}.</p>`;
-  if (r.phase === 'hear') return `${top}${r.trial ? '' : meter(show, r.level)}<div class="card hear space ${scene.kind}">
+  const top = `<p class="count">Line ${r.at + 1}${r.trial ? '' : ` of ${r.lines.length}`}. ${esc(side.them)}, in ${from === 'en' ? 'English' : 'Spanish'}.</p>`;
+  if (r.phase === 'hear') return `${top}${r.trial ? '' : meter(show, r.level)}<div class="card hear space ${stage(scene)}">
       ${button('play', `${face(side.art)}<span>${!r.heard ? 'Play the line' : !r.trial ? 'Play it again' : r.repeats < 2 ? `Repeat, ${2 - r.repeats} left` : 'No repeats left'}</span>`, `play who ${from}`, r.heard && r.trial && r.repeats >= 2 ? 'no' : '')}
       <p class="big">Interpret it into ${from === 'en' ? 'Spanish' : 'English'} for ${other.listener.replace(/^The /, 'the ')}.</p>
       ${answerTools(r)}
@@ -89,20 +92,20 @@ function sceneView(r) {
   if (r.phase === 'ruling') return rulingView(r, show);
   // How it went over
   const lost = lostIn(r, i), turns = scene.turns[i] || {}, kinds = details(scene.id, i), told = lost.filter(k => turns[k]), them = other.listener;
-  const news = lost.length ? (told.length ? told.map(k => turns[k]) : [MISHEARD[kinds[lost[0]].kind](them)]).slice(0, 2) : r.addedHere ? [`${them} answer${scene.kind === 'witness' ? 's' : ''} something nobody said.`] : [other.glad[r.at % other.glad.length]];
+  const news = lost.length ? (told.length ? told.map(k => turns[k]) : [MISHEARD[kinds[lost[0]].kind](them)]).slice(0, 2) : r.addedHere ? [`${them} answer${inCourt(scene) ? 's' : ''} something nobody said.`] : [other.glad[r.at % other.glad.length]];
   const last = r.level ? r.at + 1 === r.lines.length && !doubtNow(r) : true, up = r.level - r.was;
-  return `${top}${meter(show, r.level, r.was)}<div class="card space ${scene.kind}">${scene.kind === 'witness' ? jurors(show, r.level) : face(other.art)}<p class="big">${news.map(esc).join('<br>')}</p></div>
+  return `${top}${meter(show, r.level, r.was)}<div class="card space ${stage(scene)}">${inCourt(scene) ? jurors(show, r.level) : face(other.art)}<p class="big">${news.map(esc).join('<br>')}</p></div>
   <div class="foot"><p>${lost.length || r.addedHere ? `${lost.length ? `You lost ${plural(lost.length, 'detail')}` : 'You added something'}${up ? `, so ${show.meter === 'Trust' ? 'trust drops' : 'the jury shrinks'} by ${-up}` : ''}.` : r.level === show.full ? `Every detail got through. ${show.meter === 'Trust' ? 'Trust can’t get any higher.' : 'All twelve are with you.'}` : `Every detail got through, so ${show.meter === 'Trust' ? 'trust grows' : 'one more juror follows'}.`}</p>${button('sceneon', last ? 'See how it ends' : 'Next line', 'main')}</div>`;
 }
 
 function sceneEnd(x) {
   if (x.trial) return trialEnd(x);
-  const scene = SCENES.find(s => s.id === x.n), show = SHOWS[scene.kind], s = scoreRun(x), worst = lostByKind([x]).filter(k => k.lost).sort((a, b) => b.lost - a.lost)[0];
+  const scene = scriptOf(x.n), show = SHOWS[scene.kind], s = scoreRun(x), worst = lostByKind([x]).filter(k => k.lost).sort((a, b) => b.lost - a.lost)[0];
   const best = Math.max(0, ...scenePlays(docs(), scene.kind).slice(0, -1).filter(p => p.n === x.n).map(p => p.level || 0));
   return `<h1>${show.ends.find(([at]) => x.level / show.full >= at)[1]}</h1>${meter(show, x.level)}
   <p>You carried ${s.of - s.lost} of ${s.of} details.${best ? ` Your best here was ${best} of ${show.full}.` : ''}${worst ? ` ${KINDS[worst.kind].name} were hardest: ${worst.lost} of ${worst.of} lost. ${KINDS[worst.kind].tip}` : ' Nothing was lost.'}</p>${x.calls ? `<p>${callsText(x.calls)}</p>` : ''}
   ${wonBack(x)}
-  <h3>${show.secrets}</h3><div class="space sides ${scene.kind}">${['A', 'Q'].map(w => sideOf(scene, w)).map(a => `<div>${face(a.art)}<b>${a.them}</b><p>${esc(a.hides)}</p></div>`).join('')}</div>
+  ${scene.sides.A[1] || scene.sides.Q[1] ? `<h3>${show.secrets}</h3><div class="space sides ${stage(scene)}">${['A', 'Q'].map(w => sideOf(scene, w)).map(a => `<div>${face(a.art)}<b>${esc(a.them)}</b><p>${esc(a.hides)}</p></div>`).join('')}</div>` : ''}
   <div class="foot"><p class="count">Counted from your own marks. It isn’t an exam score.</p><div class="two">${button('leave', 'Finish', 'plain')}${button(scene.kind, show.next, 'main')}</div></div>`;
 }
 
