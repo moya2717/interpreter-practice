@@ -473,7 +473,7 @@ const acts = {
     acts.nextcard();
   },
   nextcard() { const r = S.run; Voice.hush(); if (r.at + 1 === r.cards.length) return finishStep(); r.at++; r.phase = 'ask'; r.said = r.silent = ''; go({}); },
-  answer: () => answer(), dictate() { S.run.dictate = true; draw(); }, listen(v) { S.run.consent = false; if (v) { Local.set('listen', v); answer(); } else draw(); },
+  answer: () => answer(), dictate() { S.run.dictate = true; draw(); }, listen(v) { S.run.consent = false; if (v) Local.set('listen', v); v && !isSight(S.run) ? answer() : draw(); },
   typed() { const [text] = take('said'); if (text) { heardAnswer([text]); markAnswer(); } else say('Say or type your answer first.'); }, voice2() { S.run.dictate = false; draw(); },
   marks: markAnswer, again() { S.run.check = false; answer(); }, relisten() { Listen.cancel(); answer(); },
   ...misheardActs, ...feedbackActs, ...hearingActs,
@@ -493,7 +493,7 @@ const acts = {
   },
   lost(arg, el) {
     const [n, k, id, i] = arg.split(':'), m = S.run.missed[n] ||= [], { who, answer } = lineOf(id, i); toggle(m, +k, el);
-    el.closest('.said').querySelector('[data-help]').innerHTML = lineHelp(id, i, answerParts(answer), m, who === 'Q' ? 'es' : 'en'); const foot = $('.foot .main'); if (foot.textContent === 'I kept everything') foot.textContent = 'See how it went';
+    el.closest('.said').querySelector('[data-help]').innerHTML = lineHelp(id, i, answerParts(answer), m, who === 'Q' ? 'es' : 'en'); if (S.run.kind !== 'exam') $('.foot .main').textContent = isSight(S.run) ? sightNext(S.run) : 'See how it went';
   },
   added() { S.run.addedHere = !S.run.addedHere; keep(); draw(); }, nextline: nextLine,
   clips: n => finishTool({ t: 'clips', title: S.run.now.title, right: +n, of: S.run.now.of }),
@@ -555,7 +555,7 @@ const ICONS = { exam: 'M12 3.5l8.5 4v1.5h-17V7.5zM5.5 9v8M10 9v8M14 9v8M18.5 9v8
 const SAVING = { stuck: 'Not saved to your account yet. It’s kept on this device and will be sent when you’re back online.', late: 'Your earlier entries are taking a while to load.', off: HOME ? '' : 'Saving to your account isn’t available here, so entries stay in this browser.' };
 
 function draw() {
-  const view = S.run ? runView() : { today: todayView, games: gamesView, exam: examTab, days: daysView, hearing: hearingView, progress: progressView, class: classView }[S.tab]();
+  const view = S.run ? runView() : ({ today: todayView, games: gamesView, exam: examTab, days: daysView, hearing: hearingView, progress: progressView, class: classView }[S.tab] || todayView)();
   $('#app').innerHTML = view; document.body.classList.toggle('running', !!S.run);
   $('nav').innerHTML = Object.entries(TABS).map(([k, v]) => `<button data-do="tab" data-arg="${k}" ${S.tab === k || { days: 'today', hearing: 'progress' }[S.tab] === k ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[k]}"/></svg>${v}</button>`).join('');
   $('#saving').textContent = SAVING[Store.state] || '';

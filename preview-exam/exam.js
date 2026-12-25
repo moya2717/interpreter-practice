@@ -107,7 +107,7 @@ function examTab() {
     : `<h1>Mock exam ${n}</h1><p>The whole exam, in the real order. Set aside 45 minutes, then about 40 to mark it. The marking can wait for later.</p>${again ? '<p>You’ve seen this one, so it will read higher than a new one.</p>' : ''}${button('exam', 'Set up the exam', 'main')}`}</header>
   <section>${last ? `<h2>Your latest result</h2>${resultBody(last)}${done.length > 1 ? `<h2>Every exam so far</h2>${examTrend(done)}` : ''}<details><summary>All your results</summary><ul class="log">${[...done].reverse().map(d => `<li><b>${short(d.day)}</b><span>${RANKS[rankOf(d.scores)].name}${d.again ? ', seen before' : ''}</span><i>${percents(d.scores).join(', ')}</i></li>`).join('')}</ul></details>` : partList(next)}
   <h3>How close it is to the real one</h3><p>The order, the word counts, the two repeats, the ${UNITS.sight + UNITS.cons + UNITS.sim} scored phrases and the levels come from the national exam’s guide and North Carolina’s own standards. The 22 minutes for consecutive are the short end of the guide’s 22 to 30. Showing no clock is my best guess, from its rule against watches.</p>
-  <p>The scripts are invented and lean harder than the official practice test. No certified interpreter has checked them.</p></section>`;
+  <p>The scripts are invented. They match the official practice script in length and scored phrases, and the speech runs a little faster than the guide’s 120 words a minute. No certified interpreter has checked them.</p></section>`;
 }
 const examTop = (r, more = '') => `<p class="date">${more}<span>${r.phase === 'mark' ? 'Marking' : `Part ${r.part + 1} of 4`}, ${lower(PARTS_OF_EXAM[r.part].name)}</span></p>`;
 function examView(r) { return `<div class="pad run">${{ ready: readyView, part: partView, go: goView, cut: cutView, done: () => '<p class="big">Getting your recording ready.</p>', mark: markView, end: examEnd }[r.phase](r)}</div>`; }
@@ -115,7 +115,7 @@ function examView(r) { return `<div class="pad run">${{ ready: readyView, part: 
 function readyView(r) {
   const sound = soundOf(r);
   return `<p class="date">${button('leave', 'Close', 'quiet')}</p>${Recorder.live || r.noMic ? `<h1>${Recorder.live ? 'Say a few words.' : 'No microphone.'}</h1>${Recorder.live ? `<p>The bar should move with your voice.</p>${micSign('')}` : '<p>Close the app fully and open it to try again. Without a recording you mark from memory, and that’s a much weaker estimate.</p>'}<p>From here on the time keeps running, even if you close the app. There’s no help and no clock.</p><div class="foot">${button('exambegin', 'Begin the exam', 'main')}</div>`
-    : `<h1>Get ready</h1><ul class="ticks"><li><b>Headphones</b> for the simultaneous, or the speaker’s voice gets into your recording.</li><li><b>Paper and a pen.</b> Notes are allowed in every part.</li><li><b>A quiet 45 minutes.</b> Turn on Do Not Disturb, because a call cuts the recording off.</li></ul>${partList(examOf(r))}<p>Your recording stays on this phone and is gone once you’ve marked it.</p>
+    : `<h1>Get ready</h1><ul class="ticks"><li><b>Headphones</b> for the simultaneous, or the speaker’s voice gets into your recording.</li><li><b>Paper and a pen.</b> Notes are allowed in every part.</li><li><b>A quiet 45 minutes.</b> Turn on Do Not Disturb, because a call cuts the recording off.</li></ul><p>Your recording stays on this phone and is gone once you’ve marked it.</p>
     <div class="foot">${sound.state === 'failed' ? `<p>The exam’s sound didn’t download. Check your signal.</p>${button('examload', 'Try again', 'main')}` : sound.sound ? button('exammic', 'Turn on the microphone', 'main') : '<p role="status">Getting the exam’s sound. It’s 4 MB, and only this once.</p>'}</div>`}`;
 }
 const TOLD = [
@@ -125,7 +125,7 @@ const TOLD = [
 ];
 const stopping = r => r.asking ? `<div class="note"><p>Stop this exam? You get no result, and its scripts count as seen.</p><div class="two">${button('examask', 'Keep going', 'main')}${button('examoff', 'Stop it', 'plain')}</div></div>` : '';
 const stopLink = r => r.asking ? '' : button('examask', 'Stop', 'quiet', 1);
-const micHere = () => `${micSign('Not recording. Tap the button to turn the microphone back on.')}<button class="small" data-again data-do="exammic" ${Recorder.live ? 'hidden' : ''}>Turn the microphone on</button>`;
+const micHere = () => `${micSign('Not recording.')}<button class="small" data-again data-do="exammic" ${Recorder.live ? 'hidden' : ''}>Turn the microphone on</button>`;
 function partView(r) {
   const p = PARTS_OF_EXAM[r.part]; return `${examTop(r, stopLink(r))}${stopping(r)}<h1>${p.head}</h1><p>${TOLD[r.part]}</p>${micHere()}<div class="foot">${soundOf(r).sound || r.part < CONS ? button('exampart', p.act, 'main') : soundOf(r).state === 'failed' ? `<p>The exam’s sound didn’t load.</p>${button('examload', 'Try again', 'main')}` : '<p role="status">Getting the sound ready.</p>'}</div>`;
 }
@@ -156,7 +156,7 @@ function resultBody(d) {
   <ul class="levels">${Object.entries(kept).map(([part, n], i) => `<li><b>${PARTS[part]}</b><strong>${percents(d.scores)[i]}</strong><i>${n} of ${UNITS[part]}</i><div class="bar"><i class="a" style="width:${n / UNITS[part] * 100}%"></i></div></li>`).join('')}</ul>
   <p class="count">The two lines are at 70% and 80%. Your documents: ${d.scores[0]} of 25 into Spanish, ${d.scores[1]} of 25 into English.</p>
   ${next.map(level => { const need = missing(d.scores, level); return need.length ? `<p><b>For ${RANKS[level].name.replace(' range', '')}, ${RANKS[level].who}:</b> ${need.map(([part, n]) => `${n} more ${n === 1 ? 'phrase' : 'phrases'} in ${lower(PARTS[part])}`).join(', ')}.</p>` : ''; }).join('')}
-  ${workOn(worst)}<p class="count">From your own marks, not an official score. ${d.again ? 'You’d seen these scripts before, so it reads high. ' : 'These scripts lean hard, so the real exam may read higher. '}The levels are North Carolina’s, and a real one also takes its paperwork.</p>`;
+  ${workOn(worst)}<p class="count">From your own marks, not an official score. ${d.again ? 'You’d seen these scripts before, so it reads high. ' : 'The scripts are meant to be as hard as the real ones or a little harder. '}The levels are North Carolina’s, and a real one also takes its paperwork.</p>`;
 }
 function examTrend(done) {
   const W = 340, H = 170, few = done.slice(-10), x = i => 34 + (few.length < 2 ? .5 : i / (few.length - 1)) * (W - 56), y = share => 12 + (1 - Math.max(.3, share)) / .7 * (H - 36), rows = [['sight', 'c'], ['cons', 'a'], ['sim', 'g']];
