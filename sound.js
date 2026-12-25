@@ -17,7 +17,7 @@ const Voice = {
   // The button that asked stays lit while the voice is really speaking.
   say(text, lang, el) {
     const clip = this.recorded && this.clips[`${lang}:${text}`];
-    clip ? this.play(clip, el, () => this.speak(text, lang, el)) : this.speak(text, lang, el);
+    clip ? this.play(clip, el, () => this.instead(text, lang, el)) : this.speak(text, lang, el);
   },
   play(clip, el, otherwise) {
     this.start(new Blob([Uint8Array.from(atob(clip), c => c.charCodeAt(0))], { type: 'audio/mpeg' }), this.speed, { begun: () => this.light(el), otherwise });
@@ -30,8 +30,11 @@ const Voice = {
     p.defaultPlaybackRate = p.playbackRate = speed;
     p.preservesPitch = p.webkitPreservesPitch = !deep; // a character's voice gets lower or higher with its speed
     p.onended = () => { if (this.last === mine) { this.hush(); ended?.(); } };
-    p.play().then(() => this.last === mine && begun?.(), () => this.last === mine && otherwise());
+    // An iPhone can refuse a sound while a microphone is still letting go, so ask again for two seconds before giving up.
+    const begin = tries => p.play().then(() => this.last === mine && begun?.(), () => this.last === mine && (tries ? this.wait = setTimeout(() => begin(tries - 1), 400) : otherwise()));
+    begin(5);
   },
+  instead(text, lang, el) { this.speak(text, lang, el); say('The recording wouldn’t start, so your phone’s own voice is reading. Silent mode mutes that voice.'); },
   speak(text, lang, el) {
     if (!this.works) return this.failed();
     const busy = speechSynthesis.speaking || speechSynthesis.pending;
