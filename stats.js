@@ -5,20 +5,24 @@ const KINDS = {
   h: { name: 'Negatives and hedges', tip: 'Words like “no”, “only” and “I think” change the answer, so give them a symbol of their own.' },
   l: { name: 'Legal terms', tip: 'Say each legal term aloud in a full sentence when you go through the day’s set.' },
   m: { name: 'Key facts', tip: 'Go back to retelling a line without notes, then add your notes again.' },
+  t: { name: 'Tone and sayings', tip: 'Keep the insult, the joke or the courtesy as strong as it was. For a saying, carry what it means.' },
 };
 const PARTS = { cons: 'Consecutive', sight: 'Sight translation', sim: 'Simultaneous' };
 
-const segments = line => line.split(/(\{\w:[^}]*\})/).filter(Boolean).map(s => {
-  const m = s.match(/^\{(\w):([^}]*)\}$/);
-  return m ? { kind: m[1], text: m[2] } : { text: s };
+const segments = line => line.split(/(\{\w[^}]*\})/).filter(Boolean).map(s => {
+  const m = s.match(/^\{(\w)(?:@([\w-]+))?:([^}]*)\}$/);
+  return m ? { kind: m[1], term: m[2], text: m[3] } : { text: s };
 });
-const plain = line => line.replace(/\{\w:([^}]*)\}/g, '$1');
+const plain = line => segments(line).map(s => s.text).join('');
+// A line of a witness script or of a game's story, by its place in it.
+const scriptOf = n => PLAN.scripts[n - 1] || SCENES.find(s => s.id === n);
+function lineOf(n, i) { const s = scriptOf(n); return s?.lines[i] && { who: s.lines[i][0], text: s.lines[i][1], answer: s.answers[i] }; }
 // The answer line, cut the same way. Each detail keeps its number from the original, whatever order it comes in.
 const answerParts = line => line.split(/(\{\d+:[^}]*\})/).filter(Boolean).map(s => {
   const m = s.match(/^\{(\d+):([^}]*)\}$/);
   return m ? { k: m[1] - 1, text: m[2].split('|')[0], versions: m[2].split('|') } : { text: s };
 });
-const details = (n, i) => segments(PLAN.scripts[n - 1].lines[i][1]).filter(s => s.kind);
+const details = (n, i) => segments(lineOf(n, i)?.text || '').filter(s => s.kind);
 
 const byTime = docs => Object.entries(docs).map(([id, d]) => ({ id, ...d })).sort((a, b) => (a.at || 0) - (b.at || 0));
 const steps = docs => byTime(docs).filter(d => d.type === 'step');
@@ -54,6 +58,7 @@ function scoreRun(r) {
   return out;
 }
 const scriptRuns = docs => runs(docs).filter(r => r.t === 'script' && r.mode !== 'mock' && Object.keys(r.lines).length);
+const scenePlays = (docs, kind) => runs(docs).filter(r => r.mode === 'scene' && scriptOf(r.n)?.kind === kind);
 const wholeRuns = docs => scriptRuns(docs).filter(r => r.pick === 'all' && ['interpret', 'score'].includes(r.mode));
 
 function lostByKind(rs) {
@@ -67,7 +72,7 @@ function lostByKind(rs) {
 
 // The lines that need another try: most missed first, longest first when level.
 function pickLines(docs, n, pick) {
-  const lines = PLAN.scripts[n - 1].lines.map((l, i) => i), size = i => plain(PLAN.scripts[n - 1].lines[i][1]).split(' ').length;
+  const lines = scriptOf(n).lines.map((l, i) => i), size = i => plain(lineOf(n, i).text).split(' ').length;
   const [, from, to] = pick.match(/^lines(\d+)-(\d+)$/) || [];
   if (from) return lines.slice(from - 1, to);
   const [, how, count] = pick.match(/^(first|worst|longest)(\d)$/) || [];
@@ -77,9 +82,11 @@ function pickLines(docs, n, pick) {
   return lines.sort((a, b) => missed(b) - missed(a) || size(b) - size(a)).slice(0, count).sort((a, b) => a - b);
 }
 
-// One honest sentence, or none. It needs at least 8 marked details of a kind before it says anything about it.
+// What you lose most lately. It needs at least 8 marked details of a kind before it says anything about it.
+const weakKind = docs => lostByKind(scriptRuns(docs).slice(-5)).find(k => k.of >= 8 && k.share >= .15);
+// One honest sentence, or none.
 function advice(docs) {
-  const worst = lostByKind(scriptRuns(docs).slice(-5)).find(k => k.of >= 8 && k.share >= .15);
+  const worst = weakKind(docs);
   if (worst) return { head: `${KINDS[worst.kind].name} are what you lose most.`, body: `You missed ${worst.lost} of ${worst.of} in your latest drills. ${KINDS[worst.kind].tip}` };
   const t = runs(docs).filter(r => r.t === 'tally').slice(-3), sum = k => t.reduce((n, r) => n + r[k], 0);
   if (sum('left') + sum('added') + sum('changed') >= 4) {

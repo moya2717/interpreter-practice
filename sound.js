@@ -22,12 +22,13 @@ const Voice = {
   play(clip, el, otherwise) {
     this.start(new Blob([Uint8Array.from(atob(clip), c => c.charCodeAt(0))], { type: 'audio/mpeg' }), this.speed, { begun: () => (this.lit = el)?.classList.add('speaking'), otherwise });
   },
-  start(blob, speed, { begun, ended, otherwise }) {
+  start(blob, speed, { begun, ended, otherwise, deep }) {
     this.hush();
     const p = this.player, mine = this.last = {};
     URL.revokeObjectURL(p.src);
     p.src = URL.createObjectURL(blob);
     p.defaultPlaybackRate = p.playbackRate = speed;
+    p.preservesPitch = p.webkitPreservesPitch = !deep; // a character's voice gets lower or higher with its speed
     p.onended = () => { if (this.last === mine) { this.hush(); ended?.(); } };
     p.play().then(() => this.last === mine && begun?.(), () => this.last === mine && otherwise());
   },
@@ -59,6 +60,18 @@ const Voice = {
   failed() {},
 };
 Voice.load();
+
+// One long recording per game, fetched the first time you open it. Its lines go out as slices, back to back as one sound, so the phone has no gap to stop in.
+const tape = file => ({
+  sound: null, state: '',
+  async load() {
+    if (this.sound || this.state === 'loading') return;
+    this.state = 'loading';
+    try { const got = await fetch(file); if (!got.ok) throw got.status; this.sound = await got.arrayBuffer(); this.state = 'ready'; } catch { this.state = 'failed'; }
+    if (['intro', 'meet', 'ready', 'marks'].includes(S.run?.phase)) draw();
+  },
+  play(cuts, speed, more) { Voice.start(new Blob(cuts.map(([from, to]) => this.sound.slice(from, to)), { type: 'audio/mpeg' }), speed, more); },
+});
 if (Voice.works) speechSynthesis.getVoices(); // iPhones load the list only once asked
 
 const Recorder = {

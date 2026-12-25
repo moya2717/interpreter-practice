@@ -54,7 +54,6 @@ function todayView() {
         <button data-do="start" data-arg="${i}"><b>${esc(stepName(s))}</b><i>${done[i] ? 'Done' : s.min ? s.min + ' min' : ''}${day.course && i && !done[i] ? ', optional' : ''}</i>
         <span>${esc(s.kind === 'procedure' ? 'Read it, then explain it aloud in Spanish and in English.' : s.text)}</span></button>
       </li>`).join('')}</ol>
-    ${S.date ? '' : lawyerCard(all)}
     ${day.course || classDoc(all) ? hoursRow(all) : ''}
     ${button('ladderlog', 'Log a LadderStar round', 'plain')}
     <p>${button('days', 'See every day', 'quiet')}</p>
@@ -131,7 +130,7 @@ function finishStep(extra = {}) {
 }
 
 function runView() {
-  const r = S.run, day = dayOf(r.day), step = r.i == null ? { name: { terms: 'Missed terms', lawyer: 'Runaway lawyer' }[r.kind] || 'LadderStar', min: 0 } : day.steps[r.i];
+  const r = S.run, day = dayOf(r.day), step = r.i == null ? { name: r.name || { terms: 'Missed terms', lawyer: 'Runaway lawyer' }[r.kind] || 'LadderStar', min: 0 } : day.steps[r.i];
   const body = r.phase === 'end' && r.kind !== 'lawyer' ? endView(r, day) : { lawyer: lawyerView, terms: termsView, procedure: procedureView, drill: drillView, read: readView }[r.kind](r, step);
   return `<div class="pad run"><p class="date">${button('leave', 'Close', 'quiet')}<span>${esc(stepName(step))}, <span data-clock>${clock(r.sec)}</span>${step.min ? ` of ${step.min} min` : ''}</span></p>${body}</div>`;
 }
@@ -245,9 +244,10 @@ function mockSummary(mock) {
 /* Witness scripts: hear a line, interpret it, then mark what got lost ------ */
 
 function scriptView(r, t) {
-  const script = PLAN.scripts[t.n - 1], [who, line] = script.lines[r.lines[r.at]], from = who === 'Q' ? 'en' : 'es';
+  if (r.phase !== 'mark' && sceneOf(r)) return sceneView(r);
+  const script = scriptOf(t.n), { who, text: line } = lineOf(t.n, r.lines[r.at]), from = who === 'Q' ? 'en' : 'es', scene = sceneOf(r);
   const same = t.mode === 'same', to = target(r, t), into = to.lang === 'es' ? 'Spanish' : 'English', last = r.at + 1 === r.lines.length;
-  const top = `<p class="count">${esc(script.title[0].toUpperCase() + script.title.slice(1))}, line ${r.at + 1} of ${r.lines.length}. ${who === 'Q' ? 'The lawyer' : 'The witness'}, in ${from === 'en' ? 'English' : 'Spanish'}.</p>`;
+  const top = `<p class="count">${esc(script.title[0].toUpperCase() + script.title.slice(1))}, line ${r.at + 1} of ${r.lines.length}. ${scene ? `The ${scene.sides[who][0]}` : who === 'Q' ? 'The lawyer' : 'The witness'}, in ${from === 'en' ? 'English' : 'Spanish'}.</p>`;
   if (r.phase === 'hear') {
     const mock = t.mode === 'mock', spent = mock && r.repeats >= 2;
     return `${top}<div class="card hear">
@@ -266,13 +266,13 @@ function scriptView(r, t) {
   ${Recorder.url ? `<audio controls src="${Recorder.url}"></audio>` : ''}
   ${r.said ? `<p class="note">I heard: “${esc(r.said)}”</p><p>${missed.length ? 'I marked the details I didn’t hear. Tap any mark that’s wrong, since other right words count too.' : 'I heard every detail. Tap any you think you lost or changed.'}</p>` : '<p>Tap each underlined detail you lost or changed. Other right words count too.</p>'}
   <div class="foot">${button('added', r.addedHere ? 'You marked: I added something' : 'I added something', 'small' + (r.addedHere ? ' live' : ''))}
-  ${button('nextline', last ? 'Finish' : 'Next line', 'main')}</div>`;
+  ${scene ? button('takeit', 'See how they take it', 'main') : button('nextline', last ? 'Finish' : 'Next line', 'main')}</div>`;
 }
 
 // What you should end up saying: our version in the other language, or the same line when you're only retelling it.
 function target(r, t) {
-  const script = PLAN.scripts[t.n - 1], i = r.lines[r.at], [who, line] = script.lines[i], from = who === 'Q' ? 'en' : 'es'; let k = 0;
-  return t.mode === 'same' ? { lang: from, parts: segments(line).map(s => s.kind ? { k: k++, text: s.text, versions: [s.text] } : s) } : { lang: from === 'en' ? 'es' : 'en', parts: answerParts(script.answers[i]) };
+  const { who, text: line, answer } = lineOf(t.n, r.lines[r.at]), from = who === 'Q' ? 'en' : 'es'; let k = 0;
+  return t.mode === 'same' ? { lang: from, parts: segments(line).map(s => s.kind ? { k: k++, text: s.text, versions: [s.text] } : s) } : { lang: from === 'en' ? 'es' : 'en', parts: answerParts(answer) };
 }
 
 function nextLine() {
@@ -285,10 +285,12 @@ function nextLine() {
 }
 
 function play() {
-  const r = S.run, [who, line] = PLAN.scripts[r.now.n - 1].lines[r.lines[r.at]];
+  const r = S.run, i = r.lines[r.at], { who, text: line } = lineOf(r.now.n, i), lang = who === 'Q' ? 'en' : 'es', scene = sceneOf(r), sound = scene && SHOWS[scene.kind].tape;
   if (r.heard) { if (r.now.mode === 'mock' && r.repeats >= 2) return; r.repeats++; }
   r.heard = true; keep(); draw();
-  Voice.say(plain(line), who === 'Q' ? 'en' : 'es', $('.play'));
+  const el = $('.play');
+  if (!sound?.sound || !Voice.recorded) return Voice.say(plain(line), lang, el);
+  sound.play([scene.cuts[i]], sideOf(scene, who).pitch * Voice.speed, { deep: true, begun: () => (Voice.lit = el).classList.add('speaking'), otherwise: () => Voice.speak(plain(line), lang, el) });
 }
 
 /* After each step ---------------------------------------------------------- */
@@ -297,6 +299,7 @@ function endView(r, day) {
   const next = r.i == null ? -1 : day.steps.findIndex((s, i) => i > r.i && !docs()[stepId(day.date, i)]), rest = day?.course && next > 0;
   const say = r.kind === 'terms' ? termsResult(r) : r.results.length ? r.results.map(resultText).join('') : r.kind === 'procedure'
     ? `<h1>${{ clear: 'You know this one.', peek: 'Almost there.', notyet: 'It will come back.' }[r.recall]}</h1><p>Try it once more in your own words before bed. It takes a minute.</p>` : '<h1>Done.</h1>';
+  if (r.results[0]?.mode === 'scene') return say;
   return `${say}<div class="foot">${next < 0 ? button('leave', 'Finish', 'main') : rest
     ? `<p>That’s all you need on a class day.</p><div class="two">${button('start', 'Keep going', 'plain', next)}${button('leave', 'Finish', 'main')}</div>`
     : button('start', `Next: ${lower(stepName(day.steps[next]))}, ${day.steps[next].min} min`, 'main', next)}</div>`;
@@ -310,6 +313,7 @@ function termsResult(r) {
 function resultText(x) {
   if (x.t === 'clips') return `<h1>${x.right} of ${x.of} clips fully right.</h1>`;
   if (x.t === 'tally') { const n = x.left + x.added + x.changed; return `<h1>${n ? plural(n, 'slip') : 'No slips'} in ${lower(PARTS[x.skill])}.</h1>${n ? `<p>${x.left} left out, ${x.added} added, ${x.changed} with the meaning changed.</p>` : ''}${x.fix ? `<p>Next time: ${esc(x.fix)}</p>` : ''}`; }
+  if (x.mode === 'scene') return sceneEnd(x);
   if (x.mode === 'mock') return '<h1>The scripted part is done.</h1><p>You’ll mark it on scoring day.</p>';
   const s = scoreRun(x), worst = lostByKind([x]).filter(k => k.lost).sort((a, b) => b.lost - a.lost || b.share - a.share)[0], heavy = Object.values(x.lines).some(m => m.length > 3);
   return `<h1>You kept ${s.of - s.lost} of ${s.of} details.</h1>${worst ? `<p>${KINDS[worst.kind].name}: ${worst.lost} of ${worst.of} lost. ${KINDS[worst.kind].tip}</p>` : '<p>Nothing was lost.</p>'}
@@ -338,6 +342,7 @@ function progressView() {
     ${whole.length ? `<p>Details kept each time you went through a whole script.</p><ul class="rows">${whole.slice(-10).map(r => { const s = scoreRun(r); return `<li><b>${short(r.day)}</b><span>Script ${r.n}</span>${bar([[s.of - s.lost, 'a']], s.of)}<i>${s.of - s.lost} of ${s.of}</i></li>`; }).join('')}</ul>` : '<p>Your first whole script shows up here.</p>'}
     ${kinds.length ? `<h3>What gets lost</h3><ul class="rows wide">${kinds.map(k => `<li><b>${KINDS[k.kind].name}</b>${bar([[k.lost, 'c']], k.of)}<i>${k.lost} of ${k.of}</i></li>`).join('')}</ul>` : ''}
 
+    ${sceneStats(all)}
     ${lawyerStats(all)}
 
     <h2>Simultaneous, sight and LadderStar</h2>
@@ -403,7 +408,7 @@ function classView() {
 
 const take = (...ids) => { const v = ids.map(id => (S.form[id] || '').trim()); ids.forEach(id => delete S.form[id]); return v; };
 const acts = {
-  ...lawyerActs,
+  ...lawyerActs, ...sceneActs,
   tab: t => go({ tab: t, date: null }), today: () => go({ tab: 'today', date: null }), days: () => go({ tab: 'days' }), day: d => go({ tab: 'today', date: d === today().date ? null : d }),
   start: i => start(+i), leave() { if (S.run.kind === 'lawyer' && S.run.row && S.run.phase !== 'end') endRound(); Listen.cancel(); Voice.hush(); Recorder.stop(); Recorder.clear(); go({ run: null, said: '' }); },
   phase: p => { S.run.phase = p; S.run.peek = S.run.consent = S.run.dictate = false; go({}); }, peek() { S.run.peek = !S.run.peek; go({}); },
@@ -486,12 +491,12 @@ function say(text, undo) {
 }
 
 const typing = () => /INPUT|TEXTAREA/.test(document.activeElement?.tagName);
-const TABS = { today: 'Today', progress: 'Progress', class: 'Class' };
-const ICONS = { today: 'M5 6.5h14a1.5 1.5 0 0 1 1.5 1.5v11a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19V8A1.5 1.5 0 0 1 5 6.5zM8 3.5v5M16 3.5v5M8.5 14.5l2.5 2.5 4.5-5', progress: 'M5 20v-6M12 20V5M19 20v-10', class: 'M12 6.5C10 5 7 4.5 3.5 4.5v13c3.5 0 6.5.5 8.5 2 2-1.5 5-2 8.5-2v-13C17 4.5 14 5 12 6.5zM12 6.5v13' };
+const TABS = { today: 'Today', games: 'Games', progress: 'Progress', class: 'Class' };
+const ICONS = { games: 'M7.5 7.5h9a5 5 0 0 1 4.9 6l-.6 2.9a2.2 2.2 0 0 1-3.9.9L15 15H9l-1.9 2.3a2.2 2.2 0 0 1-3.9-.9l-.6-2.9a5 5 0 0 1 4.9-6zM8 9.8v3M6.5 11.3h3M15.5 10.5h.01M17.5 12.3h.01', today: 'M5 6.5h14a1.5 1.5 0 0 1 1.5 1.5v11a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19V8A1.5 1.5 0 0 1 5 6.5zM8 3.5v5M16 3.5v5M8.5 14.5l2.5 2.5 4.5-5', progress: 'M5 20v-6M12 20V5M19 20v-10', class: 'M12 6.5C10 5 7 4.5 3.5 4.5v13c3.5 0 6.5.5 8.5 2 2-1.5 5-2 8.5-2v-13C17 4.5 14 5 12 6.5zM12 6.5v13' };
 const SAVING = { stuck: 'Not saved to your account yet. It’s kept on this device and will be sent when you’re back online.', late: 'Your earlier entries are taking a while to load.', off: HOME ? '' : 'Saving to your account isn’t available here, so entries stay in this browser.' };
 
 function draw() {
-  const view = S.run ? runView() : { today: todayView, days: daysView, progress: progressView, class: classView }[S.tab]();
+  const view = S.run ? runView() : { today: todayView, games: gamesView, days: daysView, progress: progressView, class: classView }[S.tab]();
   $('#app').innerHTML = view; document.body.classList.toggle('running', !!S.run);
   $('nav').innerHTML = Object.entries(TABS).map(([k, v]) => `<button data-do="tab" data-arg="${k}" ${S.tab === k || k === 'today' && S.tab === 'days' ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[k]}"/></svg>${v}</button>`).join('');
   $('#saving').textContent = SAVING[Store.state] || '';
@@ -527,6 +532,7 @@ Voice.loaded = () => document.querySelectorAll('[data-sound]').forEach(el => el.
 Voice.failed = () => say('Your phone’s voice didn’t start. Close the app fully, open it again and try once more.');
 if (S.run?.phase === 'talk') S.run.phase = 'ready';
 if (S.run?.kind === 'lawyer') Lawyer.load();
+if (S.run && sceneOf(S.run)) SHOWS[sceneOf(S.run).kind].tape.load();
 draw(); Store.open();
 if (HOME && location.protocol === 'https:' && navigator.serviceWorker) {
   const updating = navigator.serviceWorker.controller; // a newer version shows at once and keeps your place, unless you're typing or recording

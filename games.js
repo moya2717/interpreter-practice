@@ -1,0 +1,19 @@
+// The Games tab: what to work on next, then one card per game with what's waiting for you in it.
+const gameCard = (act, name, skill, line, art) => `<button class="game" data-do="${act}"><small>${skill}</small><b>${name}</b><span>${line}</span>${art}</button>`;
+
+// The next game is the one for what you lose most, or the exam part you've practised least here in the last week.
+function nextUp(all) {
+  const weak = weakKind(all), recent = runs(all).filter(r => local(r.day) > Date.now() - 7 * 864e5), sim = recent.filter(r => r.t === 'lawyer' || r.skill === 'sim').length, cons = recent.filter(r => r.t === 'script').length;
+  if (weak) { const [who] = Object.entries(ALIENS).find(([, a]) => a.kind === weak.kind) || []; if (who) return { act: 'contact', face: ALIENS[who], head: `Work on ${lower(KINDS[weak.kind].name)}`, body: `You lost ${weak.lost} of ${weak.of} lately. The ${who} will test exactly that.` }; }
+  return sim > cons ? { act: 'contact', face: ALIENS.Mur, head: 'Try some consecutive', body: 'You’ve done more simultaneous this week.' } : cons > sim ? { act: 'lawyer', head: 'Try some simultaneous', body: 'You’ve done more consecutive this week.' } : { act: 'contact', face: ALIENS.Orrun, head: 'Start with consecutive', body: 'Two sides, two languages, and only you in between.' };
+}
+
+function gamesView() {
+  const all = docs(), next = nextUp(all), best = bestRound(all).row, back = owed(all, midnight()).length, talks = scenePlays(all, 'contact'), signed = talks.filter(p => p.level === SHOWS.contact.full).length;
+  return `<header class="pad"><p class="date">Next for you</p><h1>${next.head}</h1><p>${next.body}</p>${button(next.act, 'Play now', 'main')}</header>
+  <section>
+    ${gameCard('contact', 'First contact', 'Consecutive, both ways', talks.length ? `${plural(talks.length, 'talk')} so far, ${signed ? `${plural(signed, 'treaty', 'treaties')} signed` : 'no treaty yet'}.` : 'Aliens with treaties, hearings and grudges need an interpreter.', face((next.face || ALIENS.Ollo).art))}
+    ${gameCard('lawyer', 'Runaway lawyer', 'Simultaneous, into Spanish', `${best ? `Your best is ${best} in a row.` : 'Can you keep up as it gets faster?'}${back ? ` ${plural(back, 'missed term')} to win back.` : ''}`, runner())}
+    <p class="fine">Court terms you miss here come back in your daily cards. The scores come from your own marks.</p>
+  </section>`;
+}

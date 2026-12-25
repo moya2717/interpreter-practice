@@ -6,17 +6,7 @@ const STRETCHES = 3; // per level
 const LINES = SPEECHES.lines.map(([text, from, to, sec], id) => ({ id, text, from, to, sec, keys: [...text.matchAll(/\{([\d-]+):/g)].map(m => m[1]) }));
 const USUAL = LINES.reduce((n, l) => n + l.text.split(' ').length, 0) / LINES.reduce((n, l) => n + l.sec, 0) * 60; // words a minute, as recorded
 
-const Lawyer = {
-  sound: null, state: '',
-  async load() {
-    if (this.sound || this.state === 'loading') return;
-    this.state = 'loading';
-    try { const file = await fetch(SPEECHES.file); if (!file.ok) throw file.status; this.sound = await file.arrayBuffer(); this.state = 'ready'; } catch { this.state = 'failed'; }
-    if (S.run?.kind === 'lawyer' && S.run.phase !== 'talk') draw();
-  },
-  // The lines of a stretch go out as one sound, so the phone has no gap to stop in.
-  play(lines, pace, more) { Voice.start(new Blob(lines.map(l => this.sound.slice(l.from, l.to)), { type: 'audio/mpeg' }), pace / USUAL, more); },
-};
+const Lawyer = tape(SPEECHES.file), chatter = (lines, pace, more) => Lawyer.play(lines.map(l => [l.from, l.to]), pace / USUAL, more);
 
 const levelOf = n => 1 + Math.floor(n / STRETCHES);
 const levelName = level => LEVELS[Math.min(level, LEVELS.length) - 1];
@@ -46,14 +36,16 @@ function nextStretch() { S.run.lines = deal(S.run); talk(); }
 function talk() {
   const r = S.run; if (!Lawyer.sound) { r.phase = 'ready'; go({}); return Lawyer.load(); }
   r.phase = 'talk'; go({});
-  Lawyer.play(stretch(r), paceOf(r.at), {
+  chatter(stretch(r), paceOf(r.at), {
     ended() { if (S.run === r && r.phase === 'talk') { r.phase = 'marks'; go({}); } },
     otherwise() { if (S.run !== r) return; r.phase = 'ready'; go({}); say('The sound didn’t start. Tap to try again.'); },
   });
 }
 const stretch = r => r.lines.map(id => LINES[id]);
 const termsIn = r => stretch(r).flatMap(l => l.keys);
-const term = key => { const [n, i] = key.split('-'), [en, es] = PLAN.sets[n - 1].terms[i]; return { key, en, es }; };
+// Words that look alike in both languages and trip up everyone. They come up in the games, though they aren't in the plan's list.
+const TRAPS = [['council', 'el consejo'], ['currently', 'actualmente'], ['to attend', 'asistir a'], ['to intend', 'pretender'], ['conviction, sentence', 'la condena'], ['to put up with', 'soportar'], ['possibly', 'eventualmente'], ['argument', 'la discusión'], ['commitment', 'el compromiso'], ['to carry out', 'realizar'], ['relatives', 'los parientes'], ['warning', 'la advertencia'], ['pregnant', 'embarazada'], ['to remind, to remember', 'recordar'], ['to bother', 'molestar'], ['insult', 'la injuria']];
+const term = key => { const [n, i] = key.split('-'), [en, es] = n === 'trap' ? TRAPS[i] : PLAN.sets[n - 1].terms[i]; return { key, en, es }; };
 
 function keepUp() {
   const r = S.run, keys = termsIn(r), kept = keys.filter(k => !(k in r.marks));
@@ -108,11 +100,6 @@ function lawyerView(r) {
   <div class="foot"><p class="count">Counted from your own marks. It isn’t an exam score.</p><div class="two">${button('leave', 'Finish', 'plain')}${button('chase', 'Go again', 'main')}</div></div>`;
 }
 
-function lawyerCard(all) {
-  const best = bestRound(all).row, back = owed(all, midnight()).length;
-  return `<button class="chase" data-do="lawyer"><b>Runaway lawyer</b><span>${best ? `Your best is ${best} in a row.` : 'A game for simultaneous. Can you keep up?'}${back ? ` ${plural(back, 'missed term')} to win back.` : ''}</span>${runner()}</button>`;
-}
-
 function lawyerStats(all) {
   const rounds = lawyerRounds(all), best = bestRound(all);
   return rounds.length ? `<h2>Runaway lawyer</h2><p><b class="fig">${best.row}</b> terms in a row is your best, in ${plural(rounds.length, 'round')}.</p>
@@ -124,5 +111,5 @@ const lawyerActs = {
   speeches() { Lawyer.load(); draw(); }, lawyerlevel(n) { S.lawyerLevel = +n; keep(); draw(); },
   chase: beginRound, talk, keepup: keepUp,
   dropped(key) { const m = S.run.marks; key in m ? delete m[key] : m[key] = 0; keep(); draw(); },
-  slower: (id, el) => Lawyer.play([LINES[id]], 90, { begun: () => (Voice.lit = el).classList.add('speaking'), otherwise: () => say('The sound didn’t start. Try once more.') }),
+  slower: (id, el) => chatter([LINES[id]], 90, { begun: () => (Voice.lit = el).classList.add('speaking'), otherwise: () => say('The sound didn’t start. Try once more.') }),
 };
