@@ -1,2 +1,0 @@
-// Only in the preview: a pretend microphone that hums, louder and softer, so the recorder has something real to record.
-navigator.mediaDevices ||= {}; navigator.mediaDevices.getUserMedia = async () => { const c = new AudioContext(), o = c.createOscillator(), g = c.createGain(), out = c.createMediaStreamDestination(); o.frequency.value = 220; o.connect(g).connect(out); g.gain.value = .2; setInterval(() => g.gain.value = .02 + Math.random() * .3, 400); o.start(); await c.resume(); return out.stream; };

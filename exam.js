@@ -1,10 +1,10 @@
-// A whole mock oral exam, in the real one's order and time: two documents, a witness, a closing argument. Then you mark it while hearing yourself.
+// A whole mock oral exam, in the real one's order and time: two documents, a witness, a speech to the jury. Then you mark it while hearing yourself.
 // The recorder is on throughout. Every line starts at your tap, which stands in for the proctor, and no clock shows, because the exam room allows none.
 const PARTS_OF_EXAM = [
   { name: 'Sight, into Spanish', min: 6, head: 'Read a document in English, aloud in Spanish.', act: 'Open the document' },
   { name: 'Sight, into English', min: 6, head: 'Now one in Spanish, aloud in English.', act: 'Open the document' },
   { name: 'Consecutive', min: 22, head: 'Interpret for the lawyers and the witness.', act: 'Play the first line' },
-  { name: 'Simultaneous', min: 7, head: 'Interpret a closing argument as you hear it.', act: 'Start the recording' },
+  { name: 'Simultaneous', min: 7, head: 'Interpret a speech to the jury as you hear it.', act: 'Start the speaker' },
 ];
 const [CONS, SIM] = [2, 3], TO_READ = 2 * 60, REPEATS = 2, TAIL = 10; // the last is the seconds you get to finish once the speaker is done
 const examOf = r => EXAMS.find(e => e.id === r.exam), partNow = r => examOf(r).parts[r.part], sounds = {}, soundOf = r => sounds[r.exam] ||= tape(examOf(r).file);
@@ -46,10 +46,10 @@ async function nextPart() {
   const r = S.run; if (r.part < SIM) return go({ run: { ...r, part: r.part + 1, phase: 'part' } });
   r.phase = 'done'; await Recorder.stop(); Recorder.clear(); Awake.let(); go({ run: { ...r, part: 0, at: 0, phase: 'mark' } });
 }
-// The closing argument can't be stopped. If the phone cuts it off, you decide: it counts as it stands, or an interruption calls the exam off.
+// The speech can't be stopped. If the phone cuts it off, you decide: it counts as it stands, or an interruption calls the exam off.
 function cutOff() {
   const r = S.run, heard = (r.seen - r.from) / 1000 - secs(examOf(r).intro); let at = 0; Voice.hush(); keepTake();
-  r.reached[SIM] = partNow(r).cuts.filter(c => (at += secs(c)) <= heard).length; r.used[SIM] = Math.max(0, Math.round(heard)); r.phase = 'cut'; go({});
+  r.reached[SIM] = partNow(r).cuts.filter(c => (at += secs(c)) <= heard).length; r.used[SIM] = Math.max(0, Math.round(heard)); r.phase = 'cut'; r.asking = false; go({});
 }
 document.addEventListener('visibilitychange', () => { const r = S.run; if (document.hidden && r?.kind === 'exam' && r.phase === 'go' && r.part === SIM) cutOff(); });
 function reopenExam(r) { soundOf(r).load(); if (r.phase === 'go' && r.part === SIM) cutOff(); }
@@ -123,7 +123,7 @@ const TOLD = [
   'After each line, interpret it into the other language, in the first person. Then tap for the next one. You can have two lines repeated in the whole part. If you start over, only your last version counts.',
   'Headphones on. A short introduction lets you set the volume, and then the speaker doesn’t stop for about seven minutes. Interpret into Spanish, right behind.',
 ];
-const stopping = r => r.asking ? `<div class="note"><p>Stop this exam? You get no result, and its scripts count as seen.</p><div class="two">${button('examask', 'Keep going', 'main')}${button('examoff', 'Stop it', 'plain')}</div></div>` : '';
+const stopping = r => r.asking ? `<div class="note"><p>${r.phase === 'go' && r.part === SIM ? 'Stop the speaker? On the real exam that ends the part.' : 'Stop this exam? You get no result, and its scripts count as seen.'}</p><div class="two">${button('examask', 'Keep going', 'main')}${button(r.phase === 'go' && r.part === SIM ? 'examcut' : 'examoff', 'Stop it', 'plain')}</div></div>` : '';
 const stopLink = r => r.asking ? '' : button('examask', 'Stop', 'quiet', 1);
 const micHere = () => `${micSign('Not recording.')}<button class="small" data-again data-do="exammic" ${Recorder.live ? 'hidden' : ''}>Turn the microphone on</button>`;
 function partView(r) {
@@ -133,12 +133,12 @@ function goView(r) {
   const p = partNow(r), mic = micHere();
   if (r.part < CONS) return `${examTop(r, stopLink(r))}${stopping(r)}<div class="paper" lang="${r.part ? 'es' : 'en'}">${p.lines.map(([, text]) => `<p>${esc(plain(text))}</p>`).join('')}</div>
     <div class="foot held"><p class="note" data-told ${Date.now() < r.from + TO_READ * 1000 ? 'hidden' : ''}><b>Two minutes are up. Begin interpreting now.</b></p>${mic}${button('examdone', 'I finished', 'main')}</div>`;
-  if (r.part === SIM) return `${examTop(r, button('examcut', 'Stop', 'quiet'))}<div class="card hear"><p class="big">Interpret into Spanish, right behind.</p>${mic}</div><p>Keep this screen open. Leaving it stops the speaker, and that ends the part.</p>`;
+  if (r.part === SIM) return `${examTop(r, stopLink(r))}${stopping(r)}<div class="card hear"><p class="big">Interpret into Spanish, right behind.</p>${mic}</div><p>Keep this screen open. Leaving it stops the speaker, and that ends the part.</p>`;
   const [who] = p.lines[r.at], last = r.at + 1 === p.lines.length, left = REPEATS - r.repeats, wait = (act, label, cls, arg) => button(act, label, cls, arg).replace('<button', `<button data-wait ${Date.now() < r.free ? 'disabled' : ''}`);
   return `${examTop(r, stopLink(r))}${stopping(r)}<div class="card hear"><p class="big">Interpret into ${who === 'Q' ? 'Spanish' : 'English'}.</p><p>Speak as ${who === 'Q' ? 'the lawyer' : 'the witness'}, in the first person.</p>${mic}</div>
     <div class="foot"><div class="stack">${last ? wait('examdone', 'I finished', 'main') : wait('examline', 'Next line', 'main', r.at + 1)}${r.silent ? wait('examretry', 'Play it again', 'plain') : left > 0 ? wait('examline', `Repeat it, ${left} left`, 'plain', r.at) : '<p>No repeats left.</p>'}</div></div>`;
 }
-const cutView = r => `${examTop(r)}<h1>The recording stopped.</h1><p>On the real exam it can’t be stopped, so the part ends there, and what you didn’t hear counts as wrong. You heard ${r.reached[SIM]} of its ${partNow(r).lines.length} stretches.</p><div class="foot"><div class="stack">${button('examcount', 'Count it as it stands', 'main')}${button('examoff', 'I was interrupted, call the exam off', 'plain')}</div></div>`;
+const cutView = r => `${examTop(r)}<h1>The speaker stopped.</h1><p>On the real exam the speech can’t be stopped, so the part ends there, and what you didn’t hear counts as wrong. You heard ${r.reached[SIM]} of its ${partNow(r).lines.length} stretches.</p><div class="foot"><div class="stack">${button('examcount', 'Count it as it stands', 'main')}${button('examoff', 'I was interrupted, call the exam off', 'plain')}</div></div>`;
 
 function markView(r) {
   const p = partNow(r), of = p.lines.length, got = r.reached[r.part], unheard = got < of ? `<p class="note">You didn’t get to the last ${plural(of - got, 'line')}. Their phrases count as lost, as on the exam.</p>` : '';
@@ -152,7 +152,7 @@ function markView(r) {
 const percents = scores => Object.entries(partsKept(scores)).map(([part, n]) => `${Math.floor(n / UNITS[part] * 100)}%`);
 function resultBody(d) {
   const rank = rankOf(d.scores), kept = partsKept(d.scores), next = { a1: [], a2: ['a1'], b: ['a2', 'a1'] }[rank] || ['b', 'a2'], worst = lostByKind(scoredRuns(d)).filter(k => k.lost).sort((a, b) => b.lost - a.lost)[0];
-  return `<div class="rank"><small>Practice estimate</small><b>${RANKS[rank].name}</b><p>${RANKS[rank].who && RANKS[rank].who + '. '}${RANKS[rank].why}</p></div>
+  return `<div class="rank"><small>Practice estimate</small><b>${RANKS[rank].name}</b><p>${RANKS[rank].who && RANKS[rank].who + '. '}${whyRank(d.scores)}</p></div>
   <ul class="levels">${Object.entries(kept).map(([part, n], i) => `<li><b>${PARTS[part]}</b><strong>${percents(d.scores)[i]}</strong><i>${n} of ${UNITS[part]}</i><div class="bar"><i class="a" style="width:${n / UNITS[part] * 100}%"></i></div></li>`).join('')}</ul>
   <p class="count">The two lines are at 70% and 80%. Your documents: ${d.scores[0]} of 25 into Spanish, ${d.scores[1]} of 25 into English.</p>
   ${next.map(level => { const need = missing(d.scores, level); return need.length ? `<p><b>For ${RANKS[level].name.replace(' range', '')}, ${RANKS[level].who}:</b> ${need.map(([part, n]) => `${n} more ${n === 1 ? 'phrase' : 'phrases'} in ${lower(PARTS[part])}`).join(', ')}.</p>` : ''; }).join('')}

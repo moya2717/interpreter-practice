@@ -15,7 +15,7 @@ const segments = line => line.split(/(\{\w[^}]*\})/).filter(Boolean).map(s => {
 });
 const plain = line => segments(line).map(s => s.text).join('');
 // A line of a witness script or of a game's story, by its place in it.
-const scriptOf = n => PLAN.scripts[n - 1] || [...SCENES, ...RALLIES, ...MATCHES, ...COURT.parts, ...PAPERS, DOCKET, ...Cases.scenes, ...Cases.speeches].find(s => s.id === n);
+const scriptOf = n => PLAN.scripts[n - 1] || [...SCENES, ...RALLIES, ...MATCHES, ...COURT.parts, ...PAPERS, ...EXAMS.flatMap(e => e.parts), DOCKET, ...Cases.scenes, ...Cases.speeches].find(s => s.id === n);
 function lineOf(n, i) {
   const s = scriptOf(n), b = /^b/.test(i) && s?.branches[i.slice(1)]; // a line that only comes up because something got lost
   return b ? { who: b.line[0], text: b.line[1], answer: b.answer } : s?.lines[i] && { who: s.lines[i][0], text: s.lines[i][1], answer: s.answers[i] };
@@ -125,7 +125,7 @@ function dayState(docs, day) {
   if (day.course && done[0]) return 'course';
   return done.some(Boolean) ? 'part' : '';
 }
-const minutes = docs => Math.round(byTime(docs).reduce((n, d) => n + (['step', 'extra'].includes(d.type) ? d.min || 0 : 0), 0));
+const minutes = docs => Math.round(byTime(docs).reduce((n, d) => n + (['step', 'extra', 'exam'].includes(d.type) ? d.min || 0 : 0), 0));
 const weakest = (docs, mock) => steps(docs).filter(s => s.weak?.mock === mock).pop()?.weak.part;
 
 if (typeof module === 'object') module.exports = { segments, plain, details, termHistory, termState, allTerms, scoreRun, scriptRuns, wholeRuns, lostByKind, pickLines, advice, dayState, weakest, minutes, runs, ladder, owed, droppedSince, bestRound };

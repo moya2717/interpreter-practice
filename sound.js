@@ -70,7 +70,7 @@ const tape = file => ({
     if (this.sound || this.state === 'loading') return;
     this.state = 'loading';
     try { const got = await fetch(file); if (!got.ok) throw got.status; this.sound = await got.arrayBuffer(); this.state = 'ready'; } catch { this.state = 'failed'; }
-    if (['intro', 'meet', 'ready', 'setup', 'marks', 'card'].includes(S.run?.phase)) draw();
+    if (['intro', 'meet', 'ready', 'setup', 'marks', 'card', 'part'].includes(S.run?.phase)) draw();
   },
   play(cuts, speed, more) { Voice.start(new Blob(cuts.map(([from, to]) => this.sound.slice(from, to)), { type: 'audio/mpeg' }), speed, more); },
 });
@@ -78,19 +78,23 @@ if (Voice.works) speechSynthesis.getVoices(); // iPhones load the list only once
 
 const Recorder = {
   works: !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder), url: null, blob: null, heard: null, check: null, live: false,
-  async start() {
-    this.clear();
-    const mic = await navigator.mediaDevices.getUserMedia({ audio: true }); this.measure(mic);
-    const rec = this.rec = new MediaRecorder(mic), parts = [];
-    rec.ondataavailable = e => parts.push(e.data);
-    this.finished = new Promise(ok => rec.onstop = () => {
-      mic.getTracks().forEach(t => t.stop());
-      this.url = URL.createObjectURL(this.blob = new Blob(parts, { type: rec.mimeType })); ok();
-    });
-    rec.onstart = () => this.began = performance.now();
-    rec.start(); this.began = performance.now(); this.live = true;
+  async start(how) {
+    this.clear(); this.how = how;
+    this.stream = await navigator.mediaDevices.getUserMedia({ audio: true }); this.measure(this.stream); this.take(); this.live = true;
   },
-  async stop() { if (!this.live) return; this.live = false; this.rec.stop(); this.room?.close(); await this.finished; },
+  take() { // one recording, on the microphone that's already open
+    const rec = this.rec = new MediaRecorder(this.stream, this.how), parts = [];
+    rec.ondataavailable = e => parts.push(e.data);
+    this.finished = new Promise(ok => rec.onstop = () => ok(new Blob(parts, { type: rec.mimeType })));
+    rec.onstart = () => this.began = performance.now();
+    rec.start(); this.began = performance.now();
+  },
+  end() { if (this.rec.state !== 'inactive') this.rec.stop(); return this.finished; }, // a call can have ended it already
+  async stop() {
+    if (!this.live) return; this.live = false; const done = this.end(); this.room?.close(); this.blob = await done;
+    this.stream.getTracks().forEach(t => t.stop()); this.url = URL.createObjectURL(this.blob);
+  },
+  turn() { const done = this.end(); try { this.take(); } catch { this.live = false; } return done; }, // hands over this recording and goes on with the next
   // How loud the microphone is right now, from 0 to 1, or null where the phone won't say. "sound" is when it last heard any: 0 for never, null for can't tell.
   measure(mic) {
     this.mic = mic.getAudioTracks()[0]; this.sound = this.room = null;

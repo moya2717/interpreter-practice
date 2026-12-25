@@ -136,7 +136,8 @@ function finishStep(extra = {}) {
 }
 
 function runView() {
-  const r = S.run, day = dayOf(r.day), step = r.i == null ? { name: r.name || { terms: 'Missed terms', lawyer: 'Runaway lawyer' }[r.kind] || 'LadderStar', min: 0 } : day.steps[r.i];
+  const r = S.run; if (r.kind === 'exam') return examView(r);
+  const day = dayOf(r.day), step = r.i == null ? { name: r.name || { terms: 'Missed terms', lawyer: 'Runaway lawyer' }[r.kind] || 'LadderStar', min: 0 } : day.steps[r.i];
   const body = r.phase === 'end' && r.kind !== 'lawyer' ? endView(r, day) : { lawyer: lawyerView, terms: termsView, procedure: procedureView, drill: drillView, read: readView }[r.kind](r, step);
   return `<div class="pad run"><p class="date">${button('leave', 'Close', 'quiet')}<span>${esc(stepName(step))}, <span data-clock>${clock(r.sec)}</span>${step.min ? ` of ${step.min} min` : ''}</span></p>${body}</div>`;
 }
@@ -459,9 +460,9 @@ function classView() {
 
 const take = (...ids) => { const v = ids.map(id => (S.form[id] || '').trim()); ids.forEach(id => delete S.form[id]); return v; };
 const acts = {
-  ...lawyerActs, ...sceneActs, ...rallyActs, ...stealActs, ...pickActs, ...docketActs, ...sightActs, ...deliveryActs, ...caseActs, ...simActs, ...courseActs,
+  ...lawyerActs, ...sceneActs, ...rallyActs, ...stealActs, ...pickActs, ...docketActs, ...sightActs, ...deliveryActs, ...caseActs, ...simActs, ...examActs, ...courseActs,
   tab(t) { Listen.cancel(); go({ tab: t, date: null, pick: null }); }, today: () => go({ tab: 'today', date: null }), days: () => go({ tab: 'days' }), day: d => go({ tab: 'today', date: d === today().date ? null : d }),
-  start: i => start(+i), leave() { if (S.run.kind === 'lawyer' && S.run.row && S.run.phase !== 'end') endRound(); keepPart(S.run); Listen.cancel(); Voice.hush(); Recorder.stop(); Recorder.clear(); Awake.let(); go({ run: null, said: '' }); },
+  start: i => start(+i), leave() { if (S.run.kind === 'lawyer' && S.run.row && S.run.phase !== 'end') endRound(); keepPart(S.run); Listen.cancel(); Voice.hush(); Recorder.stop(); Recorder.clear(); Awake.let(); go({ run: null, said: '', exam: unfinished(S.run) || S.exam }); },
   phase: p => { S.run.phase = p; S.run.peek = S.run.consent = S.run.dictate = false; go({}); }, peek() { S.run.peek = !S.run.peek; go({}); },
   say: (text, el) => Voice.say(text, 'es', el),
   quiz() { S.run.phase = 'ask'; go({}); },
@@ -492,7 +493,7 @@ const acts = {
   },
   lost(arg, el) {
     const [n, k, id, i] = arg.split(':'), m = S.run.missed[n] ||= [], { who, answer } = lineOf(id, i); toggle(m, +k, el);
-    el.closest('.said').querySelector('[data-help]').innerHTML = lineHelp(id, i, answerParts(answer), m, who === 'Q' ? 'es' : 'en'); $('.foot .main').textContent = isSight(S.run) ? sightNext(S.run) : 'See how it went';
+    el.closest('.said').querySelector('[data-help]').innerHTML = lineHelp(id, i, answerParts(answer), m, who === 'Q' ? 'es' : 'en'); if (S.run.kind !== 'exam') $('.foot .main').textContent = isSight(S.run) ? sightNext(S.run) : 'See how it went';
   },
   added() { S.run.addedHere = !S.run.addedHere; keep(); draw(); }, nextline: nextLine,
   clips: n => finishTool({ t: 'clips', title: S.run.now.title, right: +n, of: S.run.now.of }),
@@ -549,12 +550,12 @@ function say(text, undo) {
 }
 
 const typing = () => /INPUT|TEXTAREA/.test(document.activeElement?.tagName);
-const TABS = { today: 'Today', games: 'Games', progress: 'Progress', class: 'Class' };
-const ICONS = { games: 'M7.5 7.5h9a5 5 0 0 1 4.9 6l-.6 2.9a2.2 2.2 0 0 1-3.9.9L15 15H9l-1.9 2.3a2.2 2.2 0 0 1-3.9-.9l-.6-2.9a5 5 0 0 1 4.9-6zM8 9.8v3M6.5 11.3h3M15.5 10.5h.01M17.5 12.3h.01', today: 'M5 6.5h14a1.5 1.5 0 0 1 1.5 1.5v11a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19V8A1.5 1.5 0 0 1 5 6.5zM8 3.5v5M16 3.5v5M8.5 14.5l2.5 2.5 4.5-5', progress: 'M5 20v-6M12 20V5M19 20v-10', class: 'M12 6.5C10 5 7 4.5 3.5 4.5v13c3.5 0 6.5.5 8.5 2 2-1.5 5-2 8.5-2v-13C17 4.5 14 5 12 6.5zM12 6.5v13' };
+const TABS = { today: 'Today', games: 'Games', exam: 'Exam', progress: 'Progress', class: 'Class' };
+const ICONS = { exam: 'M12 3.5l8.5 4v1.5h-17V7.5zM5.5 9v8M10 9v8M14 9v8M18.5 9v8M4 17h16M3 20.5h18', games: 'M7.5 7.5h9a5 5 0 0 1 4.9 6l-.6 2.9a2.2 2.2 0 0 1-3.9.9L15 15H9l-1.9 2.3a2.2 2.2 0 0 1-3.9-.9l-.6-2.9a5 5 0 0 1 4.9-6zM8 9.8v3M6.5 11.3h3M15.5 10.5h.01M17.5 12.3h.01', today: 'M5 6.5h14a1.5 1.5 0 0 1 1.5 1.5v11a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19V8A1.5 1.5 0 0 1 5 6.5zM8 3.5v5M16 3.5v5M8.5 14.5l2.5 2.5 4.5-5', progress: 'M5 20v-6M12 20V5M19 20v-10', class: 'M12 6.5C10 5 7 4.5 3.5 4.5v13c3.5 0 6.5.5 8.5 2 2-1.5 5-2 8.5-2v-13C17 4.5 14 5 12 6.5zM12 6.5v13' };
 const SAVING = { stuck: 'Not saved to your account yet. It’s kept on this device and will be sent when you’re back online.', late: 'Your earlier entries are taking a while to load.', off: HOME ? '' : 'Saving to your account isn’t available here, so entries stay in this browser.' };
 
 function draw() {
-  const view = S.run ? runView() : { today: todayView, games: gamesView, days: daysView, hearing: hearingView, progress: progressView, class: classView }[S.tab]();
+  const view = S.run ? runView() : ({ today: todayView, games: gamesView, exam: examTab, days: daysView, hearing: hearingView, progress: progressView, class: classView }[S.tab] || todayView)();
   $('#app').innerHTML = view; document.body.classList.toggle('running', !!S.run);
   $('nav').innerHTML = Object.entries(TABS).map(([k, v]) => `<button data-do="tab" data-arg="${k}" ${S.tab === k || { days: 'today', hearing: 'progress' }[S.tab] === k ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[k]}"/></svg>${v}</button>`).join('');
   $('#saving').textContent = SAVING[Store.state] || '';
@@ -591,6 +592,7 @@ Voice.failed = () => say('Your phone’s voice didn’t start. Close the app ful
 if (['talk', 'wait'].includes(S.run?.phase)) S.run.phase = 'ready';
 if (S.run?.phase === 'listen') S.run.phase = 'mark'; // the recording is gone after a restart
 if (S.run && isSim(S.run)) Court.load();
+if (S.run?.kind === 'exam') reopenExam(S.run);
 if (S.run?.kind === 'lawyer') Lawyer.load();
 if (S.run && sceneOf(S.run)) SHOWS[sceneOf(S.run).kind].tape.load();
 if (S.run && isSteal(S.run) && !S.run.fight && S.run.phase !== 'end') S.run = null; // a match left open from before the fights
@@ -600,6 +602,6 @@ if (S.run && isDocket(S.run)) loadDocket(S.run);
 draw(); Store.open(); if (S.told) { say(S.told); delete S.told; keep(); }
 if (HOME && location.protocol === 'https:' && navigator.serviceWorker) {
   const updating = navigator.serviceWorker.controller; // a newer version shows at once and keeps your place, unless you're typing or recording
-  navigator.serviceWorker.addEventListener('controllerchange', () => updating && S.run?.phase !== 'talk' && !typing() && !Recorder.live && !Recorder.url && !Listen.live && location.reload());
+  navigator.serviceWorker.addEventListener('controllerchange', () => updating && !['talk', 'go'].includes(S.run?.phase) && !typing() && !Recorder.live && !Recorder.url && !Listen.live && location.reload());
   navigator.serviceWorker.register('sw.js').then(reg => document.addEventListener('visibilitychange', () => document.hidden || reg.update().catch(() => {})), () => {});
 }
