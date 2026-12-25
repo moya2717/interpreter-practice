@@ -5,13 +5,11 @@ const bust = (art, x, floor, size, more) => put(art, x - 80 * size, floor - 160 
 const scenery = (name, art, moving) => `<svg class="scenery ${name} ${moving ? 'moving' : ''}" viewBox="0 0 360 180" aria-hidden="true">${art}</svg>`;
 const each = (n, draw) => Array.from({ length: n }, (_, i) => draw(i)).join('');
 const slide = (art, from, to = [0, 0]) => `<g class="slide" style="--x:${from[0] - to[0]}px;--y:${from[1] - to[1]}px"><g transform="translate(${to})">${art}</g></g>`; // ends at its place, so without movement it's simply there
-const calm = () => !window.matchMedia || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // A redraw of the same moment stays still, so a tap on a mark never plays the movement again.
-let shownMoment = '';
-const justNow = r => { const moment = [r.now?.n, r.phase, r.at, !!r.fault].join(); return moment !== shownMoment && !!(shownMoment = moment); };
-// The next line waits until the scene has settled.
-const settle = (play, ms = 1200) => { const r = S.run; if (calm()) return play(); setTimeout(() => S.run === r && r.phase === 'hear' && !r.heard && play(), ms); };
+// The next line starts in that same tap, never after the scene: an iPhone ties its sound and microphone to your taps.
+let shownMoment = '', shownAt = 0;
+const justNow = r => { const moment = [r.now?.n, r.phase, r.at, !!r.fault].join(); if (moment !== shownMoment) { shownMoment = moment; shownAt = performance.now(); } return performance.now() - shownAt < 60; };
 
 const HEADSET = '<path d="M47 60C44 4 116 4 113 60" fill="none" stroke="#ffd166" stroke-width="7"/><rect x="40" y="52" width="14" height="24" rx="7" fill="#ffd166"/><rect x="106" y="52" width="14" height="24" rx="7" fill="#ffd166"/><path d="M47 76q2 18 20 18" fill="none" stroke="#ffd166" stroke-width="4" stroke-linecap="round"/>';
 const YOU = person('short', '#2b211d', '#c68a63', '#2743e6') + HEADSET;
@@ -49,7 +47,7 @@ function court({ who, n, full, was = n, ball = 'coming', moving }) {
 const rallySize = rally => details(rally.id, rally.lines.length - 1).length;
 function rallyScene(r) {
   const rally = scriptOf(r.now.n), count = at => details(rally.id, at).length, n = count(r.at);
-  return court({ who: rally.who, n, full: rallySize(rally), was: r.at && !r.fault ? count(r.at - 1) : n, ball: r.fault ? 'net' : 'coming', moving: justNow(r) && (r.at || r.fault) && !r.heard });
+  return court({ who: rally.who, n, full: rallySize(rally), was: r.at && !r.fault ? count(r.at - 1) : n, ball: r.fault ? 'net' : 'coming', moving: justNow(r) && (r.at || r.fault) });
 }
 const rallyLast = x => { const rally = scriptOf(x.n), full = rallySize(rally); return court({ who: rally.who, n: x.row || 2, full, ball: x.row === full ? 'won' : 'net', moving: true }); };
 
@@ -119,7 +117,7 @@ function bench({ matters, now, lost = [], moving }) { // lost: whether something
     ${now < all ? `<g class="${moving ? 'stepup' : ''}">${bust(who(now), 116, 160, .6)}</g>${bust(YOU, 170, 164, .5)}${desk(84, 150, 64, 34)}` : bust(YOU, 150, 164, .6)}${each(Math.max(0, all - now - 1), i => bust(who(now + 1 + i), 54 - i * 24, 180, .42))}<g transform="translate(286 100) rotate(-60)">${put(GAVEL_UP, 0, 0, .55)}</g>`, moving);
 }
 const mattersOf = lines => lines.filter(id => id.endsWith('q')).map(id => id.slice(0, -1)), slipped = (lines, missed) => mattersOf(lines).map(key => !!(missed[key + 'q']?.length || missed[key + 'a']?.length));
-const benchScene = r => bench({ matters: mattersOf(r.lines), now: r.phase === 'meet' ? 0 : Math.floor(r.at / 2), lost: slipped(r.lines, r.missed), moving: justNow(r) && r.phase === 'hear' && r.at > 0 && r.at % 2 === 0 && !r.heard });
+const benchScene = r => bench({ matters: mattersOf(r.lines), now: r.phase === 'meet' ? 0 : Math.floor(r.at / 2), lost: slipped(r.lines, r.missed), moving: justNow(r) && r.phase === 'hear' && r.at > 0 && r.at % 2 === 0 });
 const benchLast = x => { const ids = Object.keys(x.lines); return bench({ matters: mattersOf(ids), now: ids.length / 2, lost: slipped(ids, x.lines), moving: true }); };
 
 /* Simultaneous: the speaker's words run across the room, and your place in them is your décalage ------------------ */

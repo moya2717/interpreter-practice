@@ -193,6 +193,7 @@ function answer() {
     hear: text => { const el = $('[data-heard]'); if (el) el.textContent = text; },
     done(guesses) { Local.set('listened', true); heardAnswer(guesses); },
     fail(why) {
+      Answers.unheard(why, wants(r));
       if (/language|not-allowed/.test(why) && Local.get('ear')) { Local.set('ear', null); r.silent = 'Your phone can’t use that Spanish here, so I went back to United States.'; return draw(); }
       if (/not-allowed/.test(why) && !Local.get('listened')) { r.dictate = true; draw(); return say('Your phone won’t let this app listen. Use the microphone on your keyboard instead.'); }
       r.silent = why === 'no-speech' ? 'No words came through. Your answer isn’t marked.' : `Your phone gave me no sound (${why}). Your answer isn’t marked.`; draw();
@@ -312,7 +313,7 @@ function nextLine() {
   const words = isDocket(r) && courtWords(t.n, r.missed); if (words) r.marks = lostCards(words);
   if (r.at + 1 === r.lines.length) return finishTool({ t: 'script', n: t.n, mode: t.mode, pick: t.pick, lines: r.missed, added: r.added, repeats: r.repeats, ...words });
   go({ run: { ...r, at: r.at + 1, phase: t.mode === 'score' ? 'mark' : 'hear', heard: false, addedHere: false, said: '', silent: '', sure: false, marked: null, check: false, dictate: false, consent: false } });
-  if (wasHeard && t.mode !== 'score') isRally(r) || isDocket(r) && S.run.at % 2 === 0 ? settle(play) : play();
+  if (wasHeard && t.mode !== 'score') play();
 }
 
 function play() {

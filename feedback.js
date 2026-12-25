@@ -68,6 +68,9 @@ const Answers = {
   list: Local.get('answers') || [],
   keep() { this.list = this.list.slice(-60); Local.set('answers', this.list); },
   add(a) { this.list.push({ at: Date.now(), version: VERSION, ...a }); this.keep(); }, last: () => Answers.list.at(-1),
+  // The last times the phone gave no words, with how it listened, so the copy can show why.
+  gone: Local.get('unheard') || [],
+  unheard(why, lang) { const r = S.run; this.gone = [...this.gone, { at: Date.now(), version: VERSION, why, ear: Listen.tongue(lang), how: Listen.how, game: r.now?.mode || r.kind, n: r.now?.n, line: r.at + 1 }].slice(-10); Local.set('unheard', this.gone); },
   // Your own marks next to the app's, for the answer on screen.
   mine(lost) { const a = this.last(); if (a?.marks) { a.mine = lost; this.keep(); } },
   text(a) {
@@ -76,12 +79,12 @@ const Answers = {
     const line = lineOf(a.n, a.i), parts = line ? answerParts(line.answer).filter(p => p.versions) : [], named = f => parts.filter(p => f(p.k)).map(p => p.text).join('; ') || 'none';
     return `${head}\nLine: ${a.n}, ${a.i}: ${line ? plain(line.text) : 'gone'}\nI said: ${a.said}${a.raw !== a.said ? `\nPhone wrote: ${a.raw}` : ''}\nApp marked lost: ${named(k => a.marks[k] === 'lost')}\nApp not sure: ${named(k => a.marks[k] === 'unsure')}${a.mine ? `\nMy marks, lost: ${named(k => a.mine.includes(k))}` : ''}`;
   },
-  copy() { const wrong = this.list.filter(a => a.flag), rest = this.list.filter(a => !a.flag).slice(-10); return [...wrong, ...rest].map(this.text).join('\n\n') + (Mine.list.length ? `\n\nI said these mean the same:\n${Mine.list.map(m => `${m.said} = ${m.meant}`).join('\n')}` : '') + (Misheard.list.length ? `\n\nWords the phone got wrong:\n${Misheard.text()}` : ''); },
+  copy() { const wrong = this.list.filter(a => a.flag), rest = this.list.filter(a => !a.flag).slice(-10); return [...wrong, ...rest].map(this.text).join('\n\n') + (this.gone.length ? `\n\nTimes the phone gave no words:\n${this.gone.map(g => `${new Date(g.at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}, version ${g.version}, ${g.game} ${g.n}, line ${g.line}, ${g.ear}, ${g.why}, ${JSON.stringify(g.how)}`).join('\n')}` : '') + (Mine.list.length ? `\n\nI said these mean the same:\n${Mine.list.map(m => `${m.said} = ${m.meant}`).join('\n')}` : '') + (Misheard.list.length ? `\n\nWords the phone got wrong:\n${Misheard.text()}` : ''); },
 };
 const flagButton = () => Answers.last() ? button('wrongmark', Answers.last().flag ? 'Saved as a wrong mark' : 'This mark is wrong', 'small' + (Answers.last().flag ? ' live' : '')) : '';
 function reportList() {
   const wrong = Answers.list.filter(a => a.flag).length;
-  return `<h3>Tell Claude what went wrong</h3><p>${wrong ? `You flagged ${plural(wrong, 'mark')}.` : 'Tap “This mark is wrong” after an answer to keep it here.'} The copy also holds your last ten answers and every fix below, as text. It stays on this phone until you paste it somewhere.</p>${Answers.list.length || Misheard.list.length || Mine.list.length ? button('reportcopy', 'Copy it all for Claude', 'plain') : ''}`;
+  return `<h3>Tell Claude what went wrong</h3><p>${wrong ? `You flagged ${plural(wrong, 'mark')}.` : 'Tap “This mark is wrong” after an answer to keep it here.'} The copy also holds your last ten answers and every fix below, as text. It stays on this phone until you paste it somewhere.</p>${Answers.list.length || Answers.gone.length || Misheard.list.length || Mine.list.length ? button('reportcopy', 'Copy it all for Claude', 'plain') : ''}`;
 }
 // Under a card you got right: what else would have been right.
 function cardMore(c, lang) { const more = (WORDS[c.key]?.[HELP[lang].also] || []).map(([w]) => w).filter(w => w !== c[lang]).slice(0, 4); return `${more.length ? `<p>You could also say ${listOf(more, lang)}.</p>` : ''}<div class="pills">${flagButton()}</div>`; }

@@ -16,14 +16,14 @@
 /* Every movement starts somewhere else and ends in place, once */
 .moving .slide{animation:from-there .9s cubic-bezier(.3,0,.2,1) backwards}@keyframes from-there{from{transform:translate(var(--x),var(--y))}}
 .moving .shift{animation:from-was .9s cubic-bezier(.3,0,.2,1) backwards}@keyframes from-was{from{transform:var(--was)}}
-.moving .juror:not(.turned){animation:none}.moving .fan.new{transform-box:fill-box;transform-origin:50% 100%;animation:arrive .35s calc(.5s + var(--i)*.07s) ease-out backwards}@keyframes arrive{from{transform:translateY(12px) scale(.2);opacity:0}}
-.moving .across.shot{animation:shot-x 1.1s linear}.moving .upward.shot{animation:shot-y 1.1s linear}
+.moving .juror:not(.turned){animation:none}.moving .fan.new{transform-box:fill-box;transform-origin:50% 100%;animation:arrive .3s calc(.2s + var(--i)*.06s) ease-out backwards}@keyframes arrive{from{transform:translateY(12px) scale(.2);opacity:0}}
+.moving .across.shot{animation:shot-x .8s linear}.moving .upward.shot{animation:shot-y .8s linear}
 @keyframes shot-x{0%{transform:translateX(var(--from))}55%{transform:translateX(var(--far))}}
 @keyframes shot-y{0%{transform:translateY(var(--low));animation-timing-function:ease-out}27%{transform:translateY(var(--peak));animation-timing-function:ease-in}55%{transform:translateY(var(--low));animation-timing-function:ease-out}}
 .moving .across.fault{animation:fault-x .4s linear}.moving .upward.fault{animation:fault-y .85s ease-in}@keyframes fault-x{from{transform:translateX(var(--from))}}@keyframes fault-y{0%{transform:translateY(var(--low))}47%{transform:translateY(-16px)}80%{transform:none}90%{transform:translateY(-7px)}}
 .moving .across.winner{animation:shot-x 1.1s linear}.moving .upward.winner{animation:shot-y 1.1s linear}
 .moving .shaken{animation:shake .12s .4s 4 alternate}@keyframes shake{to{transform:translateX(3px)}}
-.moving.court .arm{animation:hit .3s ease-out}.moving.court .theirs{animation-delay:.5s}@keyframes hit{45%{transform:translate(2px,-53px) rotate(38deg) translate(-2px,53px)}}
+.moving.court .arm{animation:hit .3s ease-out}.moving.court .theirs{animation-delay:.34s}@keyframes hit{45%{transform:translate(2px,-53px) rotate(38deg) translate(-2px,53px)}}
 .moving .jump{animation:jump .55s cubic-bezier(.2,1.5,.4,1) backwards}@keyframes jump{from{transform:translateY(110px)}}
 .moving .papers{animation:toss .7s ease-out backwards}@keyframes toss{from{transform:translateY(70px);opacity:0}}
 .moving .gavel{animation:rap .28s .15s 4 alternate ease-in}@keyframes rap{to{transform:rotate(48deg)}}

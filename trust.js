@@ -11,44 +11,20 @@ function trustBar(r) {
 }
 const restlessNote = x => x.restless ? `<p>They got impatient ${x.restless === 1 ? 'once' : `${x.restless} times`}. That’s only part of the game, so it isn’t in your marks.</p>` : '';
 
-// How loud it is while you record yourself. It's the only way to be sure that it's really quiet.
-const Loudness = {
-  rec: null, sure: false, // sure: this microphone has already heard you
-  open() {
-    this.close(); this.rec = Recorder.rec; this.heard = 0; this.floor = Infinity; this.since = Date.now() + 4000; // time to think before the first word
-    try {
-      this.sound ||= new (window.AudioContext || window.webkitAudioContext)(); this.sound.resume();
-      this.meter = this.sound.createAnalyser(); this.meter.fftSize = 8192; this.wave = new Float32Array(8192);
-      this.source = this.sound.createMediaStreamSource(this.rec.stream); this.source.connect(this.meter);
-    } catch { this.meter = null; }
-  },
-  close() { this.source?.disconnect(); this.source = this.meter = this.rec = null; },
-  quietSince() { // null when it can't tell: no measurement, no sound at all, a loud room, or a voice it hasn't heard yet
-    if (this.rec !== Recorder.rec) this.open();
-    if (!this.meter || this.sound.state !== 'running') return null;
-    this.meter.getFloatTimeDomainData(this.wave); const loud = Math.sqrt(this.wave.reduce((n, v) => n + v * v, 0) / this.wave.length);
-    if (!loud) return null;
-    this.floor = Math.min(this.floor, loud);
-    if (loud > Math.max(.006, this.floor * 3)) { this.since = Math.max(this.since, Date.now()); if (++this.heard > 2) this.sure = true; }
-    return this.sure && this.floor < .03 ? this.since : null;
-  },
-};
-
 const Patience = {
   mood: '', from: 0, slips: 0, words: 0, line: null,
-  // The last moment we know you spoke, or null when we can't know. The phone's speech recognition counts only once it has caught words in this answer.
+  // The last moment we know you spoke, or null when we can't know: only once the phone has caught words in this answer, and never while you record.
   quietSince() {
-    if (Recorder.live) return Loudness.quietSince();
     const run = Listen.live && Listen.ready && Listen.run; return run?.on && !run.ending && Listen.guesses[0] ? Math.max(run.seen, run.at) : null;
   },
   watch() {
-    const r = S.run; if (!Recorder.live && Loudness.rec) Loudness.close();
+    const r = S.run;
     if (!r || !hasTrust(r) || r.phase !== 'hear') { this.mood = ''; this.line = null; return; }
     if (this.line !== r.lines[r.at]) Object.assign(this, { line: r.lines[r.at], slips: 0, words: 0, from: Date.now() });
     if (r.silent && this.slips) return this.forgive(r); // the phone never heard this answer
     const since = !document.hidden && r.heard && !Voice.last ? this.quietSince() : null, now = Date.now();
     if (since == null) { this.from = now; return this.feel(''); }
-    const words = Recorder.live ? 0 : Listen.guesses[0].split(' ').length, quiet = now - Math.max(since, this.from);
+    const words = Listen.guesses[0].split(' ').length, quiet = now - Math.max(since, this.from);
     if (this.slips && words - this.words > this.gap / 1000) return this.forgive(r, words); // so many new words at once mean you were speaking, and the phone was slow
     if (words !== this.words) { this.words = words; this.gap = 0; } else this.gap = quiet;
     if (quiet > SLIP + this.slips * AGAIN && this.slips < MOST && trustOf(r) > 1) { this.slips++; r.waited = (r.waited || 0) + 1; r.restless = (r.restless || 0) + 1; keep(); return this.feel('slipped', true); }
