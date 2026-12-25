@@ -119,6 +119,7 @@ input,textarea{width:100%;font:inherit;color:var(--ink);background:var(--card);b
 
 .space.witness{background:linear-gradient(#3b2a22,#241812)}.sides.witness p{color:#eadfd6}.jurors{display:grid;grid-template-columns:repeat(6,34px);gap:14px 10px}.jurors i{width:34px;height:38px;opacity:.28;background:radial-gradient(circle at 50% 10px,#ffd9ae 9px,#0000 10px),radial-gradient(ellipse 17px 18px at 50% 38px,#ffd9ae 98%,#0000)}.jurors .lit{opacity:1}
 .key.guess[aria-pressed=true]{text-decoration:none}.score{display:grid;grid-template-columns:1fr 1fr;margin:0 0 14px;border-radius:16px;overflow:hidden;background:var(--card);font-size:17px}.score span{display:flex;align-items:center;gap:10px;padding:10px 16px}.score span+span{justify-content:flex-end;border-left:2px dashed var(--line)}.score b{font-size:28px}
+.wood{fill:var(--coral)}.band{fill:var(--ink)}
 .net,.mesh,.arc{fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round}.mesh{stroke-width:1.5;opacity:.5}.arc{stroke:var(--blue);stroke-dasharray:1 8}.ball{fill:var(--coral)}.card.art{display:grid;place-items:center;margin-bottom:16px}.card.art svg{width:180px}
 
 /* Simultaneous */

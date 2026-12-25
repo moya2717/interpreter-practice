@@ -9,8 +9,8 @@ const isRally = r => r.now?.mode === 'rally', rallyRuns = all => runs(all).filte
 
 // The least played rally comes next, and the language changes from one to the next.
 function nextRally() {
-  const plays = rallyRuns(docs()), last = scriptOf(S.run?.now?.n || plays.at(-1)?.n), times = r => plays.filter(p => p.n === r.id).length;
-  return shuffle(RALLIES.filter(r => r !== last)).sort((a, b) => times(a) + (a.who === last?.who) / 2 - times(b) - (b.who === last?.who) / 2)[0];
+  const plays = rallyRuns(docs()), last = scriptOf(S.run?.now?.n || plays.at(-1)?.n), times = r => plays.filter(p => p.n === r.id).length, pull = pulling();
+  return shuffle(RALLIES.filter(r => r !== last)).sort((a, b) => times(a) + (a.who === last?.who) / 2 - pull(a.id) - times(b) - (b.who === last?.who) / 2 + pull(b.id))[0];
 }
 function openRally() {
   const rally = nextRally(), tool = { t: 'script', n: rally.id, mode: 'rally', pick: 'all' };
@@ -49,7 +49,7 @@ function rallyEnd(x) {
   const rally = scriptOf(x.n), [[i, lost]] = Object.entries(x.lines), whole = x.row === details(x.n, rally.lines.length - 1).length, before = longest(rallyRuns(docs()).slice(0, -1)), kind = lost.length && details(x.n, i)[lost.at(-1)].kind;
   return `<h1>${whole ? 'You kept the whole sentence.' : x.row ? `${plural(x.row, 'detail')} in one breath.` : 'Out on the serve.'}</h1><p>${x.row > before ? before ? `A new best. It was ${before}.` : 'That’s the one to beat.' : `Your best is ${before}.`}${kind ? ` ${KINDS[kind].name} got away this time. Picture the scene while you listen, then tell what you see.` : ''}</p>
   ${bothSides(x.n, i, lost)}
-  ${wonBack(x.dropped)}
+  ${wonBack(x)}
   <div class="foot"><p class="count">Counted from your own marks. It isn’t an exam score.</p><div class="two">${button('leave', 'Finish', 'plain')}${button('rally', 'Next rally', 'main')}</div></div>`;
 }
 function rallyStats(all) {

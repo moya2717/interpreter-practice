@@ -15,7 +15,7 @@ const segments = line => line.split(/(\{\w[^}]*\})/).filter(Boolean).map(s => {
 });
 const plain = line => segments(line).map(s => s.text).join('');
 // A line of a witness script or of a game's story, by its place in it.
-const scriptOf = n => PLAN.scripts[n - 1] || [...SCENES, ...RALLIES, ...MATCHES, ...COURT.parts].find(s => s.id === n);
+const scriptOf = n => PLAN.scripts[n - 1] || [...SCENES, ...RALLIES, ...MATCHES, ...COURT.parts, DOCKET].find(s => s.id === n);
 function lineOf(n, i) {
   const s = scriptOf(n), b = /^b/.test(i) && s?.branches[i.slice(1)]; // a line that only comes up because something got lost
   return b ? { who: b.line[0], text: b.line[1], answer: b.answer } : s?.lines[i] && { who: s.lines[i][0], text: s.lines[i][1], answer: s.answers[i] };
@@ -105,12 +105,12 @@ function advice(docs) {
 // The runaway lawyer. Your best comes from your own marks.
 const lawyerRounds = docs => runs(docs).filter(r => r.t === 'lawyer');
 const bestRound = docs => lawyerRounds(docs).reduce((b, r) => ({ row: Math.max(b.row, r.row), level: Math.max(b.level, r.level) }), { row: 0, level: 1 });
-// Terms from the plan you missed before today, on a card or in the game, until you keep up with them in the game or they're solid.
+// Terms from the plan you missed before today, on a card or in the game, until you keep them in a game or they're solid.
 function owed(docs, today) {
   const h = termHistory(docs), missed = {};
   for (const d of byTime(docs)) {
     for (const [key, right] of Object.entries(d.cards || {})) if (!right) missed[key] = d.at;
-    for (const r of d.results || []) if (r.t === 'lawyer') r.kept.forEach(key => delete missed[key]);
+    for (const r of d.results || []) (r.kept || []).forEach(key => delete missed[key]);
   }
   return Object.keys(missed).filter(key => /^\d+-\d+$/.test(key) && missed[key] < today && termState(h[key]) === 'missed');
 }

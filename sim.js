@@ -19,6 +19,7 @@ const Sim = { score: null, over: 0, offset: null, heard: null, now() { return th
 async function startSim() {
   const r = S.run, set = simSet(), parts = partsOf(set.case); if (!Court.sound) return Court.load();
   Object.assign(r, { ids: (parts[set.part] ? [parts[set.part]] : parts).map(p => p.id), pace: set.pace, how: set.how, words: set.words, lag: {}, missed: {}, felt: '', cue: 0 });
+  r.hidden = r.ids.flatMap(id => hiding()(id));
   Object.assign(Sim, { score: score(r), over: 0, offset: null, heard: null });
   Voice.hush(); await Recorder.stop(); Recorder.clear();
   if (r.how === 'recording') try { await Recorder.start(); } catch { r.how = 'taps'; say('Your phone won’t record here, so time it with taps this round.'); }
@@ -148,7 +149,7 @@ function simEnd(xs) {
     <details><summary>See each phrase</summary><ul class="log">${s.lag.map(l => `<li><b>${l.s == null ? '–' : `${l.s} s`}</b><span>${esc(l.en)}</span><i>${LAG[l.state]}</i></li>`).join('')}</ul></details><p class="count">Timed by your taps, so read it to about half a second.</p>`
   : s.felt ? `<p>It felt ${{ close: 'too close', in: 'comfortable', behind: 'like falling behind' }[s.felt]}. That’s your impression, not a measurement.</p>` : s.how === 'off' ? '' : '<p>There were no taps, so there’s no décalage for this round.</p>'}
   <h3>Next</h3><p>${why}</p>
-  ${s.dropped.length ? `<h3>Court words to win back</h3>${termList(s.dropped)}<p class="after">They join your daily cards.</p>` : ''}
+  ${wonBack(s)}
   <div class="foot"><p class="count">Counted from your own marks. It isn’t an exam score.</p>${S.run.i == null ? `<div class="two">${button('leave', 'Finish', 'plain')}${button('simagain', `Again at ${pace}`, 'main', pace)}</div>` : ''}</div>`;
 }
 

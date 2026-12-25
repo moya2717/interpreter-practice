@@ -258,9 +258,10 @@ function scriptView(r, t) {
   if (r.phase !== 'mark' && sceneOf(r)) return sceneView(r);
   if (r.phase !== 'mark' && isRally(r)) return rallyView(r);
   if (isSteal(r)) return stealView(r);
+  if (isDocket(r) && r.phase === 'meet') return docketMeet(r);
   const script = scriptOf(t.n), { who, text: line } = lineOf(t.n, r.lines[r.at]), from = who === 'Q' ? 'en' : 'es', scene = sceneOf(r);
   const same = t.mode === 'same', to = target(r, t), into = to.lang === 'es' ? 'Spanish' : 'English', last = r.at + 1 === r.lines.length;
-  const top = isRally(r) ? rallyTop(r) : `<p class="count">${esc(script.title[0].toUpperCase() + script.title.slice(1))}, line ${r.at + 1}${r.trial ? '' : ` of ${r.lines.length}`}. ${scene ? sideOf(scene, who).them : who === 'Q' ? 'The lawyer' : 'The witness'}, in ${from === 'en' ? 'English' : 'Spanish'}.</p>`;
+  const top = isRally(r) ? rallyTop(r) : isDocket(r) ? docketTop(r) : `<p class="count">${esc(script.title[0].toUpperCase() + script.title.slice(1))}, line ${r.at + 1}${r.trial ? '' : ` of ${r.lines.length}`}. ${scene ? sideOf(scene, who).them : who === 'Q' ? 'The lawyer' : 'The witness'}, in ${from === 'en' ? 'English' : 'Spanish'}.</p>`;
   if (r.phase === 'hear') {
     const mock = t.mode === 'mock', spent = mock && r.repeats >= 2;
     return `${top}<div class="card hear">
@@ -292,13 +293,14 @@ function nextLine() {
   const r = S.run, t = r.now, i = r.lines[r.at], wasHeard = r.phase === 'hear' || t.mode !== 'score';
   if (t.mode !== 'mock') r.missed[i] ||= [];
   r.added += r.addedHere ? 1 : 0; Recorder.clear();
-  if (r.at + 1 === r.lines.length) return finishTool({ t: 'script', n: t.n, mode: t.mode, pick: t.pick, lines: r.missed, added: r.added, repeats: r.repeats });
+  const words = isDocket(r) && courtWords(t.n, r.missed); if (words) r.marks = lostCards(words);
+  if (r.at + 1 === r.lines.length) return finishTool({ t: 'script', n: t.n, mode: t.mode, pick: t.pick, lines: r.missed, added: r.added, repeats: r.repeats, ...words });
   go({ run: { ...r, at: r.at + 1, phase: t.mode === 'score' ? 'mark' : 'hear', heard: false, addedHere: false, said: '', dictate: false, consent: false } });
   if (wasHeard && t.mode !== 'score') play();
 }
 
 function play() {
-  const r = S.run, i = r.lines[r.at], { who, text: line } = lineOf(r.now.n, i), lang = who === 'Q' ? 'en' : 'es', scene = sceneOf(r), script = scriptOf(r.now.n), sound = scene ? SHOWS[scene.kind].tape : script.tape;
+  const r = S.run, i = r.lines[r.at], { who, text: line } = lineOf(r.now.n, i), lang = who === 'Q' ? 'en' : 'es', scene = sceneOf(r), script = scriptOf(r.now.n), sound = scene ? SHOWS[scene.kind].tape : script.tapeOf?.(i) || script.tape;
   if (r.heard) { if ((['mock', 'rally', 'steal'].includes(r.now.mode) || r.trial) && r.repeats >= 2) return; r.repeats++; }
   r.heard = true; keep(); draw();
   const el = $('.play');
@@ -312,7 +314,7 @@ function endView(r, day) {
   const next = r.i == null ? -1 : day.steps.findIndex((s, i) => i > r.i && !docs()[stepId(day.date, i)]), rest = day?.course && next > 0;
   const say = r.kind === 'terms' ? termsResult(r) : r.results.some(x => x.mode === 'sim') ? simEnd(r.results.filter(x => x.mode === 'sim')) : r.results.length ? r.results.map(resultText).join('') : r.kind === 'procedure'
     ? `<h1>${{ clear: 'You know this one.', peek: 'Almost there.', notyet: 'It will come back.' }[r.recall]}</h1><p>Try it once more in your own words before bed. It takes a minute.</p>` : '<h1>Done.</h1>';
-  if (['scene', 'rally'].includes(r.results[0]?.mode) || r.results[0]?.t === 'steal' || r.i == null && r.results[0]?.mode === 'sim') return say;
+  if (['scene', 'rally', 'docket'].includes(r.results[0]?.mode) || r.results[0]?.t === 'steal' || r.i == null && r.results[0]?.mode === 'sim') return say;
   return `${say}<div class="foot">${next < 0 ? button('leave', 'Finish', 'main') : rest
     ? `<p>That’s all you need on a class day.</p><div class="two">${button('start', 'Keep going', 'plain', next)}${button('leave', 'Finish', 'main')}</div>`
     : button('start', `Next: ${lower(stepName(day.steps[next]))}, ${day.steps[next].min} min`, 'main', next)}</div>`;
@@ -329,6 +331,7 @@ function resultText(x) {
   if (x.mode === 'scene') return sceneEnd(x);
   if (x.mode === 'rally') return rallyEnd(x);
   if (x.t === 'steal') return stealEnd(x);
+  if (x.mode === 'docket') return docketEnd(x);
   if (x.mode === 'mock') return '<h1>The scripted part is done.</h1><p>You’ll mark it on scoring day.</p>';
   const s = scoreRun(x), worst = lostByKind([x]).filter(k => k.lost).sort((a, b) => b.lost - a.lost || b.share - a.share)[0], heavy = Object.values(x.lines).some(m => m.length > 3);
   return `<h1>You kept ${s.of - s.lost} of ${s.of} details.</h1>${worst ? `<p>${KINDS[worst.kind].name}: ${worst.lost} of ${worst.of} lost. ${KINDS[worst.kind].tip}</p>` : '<p>Nothing was lost.</p>'}
@@ -358,6 +361,7 @@ function progressView() {
     ${kinds.length ? `<h3>What gets lost</h3><ul class="rows wide">${kinds.map(k => `<li><b>${KINDS[k.kind].name}</b>${bar([[k.lost, 'c']], k.of)}<i>${k.lost} of ${k.of}</i></li>`).join('')}</ul>` : ''}
 
     ${rallyStats(all)}
+    ${docketStats(all)}
     ${stealStats(all)}
     ${sceneStats(all)}
     ${simStats(all)}
@@ -371,7 +375,7 @@ function progressView() {
     <p>You practised on ${did} of ${plural(past.length, 'day')} so far, ${plural(minutes(all), 'minute')} in all.</p>
     <div class="grid">${PLAN.days.map(d => `<button class="${dayState(all, d)} ${d.date === iso() ? 'now' : ''}" data-do="day" data-arg="${d.date}" aria-label="${pretty(d.date)}, ${{ full: 'done', course: 'terms done', part: 'started' }[dayState(all, d)] || 'not done'}">${local(d.date).getDate()}</button>`).join('')}</div>
 
-    <p class="fine">Everything here comes from your own marks. It isn’t an exam score, and it can’t tell you whether you’ll pass. The details to listen for were picked for this app, not by exam raters, and the Spanish terms and the sample answers haven’t been checked against a court glossary.</p>
+    <p class="fine">Everything here comes from your own marks. It isn’t an exam score, and it can’t tell you whether you’ll pass. The details to listen for were picked for this app, not by exam raters, and nobody has checked the sample answers. Most of the Spanish terms are on a court’s own list, and each one’s word help says which court.</p>
     <h2>Voice</h2>
     <div class="two">${[['recorded', 'Recorded'], ['phone', 'Phone’s voice']].map(([v, l]) => button('voice', l, Voice.recorded === (v === 'recorded') ? 'on' : 'plain', v)).join('')}</div>
     <p>Recordings play with your phone on silent. The phone’s voice may sound more natural, but silent mode mutes it.</p>
@@ -426,7 +430,7 @@ function classView() {
 
 const take = (...ids) => { const v = ids.map(id => (S.form[id] || '').trim()); ids.forEach(id => delete S.form[id]); return v; };
 const acts = {
-  ...lawyerActs, ...sceneActs, ...rallyActs, ...stealActs, ...simActs,
+  ...lawyerActs, ...sceneActs, ...rallyActs, ...stealActs, ...docketActs, ...simActs,
   tab: t => go({ tab: t, date: null }), today: () => go({ tab: 'today', date: null }), days: () => go({ tab: 'days' }), day: d => go({ tab: 'today', date: d === today().date ? null : d }),
   start: i => start(+i), leave() { if (S.run.kind === 'lawyer' && S.run.row && S.run.phase !== 'end') endRound(); Listen.cancel(); Voice.hush(); Recorder.stop(); Recorder.clear(); go({ run: null, said: '' }); },
   phase: p => { S.run.phase = p; S.run.peek = S.run.consent = S.run.dictate = false; go({}); }, peek() { S.run.peek = !S.run.peek; go({}); },
@@ -555,6 +559,7 @@ if (S.run && isSim(S.run)) Court.load();
 if (S.run?.kind === 'lawyer') Lawyer.load();
 if (S.run && sceneOf(S.run)) SHOWS[sceneOf(S.run).kind].tape.load();
 if (S.run && (isRally(S.run) || isSteal(S.run))) scriptOf(S.run.now.n).tape.load();
+if (S.run && isDocket(S.run)) loadDocket(S.run);
 draw(); Store.open();
 if (HOME && location.protocol === 'https:' && navigator.serviceWorker) {
   const updating = navigator.serviceWorker.controller; // a newer version shows at once and keeps your place, unless you're typing or recording

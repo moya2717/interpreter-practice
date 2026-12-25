@@ -4,8 +4,8 @@ const RIVAL = 'Mr. Quill', isSteal = r => r.now?.mode === 'steal', stealRuns = a
 const caught = points => points.filter(p => p.caught).length;
 
 function openSteal() {
-  const plays = stealRuns(docs()), times = m => plays.filter(p => p.n === m.id).length, last = S.run?.now?.n || plays.at(-1)?.n;
-  const match = shuffle(MATCHES.filter(m => m.id !== last)).sort((a, b) => times(a) - times(b))[0], tool = { t: 'script', n: match.id, mode: 'steal', pick: 'all' };
+  const plays = stealRuns(docs()), times = m => plays.filter(p => p.n === m.id).length, last = S.run?.now?.n || plays.at(-1)?.n, pull = pulling();
+  const match = shuffle(MATCHES.filter(m => m.id !== last)).sort((a, b) => times(a) - pull(a.id) - times(b) + pull(b.id))[0], tool = { t: 'script', n: match.id, mode: 'steal', pick: 'all' };
   go({ run: { day: iso(), i: null, kind: 'drill', name: 'Steal the point', sec: 0, results: [], tools: [tool], tool: 0, ...openTool(tool), phase: 'meet', points: [] } });
   match.tape.load();
 }
@@ -45,7 +45,7 @@ function stealView(r) {
 function stealEnd(x) {
   const mine = caught(x.points), won = mine > x.points.length / 2, missed = [...new Set(x.points.filter(p => !p.caught).map(p => details(x.n, p.i)[p.k].kind))];
   return `<h1>${won ? `You beat ${RIVAL}, ${mine} to ${x.points.length - mine}.` : `${RIVAL} wins, ${x.points.length - mine} to ${mine}.`}</h1>${board(x.points)}
-  <p>${missed.length ? `What got past you: ${missed.map(k => lower(KINDS[k].name)).join('; ')}. Listen for ${missed.length > 1 ? 'those' : 'that'} when you check yourself too.` : 'Nothing got past you.'}</p>${wonBack(x.dropped)}
+  <p>${missed.length ? `What got past you: ${missed.map(k => lower(KINDS[k].name)).join('; ')}. Listen for ${missed.length > 1 ? 'those' : 'that'} when you check yourself too.` : 'Nothing got past you.'}</p>${wonBack(x)}
   <div class="foot"><div class="two">${button('leave', 'Finish', 'plain')}${button('steal', won ? 'Next match' : 'Rematch', 'main')}</div></div>`;
 }
 function stealStats(all) {

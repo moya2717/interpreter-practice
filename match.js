@@ -65,6 +65,12 @@ function find(said, words, lang, used = new Set(), span = tokens(words, lang).le
   return best;
 }
 
+// Another right word for the court term in a detail ("orden de allanamiento" for "orden de registro"). It counts when the detail is only that term. With more words around it, you decide.
+function otherWord(key, p, text, said, lang) {
+  const list = key && !/^trap/.test(key) && WORDS[key]?.[HELP[lang].also]; if (!list || !list.some(([w]) => w.split(',').some(v => find(said, v, lang).sure === 2)) || mixUp(key, text, lang)) return;
+  const own = content(lang === 'es' ? term(key).es : term(key).en, lang); return content(p.text, lang).every(w => own.some(o => same(w, o, lang))) ? 'heard' : 'unsure';
+}
+
 // How each detail of a line came through, as its number and "heard", "lost" or "unsure". Also says if you added a "no".
 function judge(text, parts, lang, terms = []) {
   const said = tokens(text, lang), sample = tokens(parts.map(p => p.text).join(''), lang), marks = {}, used = new Set(), numbers = [], count = words => words.filter(w => NO[lang].has(w)).length, times = (all, w) => all.filter(x => same(w, x, lang)).length; let nos = 0;
@@ -72,7 +78,7 @@ function judge(text, parts, lang, terms = []) {
     const best = p.versions.map(v => ({ ...find(said, v, lang, used), v })).sort((a, b) => b.sure - a.sure || !!a.taken - !!b.taken)[0];
     // Not proof when the same words come up again in the line and you said them fewer times, or when they sat inside a phrase that means something else.
     const need = content(best.v, lang), fewer = need.every(w => times(sample, w) > Math.max(1, times(said, w))), inside = best.sure === 2 && terms[p.k] && mixUp(terms[p.k], text, lang);
-    marks[p.k] = best.sure === 2 && !best.taken && !fewer && !inside ? 'heard' : best.sure || saidLocally('', p.versions.join(' '), text, lang) ? 'unsure' : 'lost';
+    marks[p.k] = best.sure === 2 && !best.taken && !fewer && !inside ? 'heard' : (!inside && otherWord(terms[p.k], p, text, said, lang)) || (best.sure || saidLocally('', p.versions.join(' '), text, lang) ? 'unsure' : 'lost');
     nos += best.sure === 2 ? count(tokens(best.v, lang)) : Math.max(...p.versions.map(v => count(tokens(v, lang))));
     if (best.sure === 2) { best.spots.forEach(s => used.add(s)); if (best.spots.length === 1 && /\d/.test(said[best.spots[0]])) numbers.push([p.k, best.spots[0]]); }
   }

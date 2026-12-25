@@ -42,13 +42,13 @@ function talk() {
   });
 }
 const stretch = r => r.lines.map(id => LINES[id]);
-const termsIn = r => stretch(r).flatMap(l => l.keys);
+const termsSaid = r => stretch(r).flatMap(l => l.keys);
 // Words that look alike in both languages and trip up everyone. They come up in the games, though they aren't in the plan's list.
 const TRAPS = [['council', 'el consejo'], ['currently', 'actualmente'], ['to attend', 'asistir a'], ['to intend', 'pretender'], ['conviction, sentence', 'la condena'], ['to put up with', 'soportar'], ['possibly', 'eventualmente'], ['argument', 'la discusión'], ['commitment', 'el compromiso'], ['to carry out', 'realizar'], ['relatives', 'los parientes'], ['warning', 'la advertencia'], ['pregnant', 'embarazada'], ['to remind, to remember', 'recordar'], ['to bother', 'molestar'], ['insult', 'la injuria']];
 const term = key => { const [n, i] = key.split('-'), [en, es] = n === 'trap' ? TRAPS[i] : PLAN.sets[n - 1].terms[i]; return { key, en, es }; };
 
 function keepUp() {
-  const r = S.run, keys = termsIn(r), kept = keys.filter(k => !(k in r.marks));
+  const r = S.run, keys = termsSaid(r), kept = keys.filter(k => !(k in r.marks));
   r.kept = [...new Set([...r.kept, ...kept])].filter(k => !(k in r.marks)); r.row += kept.length;
   if (kept.length < keys.length) return endRound();
   r.at++; nextStretch();
@@ -88,7 +88,7 @@ function lawyerView(r) {
   if (r.phase === 'marks') {
     const lost = Object.keys(r.marks).length, next = levelOf(r.at + 1);
     return `${top}<h1>Did you drop any?</h1><p>Tap each term you left out or changed. Another right version counts.</p>
-    <div class="terms">${termsIn(r).map(term).map(t => `<button data-do="dropped" data-arg="${t.key}" aria-pressed="${t.key in r.marks}"><b>${esc(t.en)}</b><span lang="es">${esc(t.es)}</span></button>`).join('')}</div>
+    <div class="terms">${termsSaid(r).map(term).map(t => `<button data-do="dropped" data-arg="${t.key}" aria-pressed="${t.key in r.marks}"><b>${esc(t.en)}</b><span lang="es">${esc(t.es)}</span></button>`).join('')}</div>
     <div class="foot">${button('keepup', lost ? `I dropped ${lost === 1 ? 'one' : lost}, end the round` : next > level ? `Kept them all, on to level ${next}` : 'Kept them all, keep going', lost ? 'plain main lost' : 'main')}</div>`;
   }
   const dropped = Object.keys(r.marks).map(term), line = stretch(r).find(l => l.keys.some(k => k in r.marks));
