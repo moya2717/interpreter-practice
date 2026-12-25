@@ -49,3 +49,11 @@
 .card-table{width:100%;border-collapse:collapse;background:var(--card);border-radius:18px;overflow:hidden;margin:0 0 14px;font-variant-numeric:tabular-nums}.card-table :is(th,td){padding:9px 16px;text-align:right;border-top:1px solid var(--line)}.card-table :is(th,td):first-child{text-align:left}.card-table th{border:0;font-size:14px;color:var(--soft)}.card-table .won{font-weight:700;color:var(--blue-ink)}
 .past li{display:grid;grid-template-columns:minmax(0,1fr) auto}.past li>span{grid-column:1/-1}.past li>i{grid-area:1/2;font-style:normal;color:var(--soft)}
 h3+[data-verdict] h1{font-size:22px}.big+.taunt{margin-top:0}
+/* Choosing an opponent */
+.foes{display:grid;gap:12px;padding-bottom:8px}
+.foe{display:grid;grid-template-columns:92px minmax(0,1fr);align-items:center;gap:0 14px;text-align:left;background:var(--card);border-radius:20px;padding:14px;font-weight:400;border:0;border-bottom:4px solid var(--foe);min-height:120px}
+.foe>svg{--ink:#f3f1ff;grid-row:1/6;width:92px;height:92px;margin:0;border-radius:18px;overflow:hidden;background:radial-gradient(circle at 50% 40%,var(--foe),var(--dark) 82%)}
+.foe :is(small,b,span,em){grid-column:2}.foe small{font-size:14px;font-weight:600;color:var(--soft)}.foe small i{font-style:normal;border-radius:7px;padding:1px 8px;margin-right:4px;color:#12072f}.foe b{font-size:20px}.foe span{color:var(--soft);font-size:16px}.foe em{font-style:normal;font-weight:600;font-size:15px}
+.foe i.easy{background:#5dffa8}.foe i.medium{background:#ffc83d}.foe i.hard{background:#ff8fa3}.foe i.boss{background:#ff2d46;color:#fff}
+.foe.next{box-shadow:0 0 0 3px var(--foe)}.foe:disabled{opacity:1}.foe:disabled>svg{filter:grayscale(1) brightness(.5)}.foe:disabled b{color:var(--soft)}
+header .toall{display:block;width:auto;min-height:0;margin:0 0 10px;padding:4px 0;border:0;background:none;color:#fff;font-size:16px;font-weight:600}

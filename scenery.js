@@ -108,10 +108,10 @@ const meetingLast = x => { const scene = scriptOf(x.n); return inCourt(scene) ? 
 
 // rounds: true for each one you won. lead: how far ahead you are in this one. state: how the last call went.
 const FACES = { '': ['ready', 'smug'], got: ['grin', 'rattled'], lost: ['hurt', 'winning'], won: ['winning', 'beaten'], beat: ['beaten', 'winning'] };
-function duel({ rounds = [], of = 5, lead = 0, state = '', moving }) {
+function duel({ foe = BOSS, rounds = [], of = 5, lead = 0, state = '', moving }) {
   const [mine, his] = FACES[state], ahead = rounds.filter(Boolean).length * 2 - rounds.length, now = Math.max(-42, Math.min(42, (ahead + lead) * 9)), won = rounds.filter(Boolean).length, lost = rounds.length - won;
-  const edge = 'M208-4L190 82 171 94 152 184', gem = i => { const c = i < won ? GOLD : i >= of - lost ? RED : ''; return `<g transform="translate(${180 + (i - (of - 1) / 2) * 28} 164)"><path d="M0-10L9 0 0 10-9 0Z" fill="${c || '#ffffff22'}" stroke="${c ? '#fff' : '#fff9'}" stroke-width="1.6"/>${c ? '<path d="M0-10L3 0 0 10-9 0Z" fill="#fff" opacity=".3"/>' : ''}</g>`; }, wide = of * 14 + 2;
-  return scenery('duel', `<defs><clipPath id="myside"><path transform="translate(${now} 0)" d="${edge}H-60V-4Z"/></clipPath></defs><rect width="360" height="180" fill="#3a0413"/>${rays(300, 90, 16, RED, .24)}${glow(292, 70, 88, RED, .3)}<g class="rival ${state === 'got' ? 'shaken' : ''}">${bust(facing(cast('Rival', his)), 284 + now / 3, 186, 1.18)}</g>
+  const edge = 'M208-4L190 82 171 94 152 184', gem = i => { const c = i < won ? GOLD : i >= of - lost ? RED : ''; return `<g transform="translate(${180 + (i - (of - 1) / 2) * gap} 164)"><path d="M0-10L9 0 0 10-9 0Z" fill="${c || '#ffffff22'}" stroke="${c ? '#fff' : '#fff9'}" stroke-width="1.6"/>${c ? '<path d="M0-10L3 0 0 10-9 0Z" fill="#fff" opacity=".3"/>' : ''}</g>`; }, gap = Math.min(28, 210 / of), wide = of * gap / 2 + 2;
+  return scenery('duel', `<defs><clipPath id="myside"><path transform="translate(${now} 0)" d="${edge}H-60V-4Z"/></clipPath></defs><rect width="360" height="180" fill="${foe.dark}"/>${rays(300, 90, 16, foe.color, .24)}${glow(292, 70, 88, foe.color, .3)}<g class="rival ${state === 'got' ? 'shaken' : ''}">${bust(facing(cast(foe.face, his)), 284 + now / 3, 186, 1.18)}</g>
     <g clip-path="url(#myside)"><rect width="360" height="180" fill="#0a1450"/>${rays(64, 90, 16, CYAN, .16, .4)}${glow(70, 70, 88, '#2f6bff', .38)}<g class="${state === 'lost' ? 'shaken' : ''}">${bust(you(mine), 78 + now / 3, 190, 1.18)}</g></g>
     <g class="bolt" transform="translate(${now} 0)" fill="none"><path class="halo" d="${edge}" stroke="#ff8a9a" stroke-width="16" opacity=".28"/><path d="${edge}" stroke="#ffd7dc" stroke-width="8" opacity=".5"/><path d="${edge}" stroke="#fff" stroke-width="3.4"/></g>
     ${state === 'got' ? spark(208 + now, 96, 26, '#ffe45c') : state === 'lost' ? spark(154 + now, 100, 26, RED) : ''}<path d="M${180 - wide} 149H${180 + wide}L${190 + wide} 164 ${180 + wide} 179H${180 - wide}L${170 - wide} 164Z" fill="#0b0726" opacity=".84"/>${each(of, gem)}${state === 'won' ? CONFETTI : ''}`, moving);
@@ -119,7 +119,7 @@ function duel({ rounds = [], of = 5, lead = 0, state = '', moving }) {
 
 function duelScene(r) {
   const calls = callsSoFar(r), now = callNow(r), over = r.phase === 'card' && calls, rounds = r.fight.filter(x => x.calls.length === CALLS).map(x => tookRound(x.calls));
-  return duel({ rounds, lead: over ? 0 : 2 * wins(calls) - calls.length, state: over ? tookRound(calls) ? 'got' : 'lost' : now ? now.won ? 'got' : 'lost' : '', moving: justNow(r) && (now || over) });
+  return duel({ foe: foeOf(r), of: r.fight.length, rounds, lead: over ? 0 : 2 * wins(calls) - calls.length, state: over ? tookRound(calls) ? 'got' : 'lost' : now ? now.won ? 'got' : 'lost' : '', moving: justNow(r) && (now || over) });
 }
 
 /* The docket: people wait, are heard and leave, while the files move across the bench ------------------ */

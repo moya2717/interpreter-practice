@@ -31,11 +31,11 @@ function witnessMore(plays) {
   return `${calls.length ? `<h4>Objections</h4>${tally([line('Real errors you corrected', right(errors), errors.length), line('Bluffs you stood up to', right(bluffs), bluffs.length)])}` : ''}${latestKept(plays, p => `Jury ${p.level}`)}`;
 }
 function stealMore(plays) {
-  const fights = fightsIn(plays), matches = matchesIn(plays), points = pointsIn(plays), his = plays.flatMap(p => callsOf(p, true)), into = who => points.filter(p => lineOf(p.n, p.i)?.who === who), kindOf = p => details(p.n, p.i)[p.k]?.kind, row = (name, list) => line(name, wins(list), list.length);
+  const fights = fightsIn(plays), matches = matchesIn(plays), points = pointsIn(plays), his = plays.flatMap(p => callsOf(p, true)), good = rightIn(plays), faced = LADDER.filter(f => fightsWith(fights, f).length), into = who => points.filter(p => lineOf(p.n, p.i)?.who === who), kindOf = p => details(p.n, p.i)[p.k]?.kind, row = (name, list) => line(name, wins(list), list.length);
   const ended = won => ['knockout', 'submission', 'decision'].map(how => [how, fights.filter(p => p.end.won === won && p.end.how === how).length]).filter(([, n]) => n).map(([how, n]) => `${n} by ${how}`).join(', ');
-  return `${fights.length ? `<h4>How your fights ended</h4><p>${ended(true) ? `You won ${ended(true)}.` : 'No wins yet.'}${ended(false) ? ` ${him()} won ${ended(false)}.` : ''}</p>${latest(fights, p => `<li><b>${short(p.day)}</b><span>${p.end.won ? 'You' : him()}, by ${p.end.how}, round ${p.rounds.length}</span></li>`)}` : ''}
-  ${his.length ? `<h4>When he corrects you</h4>${tally([row('Bluffs you stood up to', his.filter(c => !c.real)), row('Real corrections you called right', his.filter(c => c.real))])}` : ''}
-  <h4>Errors caught</h4>${tally([row('Into Spanish', into('Q')), row('Into English', into('A'))])}<h4>By kind of error</h4>${tally(Object.keys(KINDS).map(k => row(KINDS[k].name, points.filter(p => kindOf(p) === k))))}
+  return `${fights.length ? `<h4>You against each opponent</h4>${tally(faced.map(f => { const mine = fightsWith(fights, f), [won] = tallyOf(mine); return line(nameOf(f), won, mine.length, 'Won'); }))}<h4>How your fights ended</h4><p>${ended(true) ? `You won ${ended(true)}.` : 'No wins yet.'}${ended(false) ? ` You lost ${ended(false)}.` : ''}</p>${latest(fights, p => `<li><b>${short(p.day)}</b><span>${p.end.won ? 'Beat' : 'Lost to'} ${nameOf(foeOf(p))}, by ${p.end.how}, round ${p.rounds.length}</span></li>`)}` : ''}
+  ${his.length ? `<h4>When they correct you</h4>${tally([row('Bluffs you stood up to', his.filter(c => !c.real)), row('Real corrections you called right', his.filter(c => c.real))])}` : ''}
+  <h4>Errors caught</h4>${tally([row('Into Spanish', into('Q')), row('Into English', into('A')), ...good.length ? [row('Right versions you left alone', good)] : []])}<h4>By kind of error</h4>${tally(Object.keys(KINDS).map(k => row(KINDS[k].name, points.filter(p => kindOf(p) === k))))}
   ${matches.length ? `<p>These include ${plural(matches.length, 'match', 'matches')} from before the fights. You won ${matches.filter(p => p.points.filter(x => x.caught).length > p.points.length / 2).length}.</p>` : ''}`;
 }
 function rallyMore(plays) {
@@ -53,9 +53,9 @@ function simMore(all) {
 const RECORDS = [
   { game: 'rally', art: () => NET, plays: rallyRuns, figure: longest, means: p => `Details in your longest sentence, from ${plural(p.length, 'rally', 'rallies')}`, more: rallyMore },
   { game: 'witness', art: () => face(cast('Doña Chela')), plays: all => scenePlays(all, 'witness'), figure: p => `${Math.max(...p.map(x => x.level))} of 12`, means: p => `Your fullest jury, in ${plural(p.length, 'witness', 'witnesses')}`, more: witnessMore },
-  { game: 'steal', art: () => face(cast('Rival')), plays: stealRuns, more: stealMore,
-    figure: p => fightsIn(p).length ? against(p).join('-') : `${wins(pointsIn(p))} of ${pointsIn(p).length}`,
-    means: p => fightsIn(p).length ? `You against ${him()}. ${wins(pointsIn(p))} of ${pointsIn(p).length} errors caught` : `Errors caught ${inRounds(p, 'match', 'matches')}` },
+  { game: 'steal', art: () => face(cast(nextFoe(fightsIn(stealRuns(docs()))).face)), plays: stealRuns, more: stealMore,
+    figure: p => fightsIn(p).length ? tallyOf(fightsIn(p)).join('-') : `${wins(pointsIn(p))} of ${pointsIn(p).length}`,
+    means: p => fightsIn(p).length ? `Fights won and lost, with ${LADDER.filter(f => beaten(fightsIn(p), f)).length} of ${LADDER.length} opponents beaten. ${wins(pointsIn(p))} of ${pointsIn(p).length} errors caught` : `Errors caught ${inRounds(p, 'match', 'matches')}` },
   { game: 'docket', art: () => GAVEL, plays: docketRuns, figure: p => `${p.flatMap(x => x.kept).length} of ${p.flatMap(x => [...x.kept, ...x.dropped]).length}`, means: p => `Court terms kept ${inRounds(p, 'list')}`, more: p => latest(p, x => line(short(x.day), x.kept.length, x.kept.length + x.dropped.length, 'Terms')) },
   { game: 'contact', art: () => face(ALIENS.Veshi.draw()), plays: all => scenePlays(all, 'contact'), more: contactMore,
     figure(p) { const talks = p.filter(x => !x.trial), { peace } = outcomes(talks); return talks.length ? `${peace} of ${talks.length}` : `${p.filter(x => x.turned == null).length} of ${p.length}`; },

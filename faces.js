@@ -38,6 +38,7 @@ function person({ skin, hair, coat, rim = '#ff8a4c', iris = '#2a160e', brow = DA
 const shine = (d, color) => `<path d="${d}" fill="none" stroke="${color}" stroke-width="2.6" stroke-linecap="round"/>`;
 // Hair, each with the part behind the head and the part in front.
 const HAIR = {
+  swept: (c, s) => [`<path d="M70 14L26 26 42 34 18 48 40 52 22 72 46 70 44 92 66 80Z" fill="${s}"/>`, `<path d="M110 42Q112 18 84 9 54 4 40 28L26 26 40 40 34 54 50 50 52 62 58 56 62 72 66 56Q66 44 82 36L98 42 104 32Z" fill="${c}"/>${shine('M104 32Q84 18 50 34M98 42Q80 28 54 46M92 14Q66 10 46 26', s)}`],
   spikes: (c, s) => ['', `<path d="M111 44Q118 28 104 22L108 12 92 16 88 6 76 14 64 8 60 20 46 24 52 34 46 46 56 50 58 62 64 58Q64 46 74 40L82 44 88 36 98 42 102 36Z" fill="${c}"/>${shine('M96 24Q80 18 64 28M88 30Q76 28 66 36', s)}`],
   blade: (c, s) => [`<path d="M40 18L30 108 66 100 72 30Z" fill="#120b22"/>`, `<path d="M112 46Q116 14 82 10 42 8 40 44L34 112 62 98 60 62Q74 58 80 36L92 48 112 46Z" fill="${c}"/>${shine('M100 24Q70 14 52 40L46 88', s)}`],
   bun: (c, s) => [`<circle cx="46" cy="24" r="17" fill="${s}"/>`, `<path d="M111 44Q114 14 82 12 48 12 48 48L50 66 60 58Q66 42 88 36 104 34 111 44Z" fill="${c}"/>${shine('M98 22Q72 18 56 44', s)}`],
@@ -64,6 +65,13 @@ const CAST = {
   You: { skin: '#d18d63', hair: HAIR.spikes('#231634', '#5a48a8'), coat: suit('#2743e6', '#4b69ff', ''), rim: CYAN, extra: headset('#ffc83d', '#d98a00') },
   // Your nemesis: you, gone wrong. The same face, hair and headset, in blood red and black, with a scar.
   Rival: { skin: '#c98b74', hair: HAIR.spikes('#1a060d', '#ff2d46'), coat: suit('#23080f', '#a30f2a', '', '#0d0407'), rim: RED, iris: '#ff1f3d', mood: 'smug', extra: `${headset(RED, '#3a0610')}<path d="M88 43L83 54M81 69L78 78" stroke="#fff0ea" stroke-width="2.8" stroke-linecap="round"/>` },
+  Buzz: { skin: '#e9b48c', hair: HAIR.crop('#ff7a2f', '#ffc08a'), coat: suit('#d9b800', '#ffe14d', '', '#20242e'), rim: '#ffc83d', iris: '#1f6b4a', brow: '#a8431a', mood: 'grin', extra: headset('#20242e', '#ffe14d') + '<path d="M66 40L108 34 110 44 90 48 86 43 82 49 66 48Z" fill="#20242e"/><path d="M70 42L82 40M92 40l12-2" stroke="#7bf0ff" stroke-width="3" stroke-linecap="round"/>' },
+  Penny: { skin: '#8f5a3c', hair: HAIR.curls('#6a2fd0', '#b18cff'), coat: suit('#0f8f7f', '#1fc9ae', ''), rim: '#4ff0b8', mood: 'calm', extra: headset('#4ff0b8', '#0c4a40') + earring('#ffc83d') },
+  Velvet: { skin: '#d9a07c', hair: HAIR.part('#2a1140', '#7a4ab8'), coat: suit('#5b1d8f', '#8a3fd0', '#ffc83d', '#1a0b2e'), rim: VIOLET, iris: '#5b2d7a', mood: 'smug', extra: headset('#c98bff', '#3a1266') + '<path d="M85 84Q92 78 97 82 102 78 109 81 104 86 97 84 91 88 85 84Z" fill="#2a1140"/>' },
+  Amy: { skin: '#e4ecff', hair: HAIR.long('#f4f8ff', '#9fc4ff'), coat: suit('#17324f', '#2f6a9c', '', '#bfe4ff'), rim: '#9ff0ff', iris: '#18b8d8', brow: '#6f8db8', mood: 'smug', extra: headset('#9ff0ff', '#17324f') },
+  Quill: { skin: '#f1d6df', hair: HAIR.swept('#dfe4f7', '#8d93b8'), rim: PINK, iris: '#c0125f', brow: '#3a3350', mood: 'smug',
+    coat: `<path d="M6 160Q12 122 52 114L62 104 98 108 112 118Q144 126 150 160Z" fill="#2a1850"/><path d="M6 160Q12 122 52 114L56 160Z" fill="#170b33"/><path d="M66 116L82 160H104L98 112Z" fill="#f2f0ff"/><path d="M80 120L94 118 100 160H86Z" fill="#d81b6f"/><path d="M52 98L44 128 80 160H92L66 124 66 100Z" fill="#3a2168"/><path d="M52 98L44 128 48 131 58 101Z" fill="${PINK}"/><path d="M100 104L112 122 106 160H100L98 122Z" fill="#3a2168"/><g transform="translate(57 136) rotate(24)"><path d="M0 14Q-6-2 6-14 12 0 2 10Z" fill="#dfe4f7"/><path d="M0 17Q1 4 5-10" stroke="#8d93b8" stroke-width="1.4" fill="none"/></g>`,
+    extra: `<path d="M50 60L62 56 64 72 54 78Z" fill="#c9cfe8"/><circle cx="57" cy="66" r="3" fill="${PINK}"/><path d="M58 76Q64 92 82 95" fill="none" stroke="#c9cfe8" stroke-width="2.6" stroke-linecap="round"/><circle cx="83" cy="95" r="2.8" fill="${PINK}"/>` },
   Judge: { skin: '#a9693f', hair: HAIR.waves('#cfcadd', '#8f88a5'), coat: ROBE, rim: VIOLET, brow: '#5d5670', mood: 'stern' },
   // The people who testify
   'Doña Chela': { skin: '#d08f62', hair: HAIR.bun('#cfcadd', '#8f88a5'), coat: knit('#7a35c9', '#a964f2'), rim: AMBER, brow: '#8f88a5', mood: 'calm', extra: GLASSES + earring('#ff5d7a') },
