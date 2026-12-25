@@ -3,9 +3,7 @@ const READ = ['La orden de arresto se firmó el trece de marzo.', 'El fiscal pid
 const MICS = { phone: 'Phone', head: 'Headphones' };
 // The words of a line that came back, in the same order.
 function wordsRight(text, line) {
-  const a = tokens(line, 'es'), b = tokens(text, 'es'), best = a.map(() => 0).concat(0); // the longest run of words in common
-  for (const w of b) { let corner = 0; for (let i = 0; i < a.length; i++) { const above = best[i + 1]; best[i + 1] = a[i] === w ? corner + 1 : Math.max(above, best[i]); corner = above; } }
-  return best[a.length];
+  return shared(tokens(line, 'es'), tokens(text, 'es'));
 }
 const OF = READ.reduce((n, line) => n + tokens(line, 'es').length, 0), rounds = () => Local.get('hearing') || [];
 
@@ -27,7 +25,7 @@ const hearingActs = {
   hearingstart() { Object.assign(S.hearing, { at: 0, right: 0, last: null }); go({}); }, hearingstop() { Listen.cancel(); S.hearing.at = null; go({}); },
   hearinguse(k) { Local.set('ear', k); draw(); say(`Your Spanish answers now use ${EARS[k]}.`); },
   hearingread() {
-    const h = S.hearing; if (Listen.live) { Listen.stop(); $('[data-do=hearingread]').textContent = 'One moment…'; return; }
+    const h = S.hearing; if (Listen.live) { $('[data-do=hearingread]').textContent = 'One moment…'; return Listen.stop(); }
     const here = () => S.tab === 'hearing' && S.hearing === h && h.at != null;
     Listen.start('es', {
       ready: draw, hear: text => { const el = $('[data-heard]'); if (el) el.textContent = text; },

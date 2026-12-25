@@ -8,6 +8,7 @@ const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 const lower = s => s[0].toLowerCase() + s.slice(1);
 const shuffle = a => a.map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
 
+const VERSION = document.documentElement.dataset.version || 'test';
 const HOME = document.documentElement.hasAttribute('data-home'); // true at its own address, where entries stay on the phone
 const START = PLAN.days.find(d => !d.small).date, LAST = PLAN.days.at(-1).date; // the full plan, after the small warm-up days
 const dayOf = date => PLAN.days.find(d => d.date === date);
@@ -161,7 +162,7 @@ function voiceAnswer(r) {
   if (r.consent) return `<div class="note"><p>Your phone turns what you say into text, and an iPhone may send the sound to Apple to do that. This app keeps your marks and the words you fix, never the sound.</p><div class="two">${button('listen', 'Turn it on', 'main', 'on')}${button('listen', 'Not now', 'plain', '')}</div></div>`;
   if (r.dictate) return `<div class="form"><label for="said">Tap the box, then the microphone on your keyboard. Switch it to ${wants(r) === 'es' ? 'Spanish' : 'English'} first.</label><textarea id="said" rows="2">${esc(S.form.said)}</textarea><div class="two">${button('typed', 'Check my answer', 'main')}${button('voice2', 'Listen instead', 'plain')}</div></div>`;
   if (r.check) return `<div class="note"><p>I heard this. Tap a word I got wrong.</p><p class="heard" lang="${wants(r)}">${saidWords(r)}</p>${r.fixing == null ? `<div class="two">${button('again', 'Say it again', 'plain')}${button('marks', 'That’s right', 'main')}</div>` : ''}</div>`;
-  return `<div class="speak">${button('answer', !Listen.live ? 'Answer by voice' : Listen.ready ? 'Done speaking' : 'Wait for the microphone', Listen.live ? 'live' : listening() ? 'main' : 'plain')}<p data-heard>${Listen.live ? Listen.ready ? 'Go ahead, I’m listening.' : 'Turning it on…' : ''}</p>${r.stuck && !Listen.live ? button('dictate', 'Use the keyboard’s microphone', 'quiet') : ''}</div>`;
+  return `<div class="speak">${button('answer', !Listen.live ? r.silent ? 'Try again' : 'Answer by voice' : Listen.ready ? 'Done speaking' : 'Wait for the microphone', Listen.live ? 'live' : listening() ? 'main' : 'plain')}<p data-heard role="status">${Listen.live ? Listen.ready ? 'Go ahead, I’m listening. Take your time, pauses are fine.' : 'Turning it on…' : r.silent || ''}</p>${r.silent && !Listen.live ? button('dictate', 'Use the keyboard’s microphone', 'quiet') : ''}</div>`;
 }
 const hearing = r => Listen.live || r.check; // your answer isn't settled yet
 const wants = r => r.kind === 'terms' ? (r.cards[r.at].flip ? 'en' : 'es') : target(r, r.now).lang;
@@ -179,22 +180,21 @@ function markAnswer() {
   Object.assign(r, { marked: marks, unsure: Object.keys(marks).filter(k => marks[k] === 'unsure').map(Number), extra, phase: 'mark' }); r.missed[i] = [...missed];
   again ? (draw(), keep()) : go({});
 }
-function answer(again) {
+function answer() {
   const r = S.run;
-  if (Listen.live) { Listen.stop(); $('[data-do=answer]').textContent = 'One moment…'; return; }
+  if (Listen.live) { $('[data-do=answer]').textContent = 'One moment…'; return Listen.stop(); }
   if (!Listen.Api) { r.dictate = true; return draw(); }
   if (!listening()) { r.consent = true; return draw(); }
   Recorder.clear(); r.check = false;
+  r.silent = '';
   Listen.start(wants(r), {
-    ready: draw,
+    ready() { draw(); const run = Listen.run; setTimeout(() => S.run === r && Listen.run === run && Listen.deaf() && ($('[data-heard]').innerHTML = `I don’t hear anything yet. If you’re already speaking, ${button('relisten', 'start the microphone again', 'link')}`), 6000); },
     hear: text => { const el = $('[data-heard]'); if (el) el.textContent = text; },
-    done(guesses) { Local.set('listened', true); r.stuck = false; heardAnswer(guesses); },
+    done(guesses) { Local.set('listened', true); heardAnswer(guesses); },
     fail(why) {
-      if (why === 'no-speech') { draw(); return say('I didn’t catch that. Try once more.'); }
-      if (/language|not-allowed/.test(why) && Local.get('ear')) { Local.set('ear', null); draw(); return say('Your phone can’t use that Spanish here, so I went back to United States. Try once more.'); }
+      if (/language|not-allowed/.test(why) && Local.get('ear')) { Local.set('ear', null); r.silent = 'Your phone can’t use that Spanish here, so I went back to United States.'; return draw(); }
       if (/not-allowed/.test(why) && !Local.get('listened')) { r.dictate = true; draw(); return say('Your phone won’t let this app listen. Use the microphone on your keyboard instead.'); }
-      if (again !== true) { setTimeout(() => S.run === r && !Listen.live && r.phase !== 'end' && answer(true), 600); return; } // a hiccup is common, so try once more quietly
-      r.stuck = true; draw(); say(`Your phone stopped listening (${why}). Tap Answer by voice to try again.`);
+      r.silent = why === 'no-speech' ? 'No words came through. Your answer isn’t marked.' : `Your phone gave me no sound (${why}). Your answer isn’t marked.`; draw();
     },
   });
   draw();
@@ -310,11 +310,12 @@ function nextLine() {
   r.added += r.addedHere ? 1 : 0; Recorder.clear();
   const words = isDocket(r) && courtWords(t.n, r.missed); if (words) r.marks = lostCards(words);
   if (r.at + 1 === r.lines.length) return finishTool({ t: 'script', n: t.n, mode: t.mode, pick: t.pick, lines: r.missed, added: r.added, repeats: r.repeats, ...words });
-  go({ run: { ...r, at: r.at + 1, phase: t.mode === 'score' ? 'mark' : 'hear', heard: false, addedHere: false, said: '', check: false, dictate: false, consent: false } });
+  go({ run: { ...r, at: r.at + 1, phase: t.mode === 'score' ? 'mark' : 'hear', heard: false, addedHere: false, said: '', silent: '', check: false, dictate: false, consent: false } });
   if (wasHeard && t.mode !== 'score') play();
 }
 
 function play() {
+  Listen.cancel();
   const r = S.run, i = r.lines[r.at], { who, text: line } = lineOf(r.now.n, i), lang = who === 'Q' ? 'en' : 'es', scene = sceneOf(r), script = scriptOf(r.now.n), sound = scene ? SHOWS[scene.kind].tape : script.tapeOf?.(i) || script.tape;
   if (r.heard) { if ((['mock', 'rally', 'steal'].includes(r.now.mode) || r.trial) && r.repeats >= 2) return; r.repeats++; }
   r.heard = true; keep(); draw();
@@ -406,7 +407,7 @@ function progressView() {
     <p>${HOME ? 'Your entries live only on this phone, so copy them somewhere safe now and then.' : 'Copy your entries to keep a spare, or to move them to another version of this app.'}</p>
     ${button('copy', 'Copy all my entries', 'plain')}
     <details class="form"><summary>Bring entries back</summary><label for="r-text">Paste the copied entries</label><textarea id="r-text" rows="3">${esc(S.form['r-text'])}</textarea>${button('restore', 'Add them', 'plain')}</details>
-    <p class="fine">This version is from ${new Date(document.lastModified).toLocaleString('en-US', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.</p>
+    <p class="fine">Version ${VERSION}, from ${new Date(document.lastModified).toLocaleString('en-US', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.</p>
   </section>`;
 }
 
@@ -463,10 +464,10 @@ const acts = {
     if (!+right) { r.cards.push({ ...c, again: true }); if (WORDS[c.key]) { r.phase = 'help'; return go({}); } }
     acts.nextcard();
   },
-  nextcard() { const r = S.run; Voice.hush(); if (r.at + 1 === r.cards.length) return finishStep(); r.at++; r.phase = 'ask'; r.said = ''; go({}); },
+  nextcard() { const r = S.run; Voice.hush(); if (r.at + 1 === r.cards.length) return finishStep(); r.at++; r.phase = 'ask'; r.said = r.silent = ''; go({}); },
   answer: () => answer(), dictate() { S.run.dictate = true; draw(); }, listen(v) { S.run.consent = false; if (v) { Local.set('listen', v); answer(); } else draw(); },
   typed() { const [text] = take('said'); if (text) { heardAnswer([text]); markAnswer(); } else say('Say or type your answer first.'); }, voice2() { S.run.dictate = false; draw(); },
-  marks: markAnswer, again() { S.run.check = false; answer(); },
+  marks: markAnswer, again() { S.run.check = false; answer(); }, relisten() { Listen.cancel(); answer(); },
   ...misheardActs, ...hearingActs,
   listenoff() { Local.set('listen', null); draw(); },
   recall: how => finishStep({ recall: how }), finish: () => finishStep(), next: () => finishTool(),

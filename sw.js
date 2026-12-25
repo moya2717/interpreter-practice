@@ -1,5 +1,5 @@
 // Keeps the app working with no signal. Raise VERSION with every change so phones pick it up.
-const VERSION = 'interpreter-v29', RECORDINGS = 'recordings-1'; // raise RECORDINGS only when say.json changes
+const VERSION = 'interpreter-v30', RECORDINGS = 'recordings-1'; // raise RECORDINGS only when say.json changes
 const FILES = ['./', 'index.html', 'app.css', 'plan.js', 'speeches.js', 'contact.js', 'witness.js', 'rallies.js', 'matches.js', 'exchanges.js', 'papers.js', 'court.js', 'words.js', 'stats.js', 'store.js', 'sound.js', 'english.js', 'misheard.js', 'listen.js', 'match.js', 'faces.js', 'help.js', 'lawyer.js', 'scene.js', 'hidden.js', 'cases.js', 'objection.js', 'rally.js', 'steal.js', 'docket.js', 'delivery.js', 'sight.js', 'sim.js', 'hearing.js', 'games.js', 'app.js', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 // Up to December 25 some recordings had a label in front, so their lines started in the wrong place. Any kept from then goes, and comes again when it's needed.

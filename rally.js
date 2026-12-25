@@ -22,7 +22,7 @@ function returned() { // after your marks: a longer sentence, a second serve, or
   const r = S.run, i = r.lines[r.at], lost = r.missed[i] ||= [], clean = !lost.length && !r.addedHere;
   r.slips = [...new Set([...r.slips, ...lost])];
   if (clean && r.at + 1 < r.lines.length) { r.fault = false; return nextLine(); }
-  if (!clean && !r.fault) { r.added += r.addedHere ? 1 : 0; Recorder.clear(); go({ run: { ...r, fault: true, phase: 'hear', heard: false, addedHere: false, said: '', missed: {} } }); return play(); }
+  if (!clean && !r.fault) { r.added += r.addedHere ? 1 : 0; Recorder.clear(); go({ run: { ...r, fault: true, phase: 'hear', heard: false, addedHere: false, said: '', silent: '', missed: {} } }); return play(); }
   const lines = { [i]: r.slips }, words = courtWords(r.now.n, lines); r.marks = lostCards(words);
   finishTool({ t: 'script', n: r.now.n, mode: 'rally', pick: 'all', lines, row: clean ? details(r.now.n, i).length : r.at && details(r.now.n, i - 1).length, added: r.added + (r.addedHere ? 1 : 0), repeats: r.repeats, ...words });
 }
