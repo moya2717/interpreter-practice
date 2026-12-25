@@ -271,12 +271,12 @@ const answerTools = r => !r.heard ? '' : (Recorder.live || r.now.mode === 'mock'
 function scriptView(r, t) {
   if (r.phase !== 'mark' && sceneOf(r)) return sceneView(r);
   if (r.phase !== 'mark' && isRally(r)) return rallyView(r);
-  if (isSteal(r)) return stealView(r);
+  if (isSteal(r) && !(r.phase === 'mark' && r.stood != null)) return stealView(r);
   if (isSight(r)) return sightView(r);
   if (isDocket(r) && r.phase === 'meet') return docketMeet(r);
   const script = scriptOf(t.n), { who, text: line } = lineOf(t.n, r.lines[r.at]), from = who === 'Q' ? 'en' : 'es', scene = sceneOf(r);
   const same = t.mode === 'same', to = target(r, t), into = to.lang === 'es' ? 'Spanish' : 'English', last = r.at + 1 === r.lines.length;
-  const top = isRally(r) ? rallyTop(r) : isDocket(r) ? docketTop(r) : `<p class="count">${esc(script.title[0].toUpperCase() + script.title.slice(1))}, line ${r.at + 1}${r.trial ? '' : ` of ${r.lines.length}`}. ${scene ? esc(sideOf(scene, who).them) : who === 'Q' ? 'The lawyer' : 'The witness'}, in ${from === 'en' ? 'English' : 'Spanish'}.</p>`;
+  const top = isSteal(r) ? fightTop(r) + rulingOn(r) : isRally(r) ? rallyTop(r) : isDocket(r) ? docketTop(r) : `<p class="count">${esc(script.title[0].toUpperCase() + script.title.slice(1))}, line ${r.at + 1}${r.trial ? '' : ` of ${r.lines.length}`}. ${scene ? esc(sideOf(scene, who).them) : who === 'Q' ? 'The lawyer' : 'The witness'}, in ${from === 'en' ? 'English' : 'Spanish'}.</p>`;
   if (r.phase === 'hear') {
     const mock = t.mode === 'mock', spent = mock && r.repeats >= 2;
     return `${top}<div class="card hear">${isDocket(r) ? benchScene(r) : ''}
@@ -294,7 +294,7 @@ function scriptView(r, t) {
   <div data-help>${markHelp(r, to)}</div>${r.extra ? `<ul class="compare"><li class="doubt">${sign('unsure')}<p>I heard a “no” or “not” that isn’t in the line. Did it change the meaning?</p>${r.addedHere ? '' : `<div class="pills">${addedButton(r)}</div>`}</li></ul>` : ''}
   ${listenBack(r)}${r.said ? setRight(r, to.lang) : `<div class="pills">${addedButton(r)}</div>`}
   <div class="foot">
-  ${scene ? button('takeit', r.trial ? 'Put it on the record' : SHOWS[scene.kind].act, 'main') : isRally(r) ? button('returned', returnLabel(r), 'main') : button('nextline', last ? 'Finish' : 'Next line', 'main')}</div>${trustBar(r)}`;
+  ${scene ? button('takeit', r.trial ? 'Put it on the record' : SHOWS[scene.kind].act, 'main') : isSteal(r) ? nextButton(r) : isRally(r) ? button('returned', returnLabel(r), 'main') : button('nextline', last ? 'Finish' : 'Next line', 'main')}</div>${trustBar(r)}`;
 }
 
 // What you should end up saying: our version in the other language, or the same line when you're only retelling it.
@@ -329,7 +329,7 @@ function play() {
   r.heard = true; keep(); draw();
   const el = $('.play');
   if (!sound?.sound || !Voice.recorded) return Voice.say(plain(line), lang, el);
-  sound.play([script.cuts[i] || script.branches[i.slice(1)].cut], (scene ? sideOf(scene, who).pitch : 1) * Voice.speed, { deep: !!scene, begun: () => (Voice.lit = el).classList.add('speaking'), otherwise: () => Voice.speak(plain(line), lang, el) });
+  sound.play([isSteal(r) && defending(r) ? lineOnly(script.cuts[i]) : script.cuts[i] || script.branches[i.slice(1)].cut], (scene ? sideOf(scene, who).pitch : 1) * Voice.speed, { deep: !!scene, begun: () => (Voice.lit = el).classList.add('speaking'), otherwise: () => Voice.speak(plain(line), lang, el) });
 }
 
 /* After each step ---------------------------------------------------------- */
@@ -488,7 +488,7 @@ const acts = {
   async reveal() { Voice.hush(); await Recorder.stop(); S.run.phase = 'mark'; go({}); },
   miss(k, el) {
     const r = S.run, i = r.lines[r.at], m = r.missed[i] ||= []; toggle(m, +k, el);
-    const to = target(r, r.now); Answers.mine(m); $('[data-help]').innerHTML = markHelp(r, to); $('[data-verdict]').innerHTML = verdict(r, to.parts); if (isRally(r)) $('[data-do=returned]').textContent = returnLabel(r);
+    const to = target(r, r.now); Answers.mine(m); $('[data-help]').innerHTML = markHelp(r, to); $('[data-verdict]').innerHTML = verdict(r, to.parts); if (isRally(r)) $('[data-do=returned]').textContent = returnLabel(r); if (isSteal(r)) redraw(); // his point can turn into yours
   },
   lost(arg, el) {
     const [n, k, id, i] = arg.split(':'), m = S.run.missed[n] ||= [], { who, answer } = lineOf(id, i); toggle(m, +k, el);
@@ -593,7 +593,9 @@ if (S.run?.phase === 'listen') S.run.phase = 'mark'; // the recording is gone af
 if (S.run && isSim(S.run)) Court.load();
 if (S.run?.kind === 'lawyer') Lawyer.load();
 if (S.run && sceneOf(S.run)) SHOWS[sceneOf(S.run).kind].tape.load();
-if (S.run && (isRally(S.run) || isSteal(S.run))) scriptOf(S.run.now.n).tape.load();
+if (S.run && isSteal(S.run) && !S.run.fight && S.run.phase !== 'end') S.run = null; // a match left open from before the fights
+if (S.run && isRally(S.run)) scriptOf(S.run.now.n).tape.load();
+if (S.run?.fight) loadRound(S.run);
 if (S.run && isDocket(S.run)) loadDocket(S.run);
 draw(); Store.open(); if (S.told) { say(S.told); delete S.told; keep(); }
 if (HOME && location.protocol === 'https:' && navigator.serviceWorker) {

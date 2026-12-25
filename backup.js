@@ -1,5 +1,5 @@
 // A copy holds your entries and, under "phone", what this phone keeps beside them: the words it misheard, your own wordings, wrong marks, book cases and settings.
-const LISTS = ['misheard', 'mine', 'answers', 'unheard', 'hearing', 'cases'], SETTINGS = ['voice', 'speed', 'sight', 'ear', 'listen', 'listened'];
+const LISTS = ['misheard', 'mine', 'answers', 'unheard', 'hearing', 'cases'], SETTINGS = ['voice', 'speed', 'sight', 'ear', 'listen', 'listened', 'rival'];
 const Backup = {
   phone: () => Object.fromEntries([...LISTS, ...SETTINGS].map(k => [k, Local.get(k)]).filter(([, v]) => v != null)),
   text: () => JSON.stringify({ ...docs(), phone: Backup.phone() }, null, 1),

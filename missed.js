@@ -31,7 +31,7 @@ function mostMissed(all) {
 // A round you close halfway isn't a result, but its minutes and words count, and so do the cards you did. Only what you'd already settled: never the marks on the line you left.
 const DECIDED = ['react', 'objection', 'ruling']; // the marks on this line are already in
 function settled(r) {
-  if (r.points) return pointWords(r);
+  if (r.fight) return wordsOfRun(r);
   const at = r.slips ? [r.lines[r.at - !r.fault]] : (r.lines || []).slice(0, r.at + DECIDED.includes(r.phase)).filter(i => r.missed?.[i]);
   return courtWords(r.now?.n, Object.fromEntries(at.filter(i => i != null).map(i => [i, r.slips || r.missed[i]])));
 }

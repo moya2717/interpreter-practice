@@ -70,7 +70,7 @@ const tape = file => ({
     if (this.sound || this.state === 'loading') return;
     this.state = 'loading';
     try { const got = await fetch(file); if (!got.ok) throw got.status; this.sound = await got.arrayBuffer(); this.state = 'ready'; } catch { this.state = 'failed'; }
-    if (['intro', 'meet', 'ready', 'setup', 'marks'].includes(S.run?.phase)) draw();
+    if (['intro', 'meet', 'ready', 'setup', 'marks', 'card'].includes(S.run?.phase)) draw();
   },
   play(cuts, speed, more) { Voice.start(new Blob(cuts.map(([from, to]) => this.sound.slice(from, to)), { type: 'audio/mpeg' }), speed, more); },
 });

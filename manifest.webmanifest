@@ -1,13 +1,13 @@
 {
-  "name": "Interpreter practice",
-  "short_name": "Interpreter",
+  "name": "InterpreterGym",
+  "short_name": "InterpreterGym",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#1d1f56",
-  "theme_color": "#2743e6",
+  "background_color": "#12072f",
+  "theme_color": "#170a3d",
   "icons": [
-    { "src": "headset-180.png", "sizes": "180x180", "type": "image/png" },
-    { "src": "headset-512.png", "sizes": "512x512", "type": "image/png" }
+    { "src": "gym-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "gym-512.png", "sizes": "512x512", "type": "image/png" }
   ]
 }
