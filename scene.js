@@ -2,11 +2,20 @@
 // In a Butterfly trial nobody reacts: the court believes what you said, and the first key detail you lose turns the verdict.
 // First contact works this way. The lines and marks are the same as in the witness scripts, so what you lose counts there too.
 const SHOWS = {
-  contact: { name: 'First contact', ...CONTACT, tape: tape(CONTACT.file), meter: 'Trust', start: 5, full: 10, next: 'Meet others', trial: true },
+  contact: { name: 'First contact', ...CONTACT, tape: tape(CONTACT.file), meter: 'Trust', start: 5, full: 10, next: 'Meet others', open: 'Let them in', trial: true, size: '3 MB', act: 'See how they take it',
+    how: 'You hear both sides through your translator, and they only hear you. Carry a whole line and trust grows. Lose or change something, even an insult, and it drops.',
+    ends: [[1, 'The treaty is signed.'], [.8, 'They shake hands, or whatever those are.'], [.5, 'The peace holds, for now.'], [.05, 'They leave politely. Nobody signs.'], [0, 'The talks broke off.']], secrets: 'What they weren’t saying' },
+  witness: { name: 'Mock witness', ...WITNESS, tape: tape(WITNESS.file), meter: 'Jury', start: 6, full: 12, next: 'Next witness', open: 'Begin', size: '1.5 MB', act: 'See how the jury takes it',
+    how: 'The jury hears only you. Carry a whole line and one more juror follows the story. Lose or change something, and jurors drift away. Keep every “I think”, every stumble and every change of story, because that’s what they judge.',
+    ends: [[1, 'All twelve heard the real story.'], [.7, 'Most of the jury kept up.'], [.4, 'Half the jury is guessing.'], [.05, 'The jury asks to hear it all again.'], [0, 'The judge calls a break.']], secrets: 'Did you notice?' },
 };
 const SCENES = Object.values(SHOWS).flatMap(s => s.scenes);
 const sceneOf = r => r.now?.mode === 'scene' && SCENES.find(s => s.id === r.now.n);
-const sideOf = (scene, who) => ({ name: scene.sides[who][0], hides: scene.sides[who][1], ...ALIENS[scene.sides[who][0]] });
+function sideOf(scene, who) {
+  const [name, hides, hint, pitch] = scene.sides[who], them = `${scene.kind === 'contact' ? 'The ' : ''}${name}`;
+  return { them, listener: scene.kind === 'witness' ? 'The jury' : them, hides, ...(ALIENS[name] || { hint, pitch: +pitch, art: PEOPLE[name], glad: JURY }) };
+}
+const JURY = ['Twelve heads nod at the same time.', 'One juror stops writing, just to listen to you.', 'The jury leans in.', 'Even the bailiff is following the story.'];
 
 // The least played scene comes next, never the same aliens twice in a row, and sooner if its aliens train what you lose most.
 function nextScene(kind) {
@@ -49,6 +58,7 @@ function sceneOn() {
 /* Screens ------------------------------------------------------------------ */
 
 const meter = (show, level, was = level) => `<div class="meter" role="img" aria-label="${show.meter}: ${level} of ${show.full}"><b>${show.meter}</b>${Array.from({ length: show.full }, (_, i) => `<i class="${i < level ? 'lit' : ''} ${(i < level) !== (i < was) ? 'new' : ''}"></i>`).join('')}</div>`;
+const jurors = (show, level) => `<div class="jurors" aria-hidden="true">${Array.from({ length: show.full }, (_, i) => `<i class="${i < level ? 'lit' : ''}"></i>`).join('')}</div>`;
 const MISHEARD = {
   n: who => `${who} heard a different number, date or time.`, p: who => `${who} didn’t catch who or where.`, h: who => `It reached ${lower(who)} more certain, or less, than it was said.`,
   l: who => `A legal word went missing, and ${lower(who)} didn’t notice.`, m: who => `A piece of the story never reached ${lower(who)}.`, t: who => `${who} got the words, but not the tone.`,
@@ -57,37 +67,36 @@ const MISHEARD = {
 function sceneView(r) {
   const scene = sceneOf(r), show = SHOWS[scene.kind], i = r.lines[r.at], { who } = lineOf(scene.id, i), from = who === 'Q' ? 'en' : 'es', side = sideOf(scene, who), other = sideOf(scene, who === 'Q' ? 'A' : 'Q');
   if (r.phase === 'meet') {
-    const [a, q] = [sideOf(scene, 'A'), sideOf(scene, 'Q')], card = (s, lang) => `<div>${face(s.art)}<b>The ${s.name}</b><span class="${lang}">${lang === 'es' ? 'In Spanish' : 'In English'}</span><p>${s.hint}</p></div>`, ready = show.tape.sound || show.tape.state === 'failed';
-    return `<p class="count">${esc(scene.place)}</p><h1>${esc(scene.title)}</h1><div class="space sides">${card(a, 'es')}${card(q, 'en')}</div>
-    ${choices('trial', [['', 'Talks'], ['1', 'Butterfly trial']], r.trial ? '1' : '')}
-    <p>${r.trial ? 'The harder one. The court believes whatever you say, and nobody warns you when something is lost. One word can turn the verdict. As on the exam, you get two repeats in all.' : 'You hear both sides through your translator, and they only hear you. Carry a whole line and trust grows. Lose or change something, even an insult, and it drops.'}</p>
+    const [a, q] = [sideOf(scene, 'A'), sideOf(scene, 'Q')], card = (s, lang) => `<div>${face(s.art)}<b>${s.them}</b><span class="${lang}">${lang === 'es' ? 'In Spanish' : 'In English'}</span><p>${s.hint}</p></div>`, ready = show.tape.sound || show.tape.state === 'failed';
+    return `<p class="count">${esc(scene.place)}</p><h1>${esc(scene.title)}</h1><div class="space sides ${scene.kind}">${card(a, 'es')}${card(q, 'en')}</div>
+    ${show.trial ? choices('trial', [['', 'Talks'], ['1', 'Butterfly trial']], r.trial ? '1' : '') : ''}
+    <p>${r.trial ? 'The harder one. The court believes whatever you say, and nobody warns you when something is lost. One word can turn the verdict. As on the exam, you get two repeats in all.' : show.how}</p>
     <p class="note">You’ll practise consecutive, both ways, with ${termsOf(scene).slice(0, 4).map(t => `<b>${esc(t.en)}</b>`).join(', ')} and more.</p>
-    <div class="foot">${show.tape.state === 'failed' ? '<p>The voices didn’t download, so your phone’s own voice will read. It needs silent mode off.</p>' : ''}${ready ? `<div class="two">${button('contact', 'Meet others', 'plain')}${button('begin', r.trial ? 'Open the trial' : 'Let them in', 'main')}</div>` : '<p role="status">Getting their voices. It’s 2 MB, and only this once.</p>'}</div>`;
+    <div class="foot">${show.tape.state === 'failed' ? '<p>The voices didn’t download, so your phone’s own voice will read. It needs silent mode off.</p>' : ''}${ready ? `<div class="two">${button(scene.kind, show.next, 'plain')}${button('begin', r.trial ? 'Open the trial' : show.open, 'main')}</div>` : '<p role="status">Getting their voices. It’s ${show.size}, and only this once.</p>'}</div>`;
   }
-  const top = `<p class="count">Line ${r.at + 1}${r.trial ? '' : ` of ${r.lines.length}`}. The ${side.name}, in ${from === 'en' ? 'English' : 'Spanish'}.</p>`;
-  if (r.phase === 'hear') return `${top}${r.trial ? '' : meter(show, r.level)}<div class="card hear space">
+  const top = `<p class="count">Line ${r.at + 1}${r.trial ? '' : ` of ${r.lines.length}`}. ${side.them}, in ${from === 'en' ? 'English' : 'Spanish'}.</p>`;
+  if (r.phase === 'hear') return `${top}${r.trial ? '' : meter(show, r.level)}<div class="card hear space ${scene.kind}">
       ${button('play', `${face(side.art)}<span>${!r.heard ? 'Play the line' : !r.trial ? 'Play it again' : r.repeats < 2 ? `Repeat, ${2 - r.repeats} left` : 'No repeats left'}</span>`, `play who ${from}`, r.heard && r.trial && r.repeats >= 2 ? 'no' : '')}
-      <p class="big">Interpret it into ${from === 'en' ? 'Spanish' : 'English'} for the ${other.name}.</p>
+      <p class="big">Interpret it into ${from === 'en' ? 'Spanish' : 'English'} for ${other.listener.replace(/^The /, 'the ')}.</p>
       ${r.heard && !Recorder.live ? voiceAnswer(r) : ''}
       ${r.heard && Recorder.works && !S.noMic && !Listen.live && !r.consent && !r.dictate ? button('record', Recorder.live ? 'Stop recording' : 'Record it to listen back', Recorder.live ? 'small live' : 'small') : ''}
     </div><div class="foot">${Listen.live ? '' : button('reveal', 'Show the answer', r.heard && !listening() ? 'main' : 'plain')}</div>`;
   // How it went over
-  const lost = lostIn(r, i), turns = scene.turns[i] || {}, kinds = details(scene.id, i), told = lost.filter(k => turns[k]), them = `The ${other.name}`;
-  const news = lost.length ? (told.length ? told.map(k => turns[k]) : [MISHEARD[kinds[lost[0]].kind](them)]).slice(0, 2) : r.addedHere ? [`${them} answer something nobody said.`] : [other.glad[r.at % 2]];
+  const lost = lostIn(r, i), turns = scene.turns[i] || {}, kinds = details(scene.id, i), told = lost.filter(k => turns[k]), them = other.listener;
+  const news = lost.length ? (told.length ? told.map(k => turns[k]) : [MISHEARD[kinds[lost[0]].kind](them)]).slice(0, 2) : r.addedHere ? [`${them} answer${scene.kind === 'witness' ? 's' : ''} something nobody said.`] : [other.glad[r.at % other.glad.length]];
   const last = r.at + 1 === r.lines.length || !r.level, up = r.level - r.was;
-  return `${top}${meter(show, r.level, r.was)}<div class="card space">${face(other.art)}<p class="big">${news.map(esc).join('<br>')}</p></div>
-  <div class="foot"><p>${lost.length || r.addedHere ? `${lost.length ? `You lost ${plural(lost.length, 'detail')}` : 'You added something'}${up ? `, so trust drops by ${-up}` : ''}.` : r.level === show.full ? 'Every detail got through. Trust can’t get any higher.' : 'Every detail got through, so trust grows.'}</p>${button('sceneon', last ? 'See how it ends' : 'Next line', 'main')}</div>`;
+  return `${top}${meter(show, r.level, r.was)}<div class="card space ${scene.kind}">${scene.kind === 'witness' ? jurors(show, r.level) : face(other.art)}<p class="big">${news.map(esc).join('<br>')}</p></div>
+  <div class="foot"><p>${lost.length || r.addedHere ? `${lost.length ? `You lost ${plural(lost.length, 'detail')}` : 'You added something'}${up ? `, so ${show.meter === 'Trust' ? 'trust drops' : 'the jury shrinks'} by ${-up}` : ''}.` : r.level === show.full ? `Every detail got through. ${show.meter === 'Trust' ? 'Trust can’t get any higher.' : 'All twelve are with you.'}` : `Every detail got through, so ${show.meter === 'Trust' ? 'trust grows' : 'one more juror follows'}.`}</p>${button('sceneon', last ? 'See how it ends' : 'Next line', 'main')}</div>`;
 }
 
-const ENDINGS = [[1, 'The treaty is signed.'], [.8, 'They shake hands, or whatever those are.'], [.5, 'The peace holds, for now.'], [.05, 'They leave politely. Nobody signs.'], [0, 'The talks broke off.']];
 function sceneEnd(x) {
   if (x.trial) return trialEnd(x);
   const scene = SCENES.find(s => s.id === x.n), show = SHOWS[scene.kind], s = scoreRun(x), worst = lostByKind([x]).filter(k => k.lost).sort((a, b) => b.lost - a.lost)[0];
   const best = Math.max(0, ...scenePlays(docs(), scene.kind).slice(0, -1).filter(p => p.n === x.n).map(p => p.level || 0));
-  return `<h1>${ENDINGS.find(([at]) => x.level / show.full >= at)[1]}</h1>${meter(show, x.level)}
-  <p>You carried ${s.of - s.lost} of ${s.of} details.${best ? ` Your best here was ${best} of ${show.full} for trust.` : ''}${worst ? ` ${KINDS[worst.kind].name} were hardest: ${worst.lost} of ${worst.of} lost. ${KINDS[worst.kind].tip}` : ' Nothing was lost.'}</p>
+  return `<h1>${show.ends.find(([at]) => x.level / show.full >= at)[1]}</h1>${meter(show, x.level)}
+  <p>You carried ${s.of - s.lost} of ${s.of} details.${best ? ` Your best here was ${best} of ${show.full}.` : ''}${worst ? ` ${KINDS[worst.kind].name} were hardest: ${worst.lost} of ${worst.of} lost. ${KINDS[worst.kind].tip}` : ' Nothing was lost.'}</p>
   ${x.dropped.length ? `<h3>Court words to win back</h3>${termList([...new Set(x.dropped)])}<p class="after">They join your daily cards.</p>` : ''}
-  <h3>What they weren’t saying</h3><div class="space sides">${['A', 'Q'].map(w => sideOf(scene, w)).map(a => `<div>${face(a.art)}<b>The ${a.name}</b><p>${esc(a.hides)}</p></div>`).join('')}</div>
+  <h3>${show.secrets}</h3><div class="space sides ${scene.kind}">${['A', 'Q'].map(w => sideOf(scene, w)).map(a => `<div>${face(a.art)}<b>${a.them}</b><p>${esc(a.hides)}</p></div>`).join('')}</div>
   <div class="foot"><p class="count">Counted from your own marks. It isn’t an exam score.</p><div class="two">${button('leave', 'Finish', 'plain')}${button(scene.kind, show.next, 'main')}</div></div>`;
 }
 
@@ -107,6 +116,6 @@ function sceneStats(all) {
   return Object.entries(SHOWS).map(([kind, show]) => { const plays = scenePlays(all, kind); return plays.length ? `<h2>${show.name}</h2><p>Details carried each time.</p><ul class="rows">${plays.slice(-7).map(x => { const s = scoreRun(x); return `<li><b>${short(x.day)}</b><span>${x.trial ? x.turned == null ? 'Right' : 'Turned' : `${show.meter} ${x.level}`}</span>${bar([[s.of - s.lost, 'a']], s.of)}<i>${s.of - s.lost} of ${s.of}</i></li>`; }).join('')}</ul>` : ''; }).join('');
 }
 
-const sceneActs = { contact: () => openScene('contact'), begin() { S.run.phase = 'hear'; go({}); play(); }, takeit: takeIt, sceneon: sceneOn,
+const sceneActs = { contact: () => openScene('contact'), witness: () => openScene('witness'), begin() { S.run.phase = 'hear'; go({}); play(); }, takeit: takeIt, sceneon: sceneOn,
   trial(v) { S.trial = S.run.trial = !!v; keep(); draw(); },
   rewind(to) { const [id, at] = to.split(':'); openScene(scriptOf(id).kind, id); S.run.lines = S.run.lines.slice(+at); draw(); } };

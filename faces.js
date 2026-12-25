@@ -20,5 +20,23 @@ const ALIENS = {
     art: `<path d="M80 30c40 0 58 36 58 78 0 30-6 52-16 52-9 0-9-10-18-10s-9 10-24 10-15-10-24-10-9 10-18 10c-10 0-16-22-16-52 0-42 18-78 58-78z" fill="#2fb38a" opacity=".92"/><path d="M46 62c8-14 20-20 32-20" fill="none" stroke="#a8f0d6" stroke-width="7" stroke-linecap="round"/><g fill="#a8f0d6" opacity=".75"><circle cx="42" cy="118" r="7"/><circle cx="118" cy="124" r="9"/><circle cx="108" cy="104" r="4"/><circle cx="54" cy="134" r="4"/></g><path d="M80 30c-2-8 2-14 0-20" stroke="#2fb38a" stroke-width="6" stroke-linecap="round" fill="none"/><circle cx="80" cy="9" r="7" fill="#a8f0d6"/>
       <g class="eyes"><circle cx="60" cy="80" r="13" fill="#fff"/><circle cx="102" cy="78" r="17" fill="#fff"/><circle cx="62" cy="82" r="5.5" fill="#06281d"/><circle cx="100" cy="80" r="7" fill="#06281d"/></g><path class="talk" d="M62 106q18 22 38 0-18 6-38 0z" fill="#06281d"/>` },
 };
+// The people in the mock witness: one figure, with different hair, skin and clothes.
+const HAIR = {
+  bun: c => `<circle cx="80" cy="16" r="13" fill="${c}"/><path d="M50 56c-4-46 64-46 60 0-8-14-18-20-30-20s-22 6-30 20z" fill="${c}"/>`,
+  hat: c => `<path d="M34 42q46-16 92 0l-6 7q-40-13-80 0z" fill="${c}"/><path d="M54 38c2-30 50-30 52 0q-26-8-52 0z" fill="${c}"/><path d="M53 36q27-9 54 0v5q-27-8-54 0z" fill="#d63f1e"/>`,
+  net: c => `<path d="M48 56c-6-48 70-48 64 0q-32-22-64 0z" fill="${c}"/><path d="M50 40q30-16 60 0M56 28q24-12 48 0M66 18l-8 30M80 14v26M94 18l8 30" stroke="#fff" stroke-width="1.6" fill="none" opacity=".7"/>`,
+  curls: c => `<g fill="${c}"><circle cx="54" cy="40" r="13"/><circle cx="66" cy="26" r="14"/><circle cx="84" cy="22" r="14"/><circle cx="100" cy="30" r="13"/><circle cx="108" cy="44" r="11"/></g>`,
+  long: c => `<path d="M46 110c-4-30-2-56 4-72 8-26 52-26 60 0 6 16 8 42 4 72l-14-6V54q-20-4-28-16-4 12-12 16v50z" fill="${c}"/>`,
+  short: c => `<path d="M51 52c-6-42 64-46 59 0-4-10-10-15-16-17-12 6-28 5-34 1-4 4-8 10-9 16z" fill="${c}"/>`,
+};
+const person = (hair, color, skin, coat, extra = '') => `<path d="M22 160c2-34 26-46 58-46s56 12 58 46z" fill="${coat}"/><path d="M68 96h24v22q-12 10-24 0z" fill="${skin}"/><path d="M80 26c22 0 31 16 30 34-1 24-15 42-30 42S51 84 50 60c-1-18 8-34 30-34z" fill="${skin}"/>${extra}${HAIR[hair](color)}
+  <g class="eyes" fill="#1b1420"><circle cx="68" cy="64" r="3.6"/><circle cx="92" cy="64" r="3.6"/></g><path class="talk" d="M71 84q9 6 18 0-9 9-18 0z" fill="#5a1f22"/>`;
+const TIE = '<path d="M68 114l12 14 12-14 6 46H62z" fill="#fff"/><path d="M80 126l-6 8 6 26 6-26z" fill="#2743e6"/>', GLASSES = '<g fill="none" stroke="#1b1420" stroke-width="2.6"><circle cx="68" cy="64" r="10"/><circle cx="92" cy="64" r="10"/><path d="M78 64h4"/></g>', BEARD = '<path d="M52 72c4 40 52 40 56 0-6 8-12 10-16 8-8-4-16-4-24 0-4 2-10 0-16-8z" fill="#4a3a34"/>', STACHE = '<path d="M62 80q9-9 18-3 9-6 18 3-9 3-18 0-9 3-18 0z" fill="#8b8580"/>';
+const PEOPLE = {
+  'Doña Chela': person('bun', '#b9b4b0', '#c98f6b', '#7d4fa8', GLASSES), 'Don Beto': person('hat', '#caa873', '#b57a55', '#4c6b8a', STACHE), Nayeli: person('net', '#2b1b17', '#c68a63', '#e9e6df'),
+  Memo: person('curls', '#2a1d1a', '#b97f5a', '#2f8f6f', BEARD), Karla: person('long', '#5b2f22', '#dba781', '#39406b'), 'Señor Tovar': person('short', '#8b8580', '#a86e4c', '#8a3f36', GLASSES),
+  'Ms. Hart': person('long', '#c98b3a', '#f0c7a4', '#22263a', TIE), 'Mr. Crane': person('short', '#6b4a35', '#eec4a2', '#3a3f55', TIE), 'Ms. Voss': person('bun', '#23202a', '#e9bd9c', '#4a4f63', TIE),
+  'Mr. Stone': person('short', '#d8d4cf', '#e5b795', '#1f2a44', TIE), 'Mr. Okafor': person('short', '#1c1719', '#7a4a33', '#27304f', TIE), 'Ms. Lind': person('long', '#a9442c', '#f3cfb0', '#33303f', TIE + GLASSES),
+};
 const face = art => `<svg class="face" viewBox="0 0 160 160" aria-hidden="true">${art}</svg>`;
 const PODIUM = `<svg class="podium" viewBox="0 0 160 160" aria-hidden="true"><circle cx="80" cy="42" r="21" class="skin"/><path class="hair" d="M59 40c-2-26 44-28 43 0-10-3-20-8-25-12-4 6-10 10-18 12z"/><path class="coat" d="M42 106c0-26 16-38 38-38s38 12 38 38z"/><path class="tie" d="M80 68l-6 8 6 26 6-26z"/><path class="desk" d="M30 100h100l-8 54H38z"/><path class="wave" d="M132 30q10 12 0 24M143 22q17 20 0 40"/></svg>`;
