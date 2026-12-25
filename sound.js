@@ -20,13 +20,16 @@ const Voice = {
     clip ? this.play(clip, el, () => this.speak(text, lang, el)) : this.speak(text, lang, el);
   },
   play(clip, el, otherwise) {
+    this.start(new Blob([Uint8Array.from(atob(clip), c => c.charCodeAt(0))], { type: 'audio/mpeg' }), this.speed, { begun: () => (this.lit = el)?.classList.add('speaking'), otherwise });
+  },
+  start(blob, speed, { begun, ended, otherwise }) {
     this.hush();
     const p = this.player, mine = this.last = {};
     URL.revokeObjectURL(p.src);
-    p.src = URL.createObjectURL(new Blob([Uint8Array.from(atob(clip), c => c.charCodeAt(0))], { type: 'audio/mpeg' }));
-    p.defaultPlaybackRate = p.playbackRate = this.speed;
-    p.onended = () => this.last === mine && this.hush();
-    p.play().then(() => { if (this.last === mine) (this.lit = el)?.classList.add('speaking'); }, () => this.last === mine && otherwise());
+    p.src = URL.createObjectURL(blob);
+    p.defaultPlaybackRate = p.playbackRate = speed;
+    p.onended = () => { if (this.last === mine) { this.hush(); ended?.(); } };
+    p.play().then(() => this.last === mine && begun?.(), () => this.last === mine && otherwise());
   },
   speak(text, lang, el) {
     if (!this.works) return this.failed();

@@ -1,17 +1,17 @@
 // Keeps the app working with no signal. Raise VERSION with every change so phones pick it up.
-const VERSION = 'interpreter-v12', RECORDINGS = 'recordings-1'; // raise RECORDINGS only when say.json changes
-const FILES = ['./', 'index.html', 'app.css', 'plan.js', 'stats.js', 'store.js', 'sound.js', 'listen.js', 'app.js', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
+const VERSION = 'interpreter-v13', RECORDINGS = 'recordings-1'; // raise RECORDINGS only when say.json changes
+const FILES = ['./', 'index.html', 'app.css', 'plan.js', 'speeches.js', 'stats.js', 'store.js', 'sound.js', 'listen.js', 'lawyer.js', 'app.js', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => /^(interpreter|recordings)-/.test(k) && ![VERSION, RECORDINGS].includes(k)).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
-  e.respondWith(e.request.url.endsWith('/say.json') ? recordings(e) : caches.match(e.request, { ignoreSearch: true }).then(hit => hit || fetch(e.request)));
+  e.respondWith(/\/(say\.json|lawyer-\d+\.mp3)$/.test(e.request.url) ? recordings(e) : caches.match(e.request, { ignoreSearch: true }).then(hit => hit || fetch(e.request)));
 });
 // The recordings are big, so they arrive after the app itself and stay through its updates.
 async function recordings(e) {
-  const cache = await caches.open(RECORDINGS), hit = await cache.match('say.json');
+  const file = e.request.url.split('/').pop(), cache = await caches.open(RECORDINGS), hit = await cache.match(file);
   if (hit) return hit;
-  const fresh = await fetch('say.json', { cache: 'no-cache' });
-  if (fresh.ok) e.waitUntil(cache.put('say.json', fresh.clone()));
+  const fresh = await fetch(file, { cache: 'no-cache' });
+  if (fresh.ok) e.waitUntil(cache.put(file, fresh.clone()));
   return fresh;
 }

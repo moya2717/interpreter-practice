@@ -54,6 +54,7 @@ function todayView() {
         <button data-do="start" data-arg="${i}"><b>${esc(stepName(s))}</b><i>${done[i] ? 'Done' : s.min ? s.min + ' min' : ''}${day.course && i && !done[i] ? ', optional' : ''}</i>
         <span>${esc(s.kind === 'procedure' ? 'Read it, then explain it aloud in Spanish and in English.' : s.text)}</span></button>
       </li>`).join('')}</ol>
+    ${S.date ? '' : lawyerCard(all)}
     ${day.course || classDoc(all) ? hoursRow(all) : ''}
     ${button('ladderlog', 'Log a LadderStar round', 'plain')}
     <p>${button('days', 'See every day', 'quiet')}</p>
@@ -130,8 +131,8 @@ function finishStep(extra = {}) {
 }
 
 function runView() {
-  const r = S.run, day = dayOf(r.day), step = r.i == null ? { name: r.kind === 'terms' ? 'Missed terms' : 'LadderStar', min: 0 } : day.steps[r.i];
-  const body = r.phase === 'end' ? endView(r, day) : { terms: termsView, procedure: procedureView, drill: drillView, read: readView }[r.kind](r, step);
+  const r = S.run, day = dayOf(r.day), step = r.i == null ? { name: { terms: 'Missed terms', lawyer: 'Runaway lawyer' }[r.kind] || 'LadderStar', min: 0 } : day.steps[r.i];
+  const body = r.phase === 'end' && r.kind !== 'lawyer' ? endView(r, day) : { lawyer: lawyerView, terms: termsView, procedure: procedureView, drill: drillView, read: readView }[r.kind](r, step);
   return `<div class="pad run"><p class="date">${button('leave', 'Close', 'quiet')}<span>${esc(stepName(step))}, <span data-clock>${clock(r.sec)}</span>${step.min ? ` of ${step.min} min` : ''}</span></p>${body}</div>`;
 }
 const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -337,6 +338,8 @@ function progressView() {
     ${whole.length ? `<p>Details kept each time you went through a whole script.</p><ul class="rows">${whole.slice(-10).map(r => { const s = scoreRun(r); return `<li><b>${short(r.day)}</b><span>Script ${r.n}</span>${bar([[s.of - s.lost, 'a']], s.of)}<i>${s.of - s.lost} of ${s.of}</i></li>`; }).join('')}</ul>` : '<p>Your first whole script shows up here.</p>'}
     ${kinds.length ? `<h3>What gets lost</h3><ul class="rows wide">${kinds.map(k => `<li><b>${KINDS[k.kind].name}</b>${bar([[k.lost, 'c']], k.of)}<i>${k.lost} of ${k.of}</i></li>`).join('')}</ul>` : ''}
 
+    ${lawyerStats(all)}
+
     <h2>Simultaneous, sight and LadderStar</h2>
     ${stars.length ? `<p>LadderStar: ${plural(stars.length, 'round')}, ${plural(Math.round(stars.reduce((n, r) => n + (r.mins || 0), 0)), 'minute')}.</p>` : ''}
     ${others.length ? `<ul class="log">${others.slice(-12).reverse().map(r => `<li><b>${short(r.day)}</b><span>${esc(r.title)}</span><i>${r.t === 'clips' ? `${r.right} of ${r.of} right` : `${r.left} left out, ${r.added} added, ${r.changed} changed`}${r.speed ? `, ${esc(lower(r.speed))} speed` : ''}${r.fix ? `. To fix: ${esc(r.fix)}` : ''}</i></li>`).join('')}</ul>` : '<p>Your counts from each recording show up here.</p>'}
@@ -400,8 +403,9 @@ function classView() {
 
 const take = (...ids) => { const v = ids.map(id => (S.form[id] || '').trim()); ids.forEach(id => delete S.form[id]); return v; };
 const acts = {
+  ...lawyerActs,
   tab: t => go({ tab: t, date: null }), today: () => go({ tab: 'today', date: null }), days: () => go({ tab: 'days' }), day: d => go({ tab: 'today', date: d === today().date ? null : d }),
-  start: i => start(+i), leave() { Listen.cancel(); Voice.hush(); Recorder.stop(); Recorder.clear(); go({ run: null, said: '' }); },
+  start: i => start(+i), leave() { if (S.run.kind === 'lawyer' && S.run.row && S.run.phase !== 'end') endRound(); Listen.cancel(); Voice.hush(); Recorder.stop(); Recorder.clear(); go({ run: null, said: '' }); },
   phase: p => { S.run.phase = p; S.run.peek = S.run.consent = S.run.dictate = false; go({}); }, peek() { S.run.peek = !S.run.peek; go({}); },
   say: (text, el) => Voice.say(text, 'es', el),
   quiz() { S.run.phase = 'ask'; go({}); },
@@ -511,6 +515,7 @@ setInterval(() => {
 // Practising on another site counts too: the clock runs from the tap on its link until you're back, up to 40 minutes.
 document.addEventListener('click', e => { if (S.run && e.target.closest('[data-away]')) { S.run.out = Date.now(); keep(); } });
 const back = () => { const r = S.run; if (document.hidden || !r?.out || Date.now() - r.out < 5000) return; r.away = (r.away || 0) + Math.min(2400, (Date.now() - r.out) / 1000); r.out = 0; keep(); };
+document.addEventListener('visibilitychange', () => { if (S.run?.phase === 'talk') { Voice.hush(); S.run.phase = 'ready'; go({}); } }); // a call or another app cut the lawyer off
 document.addEventListener('visibilitychange', back); addEventListener('pageshow', back);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.opened !== iso()) { S.opened = iso(); if (!S.run) go({ date: null }); } });
 
@@ -520,6 +525,8 @@ delete S.noListen; if (S.run) S.run.dictate = S.run.consent = false;
 if (S.run && S.run.i != null && (!dayOf(S.run.day) || S.run.day > iso())) S.run = null;
 Voice.loaded = () => document.querySelectorAll('[data-sound]').forEach(el => el.textContent = nosound());
 Voice.failed = () => say('Your phone’s voice didn’t start. Close the app fully, open it again and try once more.');
+if (S.run?.phase === 'talk') S.run.phase = 'ready';
+if (S.run?.kind === 'lawyer') Lawyer.load();
 draw(); Store.open();
 if (HOME && location.protocol === 'https:' && navigator.serviceWorker) {
   const updating = navigator.serviceWorker.controller; // a newer version shows at once and keeps your place, unless you're typing or recording

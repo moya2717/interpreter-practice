@@ -91,6 +91,20 @@ function advice(docs) {
   return null;
 }
 
+// The runaway lawyer. Your best comes from your own marks.
+const lawyerRounds = docs => runs(docs).filter(r => r.t === 'lawyer');
+const bestRound = docs => lawyerRounds(docs).reduce((b, r) => ({ row: Math.max(b.row, r.row), level: Math.max(b.level, r.level) }), { row: 0, level: 1 });
+// Terms from the plan you missed before today, on a card or in the game, until you keep up with them in the game or they're solid.
+function owed(docs, today) {
+  const h = termHistory(docs), missed = {};
+  for (const d of byTime(docs)) {
+    for (const [key, right] of Object.entries(d.cards || {})) if (!right) missed[key] = d.at;
+    for (const r of d.results || []) if (r.t === 'lawyer') r.kept.forEach(key => delete missed[key]);
+  }
+  return Object.keys(missed).filter(key => /^\d+-\d+$/.test(key) && missed[key] < today && termState(h[key]) === 'missed');
+}
+const droppedSince = (docs, today) => byTime(docs).filter(d => d.at >= today).flatMap(d => Object.keys(d.cards || {}).filter(key => !d.cards[key]));
+
 const ladder = docs => runs(docs).filter(r => r.ladder);
 const stepId = (day, i) => `step-${day}-${i}`;
 const doneSteps = (docs, day) => day.steps.map((s, i) => docs[stepId(day.date, i)]);
@@ -103,4 +117,4 @@ function dayState(docs, day) {
 const minutes = docs => Math.round(byTime(docs).reduce((n, d) => n + (['step', 'extra'].includes(d.type) ? d.min || 0 : 0), 0));
 const weakest = (docs, mock) => steps(docs).filter(s => s.weak?.mock === mock).pop()?.weak.part;
 
-if (typeof module === 'object') module.exports = { segments, plain, details, termHistory, termState, allTerms, scoreRun, scriptRuns, wholeRuns, lostByKind, pickLines, advice, dayState, weakest, minutes, runs, ladder };
+if (typeof module === 'object') module.exports = { segments, plain, details, termHistory, termState, allTerms, scoreRun, scriptRuns, wholeRuns, lostByKind, pickLines, advice, dayState, weakest, minutes, runs, ladder, owed, droppedSince, bestRound };

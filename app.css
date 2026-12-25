@@ -82,6 +82,21 @@ label{display:block;font-weight:600;margin:12px 0 6px}
 input,textarea{width:100%;font:inherit;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:11px 14px;min-height:50px;appearance:none}.note input,.note textarea{background:var(--bg)}
 .form button{margin-top:14px}
 
+/* The runaway lawyer */
+.runner{display:block;width:min(240px,64vw);height:auto;fill:none;stroke-linecap:round;stroke-linejoin:round;margin:0 auto 6px}
+.runner .limb{stroke:var(--ink);stroke-width:12}.runner .limb.back{opacity:.55}.runner .coat{stroke:var(--ink);stroke-width:24}.runner .tie{stroke:var(--coral);stroke-width:7}
+.runner .head{fill:var(--mid)}.runner .hair{stroke:var(--ink);stroke-width:8}.runner .case{fill:var(--blue);stroke:var(--blue-ink);stroke-width:4}.runner .papers path{fill:var(--card);stroke:var(--mid);stroke-width:3}.runner .ground{stroke:var(--line);stroke-width:4;stroke-dasharray:26 14}
+.go :is(.step,.swing){transform-origin:112px 104px;animation:swing var(--beat) ease-in-out infinite alternate}.go .swing{transform-origin:122px 62px}.go .two{animation-direction:alternate-reverse}
+.go .body{animation:bounce var(--beat) ease-in-out infinite alternate}.go .ground{animation:ground calc(var(--beat)*2) linear infinite}.go .papers path{animation:paper calc(var(--beat)*5) linear infinite}.go .papers path:nth-child(2){animation-delay:calc(var(--beat)*-1.7)}.go .papers path:nth-child(3){animation-delay:calc(var(--beat)*-3.3)}
+@keyframes swing{from{transform:rotate(-26deg)}to{transform:rotate(30deg)}}@keyframes bounce{to{transform:translateY(-6px)}}@keyframes ground{to{stroke-dashoffset:80}}@keyframes paper{from{transform:translate(46px,14px);opacity:0}25%{opacity:1}to{transform:translate(-40px,-18px) rotate(-40deg);opacity:0}}
+@media(prefers-reduced-motion:reduce){.go *{animation:none!important}}
+.chase{width:100%;display:grid;grid-template-columns:minmax(0,1fr) 92px;align-items:center;gap:0 12px;text-align:left;background:var(--card);border-radius:20px;padding:14px 14px 14px 18px;margin:16px 0;font-weight:400}
+.chase b{font-size:18px;align-self:end}.chase span{color:var(--soft);font-size:16px;align-self:start}.chase .runner{grid-column:2;grid-row:1/3;width:92px;margin:0}
+.terms{display:grid;gap:8px;margin:6px 0 14px}.terms button{display:grid;text-align:left;font-weight:400;background:var(--card);border:2px solid transparent;border-radius:16px;padding:9px 16px}
+.terms span{color:var(--coral)}.terms [aria-pressed=true]{background:var(--ink);color:var(--bg)}.terms [aria-pressed=true] :is(b,span){color:inherit;text-decoration:line-through}
+.lost{background:var(--ink)!important;color:var(--bg)!important}b.lost{border-radius:8px;padding:2px 6px}
+.after{margin-top:12px}.six+.after+.line{font-size:18px}
+
 /* Progress */
 .fig{font-size:48px;line-height:1;font-weight:700;letter-spacing:-.03em;margin-right:4px}
 .bar{display:flex;gap:2px;height:12px;background:var(--line);border-radius:99px;overflow:hidden;margin:6px 0 12px}.bar i{display:block;height:100%}
