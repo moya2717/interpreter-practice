@@ -58,7 +58,7 @@ function rallyView(r) {
       ${button('play', !r.heard ? 'Play the sentence' : r.repeats < 2 ? `Repeat, ${2 - r.repeats} left` : 'No repeats left', `play ${rally.who === 'Q' ? 'en' : 'es'}`)}
       <p class="big">${r.fault ? `Once more, the same sentence. All of it, into ${into}.` : `Interpret it into ${into}, without notes.`}</p>
       ${answerTools(r)}
-    </div><div class="foot">${hearing(r) ? '' : button('reveal', 'Show the answer', r.heard && !listening() ? 'main' : 'plain')}</div>`;
+    </div><div class="foot">${hearing(r) ? '' : button('reveal', 'Show the answer', r.heard && !byVoice() ? 'main' : 'plain')}</div>`;
 }
 function rallyEnd(x) {
   const rally = scriptOf(x.n), [[i, lost]] = Object.entries(x.lines), whole = x.row === details(x.n, rally.lines.length - 1).length, before = longest(rallyRuns(docs()).slice(0, -1)), kind = lost.length && details(x.n, i)[lost.at(-1)].kind;

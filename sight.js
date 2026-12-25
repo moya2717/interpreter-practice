@@ -14,9 +14,9 @@ const WAYS = {
   quiet: ['Microphone off', 'You’ll mark what you lost from memory.'],
 }, voiced = r => r.way === 'live' || r.way === 'test';
 const waysHere = () => Object.keys(WAYS).filter(w => w === 'quiet' || (w === 'on' ? Recorder.works && !S.noMic : Listen.Api));
-const wayNow = () => [Local.get('sight'), listening() && 'live', 'on', 'quiet'].find(w => waysHere().includes(w));
+const wayNow = () => [Local.get('sight'), byVoice() && 'live', 'on', 'quiet'].find(w => waysHere().includes(w));
 async function startSight() {
-  const r = S.run; r.way = wayNow(); if (voiced(r) && !listening()) { r.consent = true; return draw(); }
+  const r = S.run; r.way = wayNow(); if (voiced(r) && !byVoice()) { r.consent = true; return draw(); }
   Awake.hold(); conceal(r); if (r.way === 'on') try { await Recorder.start(); } catch { S.noMic = true; }
   Object.assign(r, { phase: 'read', till: Date.now() + SIGHT * 1000, speech: '', place: 0 }); go({});
 }
@@ -81,7 +81,7 @@ function sightView(r) {
     return `<p class="count">${esc(paper.type)}, ${paper.words} words</p><h1>${esc(paper.title)}</h1>${counterScene(r)}
     <p>Read it aloud in ${into}, as if someone who only speaks ${into} were listening. You have two minutes to read it to yourself, then four to interpret it.${way === 'test' ? '' : ' Stuck on a phrase? Tap it and I’ll give it to you, and it counts as lost.'}</p>
     ${s ? `<p class="note">Last time you kept ${s.of - s.lost} of ${s.of} details in ${clock(last.used)}.</p>` : ''}
-    <h3>How to do it</h3>${choices('sightrec', waysHere().map(w => [w, WAYS[w][0]]), way)}<p>${WAYS[way][1]}${voiced({ way }) ? ' Your phone turns your voice into text, so this one isn’t recorded.' : ''}</p>
+    <h3>How to do it</h3>${choices('sightrec', waysHere().map(w => [w, WAYS[w][0]]), way)}<p>${WAYS[way][1]}${voiced({ way }) ? ' Your phone turns your voice into text, so this one isn’t recorded.' : ''}${voiced({ way }) && byKeys() ? ' The app does the listening here, because your keyboard would cover the document.' : ''}</p>
     ${r.consent ? voiceAnswer(r) : `<div class="foot"><div class="two">${button('sight', 'Another one', 'plain')}${button('sightstart', 'Start', 'main')}</div></div>`}`; }
   if (r.phase === 'read') return `<p class="count">Into ${into}.</p>
     <div class="paper" lang="${lang}">${paperLines(r)}</div>

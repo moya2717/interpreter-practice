@@ -159,19 +159,24 @@ function termsView(r) {
   return `<p class="count">Card ${r.at + 1} of ${r.cards.length}${c.again ? ', once more' : c.set === 'class' ? ', from your class' : ''}</p>
   <div class="card"><p class="big" lang="${f}">${esc(front)}</p>${r.phase === 'show' ? `<p class="big back" lang="${b}">${esc(back)}</p>${button('say', 'Hear the Spanish', 'small', c.es)}` : ''}</div>
   <div class="foot">${r.phase === 'show' ? `${r.said ? cardVerdict(r.match) : ''}<p>${r.said ? `I heard “${saidWords(r)}”.` : 'Did you have it?'}${wrong ? ` ${quoted(wrong[0].split(',')[0], b)}: ${esc(wrong[1])}.` : r.said && r.match && r.match !== 'maybe' ? '' : ' Another right version counts too, so you decide.'}</p>${nuance(c.key)}${r.said ? cardMore(c, b) : ''}<div class="two">${button('card', 'Missed it', r.said && !r.match ? 'main' : 'plain', 0)}${button('card', 'Got it', r.said && (!r.match || r.match === 'maybe') ? 'plain' : 'main', 1)}</div>`
-    : `<p>Say it aloud in ${c.flip ? 'English' : 'Spanish'}, then check.</p>${voiceAnswer(r)}${hearing(r) ? '' : button('phase', 'Show the answer', listening() ? 'plain' : 'main', 'show')}`}</div>`;
+    : `<p>Say it aloud in ${c.flip ? 'English' : 'Spanish'}, then check.</p>${voiceAnswer(r)}${hearing(r) ? '' : button('phase', 'Show the answer', byVoice() ? 'plain' : 'main', 'show')}`}</div>`;
 }
 
 const nosound = () => ({ ready: 'No sound? Turn the volume up. Silent mode is fine.', loading: 'Still downloading the recordings. Until then, silent mode mutes the voice.', failed: 'The recordings didn’t download, so silent mode mutes the voice. Open the app again with a good signal.' })[Voice.recorded ? Voice.state : ''] || 'No sound? Turn off silent mode and turn the volume up.';
+// How you answer: 'keys' with your keyboard's own microphone, 'app' when the app listens, 'on' for a yes from before there was a choice, so the next answer asks once.
 // Off until you say yes, because the phone may send the sound to Apple to turn it into text.
-const listening = () => Local.get('listen') === 'on';
+const byVoice = () => Local.get('listen'), listening = () => byVoice() === 'app', byKeys = () => byVoice() === 'keys';
+// The phone does the listening here, so the app never touches the microphone. Your tap on the box opens the keyboard, and Return sends the answer.
+const keyBox = (lang, act) => `<div class="form said"><label for="said">Tap the box, switch your keyboard to ${lang === 'es' ? 'Spanish' : 'English'}, then tap its microphone.</label><textarea id="said" rows="2" lang="${lang}" enterkeyhint="send" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Tap here to answer">${esc(S.form.said)}</textarea>${button(act, 'Check my answer', 'main')}</div>`;
+const toKeys = cls => button('listen', 'Use my keyboard’s microphone', cls, 'keys');
 function voiceAnswer(r) {
-  if (r.consent) return `<div class="note"><p>Your phone turns what you say into text, and an iPhone may send the sound to Apple to do that. This app keeps your marks and the words you fix, never the sound.</p><div class="two">${button('listen', 'Turn it on', 'main', 'on')}${button('listen', 'Not now', 'plain', '')}</div></div>`;
-  if (r.dictate) return `<div class="form"><label for="said">Tap the box, then the microphone on your keyboard. Switch it to ${wants(r) === 'es' ? 'Spanish' : 'English'} first.</label><textarea id="said" rows="2">${esc(S.form.said)}</textarea><div class="two">${button('typed', 'Check my answer', 'main')}${button('voice2', 'Listen instead', 'plain')}</div></div>`;
+  if (r.consent && !isSight(r)) return `<div class="note"><p><b>How do you want to answer?</b> With your keyboard’s microphone, your phone does the listening, on silent too. If the app listens, an iPhone can stop hearing you after an answer or two.</p><p>Either way your phone may send the sound to Apple to turn it into text. This app keeps your marks and the words, never the sound.</p>${toKeys('main')}<div class="two">${button('listen', 'Let the app listen', 'plain', 'app')}${button('listen', 'Not now', 'plain')}</div></div>`;
+  if (r.consent) return `<div class="note"><p>Your phone turns what you say into text, and an iPhone may send the sound to Apple to do that. This app keeps your marks and the words you fix, never the sound.</p><div class="two">${button('listen', 'Turn it on', 'main', 'on')}${button('listen', 'Not now', 'plain')}</div></div>`;
   if (r.check) { const sure = confirmRisky(r); return `<div class="note"><p>I heard this. Tap a word I got wrong.</p><p class="heard" lang="${wants(r)}">${saidWords(r)}</p>${r.fixing == null ? `${sure.ask}<div class="two">${button('again', 'Say it again', 'plain')}${button('marks', sure.yes, 'main')}</div>` : ''}</div>`; }
-  return `<div class="speak">${button('answer', !Listen.live ? r.silent ? 'Try again' : 'Answer by voice' : Listen.ready ? 'Done speaking' : 'Wait for the microphone', Listen.live ? 'live' : listening() ? 'main' : 'plain')}<p data-heard role="status">${Listen.live ? listeningNow(r) : r.silent || ''}</p>${r.silent && !Listen.live ? button('dictate', 'Use the keyboard’s microphone', 'quiet') : ''}</div>`;
+  if (byKeys()) return keyBox(wants(r), 'typed');
+  return `<div class="speak">${button('answer', !Listen.live ? r.silent ? 'Try again' : 'Answer by voice' : Listen.ready ? 'Done speaking' : 'Wait for the microphone', Listen.live ? 'live' : byVoice() && !r.silent ? 'main' : 'plain')}<p data-heard role="status">${Listen.live ? listeningNow(r) : r.silent || ''}</p>${r.silent && !Listen.live ? toKeys('main') : ''}</div>`;
 }
-const listeningNow = r => Listen.quiet ? `${Listen.ready ? 'Take your time. Already speaking and no words here?' : 'The microphone is slow to turn on.'} ${button('relisten', 'Start the microphone again', 'small')}`
+const listeningNow = r => Listen.quiet ? `${Listen.ready ? 'Take your time. Already speaking and no words here?' : 'The microphone is slow to turn on.'} ${button('relisten', 'Start the microphone again', 'small')}${toKeys('small')}`
   : !Listen.ready ? 'Turning it on…'
   : `Go ahead, I’m listening. ${hasTrust(r) ? 'A short pause is fine.' : 'Take your time, pauses are fine.'}`;
 const hearing = r => Listen.live || r.check; // your answer isn't settled yet
@@ -179,7 +184,7 @@ const wants = r => r.kind === 'terms' ? (r.cards[r.at].flip ? 'en' : 'es') : tar
 
 // The phone's words come up first, before you see the right answer, so you can fix the ones it changed.
 function heardAnswer(guesses) {
-  const r = S.run; Object.assign(r, { said: guesses[0], raw: guesses[0], guesses, check: true, fixing: null, dictate: false, consent: false }); delete S.form.said;
+  const r = S.run; Object.assign(r, { said: guesses[0], raw: guesses[0], guesses, check: true, fixing: null, consent: false }); delete S.form.said;
   say(''); draw(); keep();
 }
 function markAnswer() {
@@ -194,7 +199,7 @@ function markAnswer() {
 function answer() {
   const r = S.run;
   if (Listen.live) { $('[data-do=answer]').textContent = 'One moment…'; return Listen.stop(); }
-  if (!Listen.Api) { r.dictate = true; return draw(); }
+  if (!Listen.Api) return acts.listen('keys');
   if (!listening()) { r.consent = true; return draw(); }
   Recorder.clear(); r.check = false;
   r.silent = '';
@@ -205,7 +210,7 @@ function answer() {
     fail(why) {
       Answers.unheard(why, Listen.tongue(wants(r)));
       if (/language|not-allowed/.test(why) && Local.get('ear')) { Local.set('ear', null); r.silent = 'Your phone can’t use that Spanish here, so I went back to United States.'; return draw(); }
-      if (/not-allowed/.test(why) && !Local.get('listened')) { r.dictate = true; draw(); return say('Your phone won’t let this app listen. Use the microphone on your keyboard instead.'); }
+      if (/not-allowed/.test(why) && !Local.get('listened')) { Local.set('listen', 'keys'); draw(); return say('Your phone won’t let this app listen. Use the microphone on your keyboard instead.'); }
       r.silent = why === 'no-speech' ? 'No words came through. Your answer isn’t marked.' : `Your phone gave me no sound (${why}). Your answer isn’t marked.`; draw();
     },
   });
@@ -273,7 +278,7 @@ function mockSummary(mock) {
 /* Witness scripts: hear a line, interpret it, then mark what got lost ------ */
 
 // Once you've heard a line: answer by voice, or record yourself.
-const answerTools = r => !r.heard ? '' : (Recorder.live || r.now.mode === 'mock' ? '' : voiceAnswer(r)) + (Recorder.works && !S.noMic && !hearing(r) && !r.consent && !r.dictate ? button('record', Recorder.live ? 'Stop recording' : 'Record it to listen back', Recorder.live ? 'small live' : 'small') : '');
+const answerTools = r => !r.heard ? '' : (Recorder.live || r.now.mode === 'mock' ? '' : voiceAnswer(r)) + (Recorder.works && !S.noMic && !hearing(r) && !r.consent && !byKeys() ? button('record', Recorder.live ? 'Stop recording' : 'Record it to listen back', Recorder.live ? 'small live' : 'small') : '');
 
 function scriptView(r, t) {
   if (r.phase !== 'mark' && sceneOf(r)) return sceneView(r);
@@ -293,7 +298,7 @@ function scriptView(r, t) {
       ${answerTools(r)}
     </div>
     <div class="foot">${!r.heard && !r.at ? `<p>${mock ? 'As on the exam, you get two repeats in all. Keep your phone’s recorder running on another device, if you have one, so you can score this on Monday.' : `<span data-sound>${nosound()}</span>`}${S.noMic ? ' Recording isn’t available here, so use Voice Memos if you want to hear yourself.' : ''}</p>` : ''}
-    ${mock ? button('nextline', last ? 'Finish' : 'Next line', 'main') : hearing(r) ? '' : button('reveal', 'Show the answer', r.heard && !listening() ? 'main' : 'plain')}</div>`;
+    ${mock ? button('nextline', last ? 'Finish' : 'Next line', 'main') : hearing(r) ? '' : button('reveal', 'Show the answer', r.heard && !byVoice() ? 'main' : 'plain')}</div>`;
   }
   const missed = r.missed[r.lines[r.at]] || [];
   return `${top}<div data-verdict>${verdict(r, to.parts)}</div>
@@ -319,7 +324,7 @@ const lineToMark = (id, i, n, missed, more = '') => { const { who, text, answer 
   return `<div class="said"><p lang="${from}">${esc(plain(text))}</p><p class="answer" lang="${to}">${keyed(parts, lost, 'lost', k => `${n}:${k}:${id}:${i}`)}</p><div data-help>${lineHelp(id, i, parts, lost, to)}</div>${more}</div>`; };
 function toggle(lost, k, el) { const at = lost.indexOf(k); at < 0 ? lost.push(k) : lost.splice(at, 1); el.setAttribute('aria-pressed', at < 0); keep(); }
 
-const UNANSWERED = { heard: false, addedHere: false, said: '', silent: '', sure: false, marked: null, check: false, dictate: false, consent: false }; // a line before you've said anything
+const UNANSWERED = { heard: false, addedHere: false, said: '', silent: '', sure: false, marked: null, check: false, consent: false }; // a line before you've said anything
 function nextLine() {
   const r = S.run, t = r.now, i = r.lines[r.at], wasHeard = r.phase === 'hear' || t.mode !== 'score';
   if (t.mode !== 'mock') r.missed[i] ||= [];
@@ -414,8 +419,9 @@ function progressView() {
     <p>Recordings play with your phone on silent. The phone’s own voice is there as a spare, and silent mode mutes it.</p>
     <div class="three">${[[.85, 'Slower'], [1, 'Normal'], [1.15, 'Faster']].map(([v, l]) => button('speed', l, Voice.speed === v ? 'on' : 'plain', v)).join('')}</div>
     <h2>Answering by voice</h2>
-    <p>${listening() ? `It’s on, so your phone may send what you say to Apple to turn it into text. ${button('listenoff', 'Turn it off', 'link')}` : 'It’s off. You can turn it on when you answer a card or a line.'}</p>
-    ${listening() && Listen.Api ? button('hearing', 'Check how well it hears you', 'plain') : ''}
+    ${choices('listen', [['keys', 'Keyboard’s microphone'], ...Listen.Api ? [['app', 'The app listens']] : [], ['', 'Off']], byVoice() || '')}
+    <p>${byKeys() ? 'You tap the box, then the microphone on your keyboard. Add Spanish once, in your iPhone’s Settings under General, Keyboard, Keyboards.' : listening() ? 'The app turns the microphone on for each answer. If it stops hearing you, use your keyboard’s microphone instead.' : byVoice() ? 'Your next answer asks which way you want.' : 'Off. You mark your answers yourself.'}${byVoice() ? ' Your phone may send what you say to Apple to turn it into text.' : ''}</p>
+    ${byKeys() || byVoice() && Listen.Api ? button('hearing', 'Check how well it hears you', 'plain') : ''}
     ${reportList()}
     ${misheardList()}
     <h2>Backup</h2>
@@ -468,12 +474,13 @@ function classView() {
 
 /* Taps ---------------------------------------------------------------------- */
 
+const saidInBox = () => { const text = take('said')[0].replace(/\s+/g, ' '); if (!text) say('Say or type your answer first.'); Listen.how = { by: 'keyboard' }; return text; };
 const take = (...ids) => { const v = ids.map(id => (S.form[id] || '').trim()); ids.forEach(id => delete S.form[id]); return v; };
 const acts = {
   ...lawyerActs, ...sceneActs, ...rallyActs, ...stealActs, ...pickActs, ...docketActs, ...sightActs, ...deliveryActs, ...caseActs, ...simActs, ...examActs, ...courseActs,
   tab(t) { Listen.cancel(); go({ tab: t, date: null, pick: null }); }, today: () => go({ tab: 'today', date: null }), days: () => go({ tab: 'days' }), day: d => go({ tab: 'today', date: d === today().date ? null : d }),
   start: i => start(+i), leave() { if (Listen.quiet && !isSight(S.run) && S.tab !== 'hearing') Answers.unheard('closed', Listen.tongue(wants(S.run))); if (S.run.kind === 'lawyer' && S.run.row && S.run.phase !== 'end') endRound(); keepPart(S.run); Listen.cancel(); Voice.hush(); Recorder.drop(); Awake.let(); go({ run: null, said: '', exam: unfinished(S.run) || S.exam }); },
-  phase: p => { S.run.phase = p; S.run.peek = S.run.consent = S.run.dictate = false; go({}); }, peek() { S.run.peek = !S.run.peek; go({}); },
+  phase: p => { S.run.phase = p; S.run.peek = S.run.consent = false; delete S.form.said; go({}); }, peek() { S.run.peek = !S.run.peek; go({}); },
   say: (text, el) => Voice.say(text, 'es', el),
   quiz() { S.run.phase = 'ask'; go({}); },
   card(right) {
@@ -483,11 +490,13 @@ const acts = {
     acts.nextcard();
   },
   nextcard() { const r = S.run; Voice.hush(); if (r.at + 1 === r.cards.length) return finishStep(); r.at++; r.phase = 'ask'; r.said = r.silent = ''; go({}); },
-  answer: () => answer(), dictate() { S.run.dictate = true; draw(); }, listen(v) { S.run.consent = false; if (v) Local.set('listen', v); v && !isSight(S.run) ? answer() : draw(); },
-  typed() { const [text] = take('said'); if (text) { heardAnswer([text]); markAnswer(); } else say('Say or type your answer first.'); }, voice2() { S.run.dictate = false; draw(); },
+  answer: () => answer(), listen(v) { // chosen once, for every line and every game
+    const r = S.run; Local.set('listen', v || null); if (Listen.live) { Answers.unheard('changed to the keyboard', Listen.tongue(wants(r))); Listen.cancel(); } if (r) { r.consent = false; r.silent = ''; }
+    if (listening() && r && !isSight(r)) return answer(); draw(); $('#said')?.focus();
+  },
+  typed() { const text = saidInBox(); if (text) { heardAnswer([text]); markAnswer(); } },
   marks: markAnswer, again() { const r = S.run; Misheard.add(r.raw, r.said, Listen.tongue(wants(r))); r.check = false; answer(); }, relisten() { Answers.unheard('started again', Listen.tongue(wants(S.run))); Listen.cancel(); answer(); },
   ...misheardActs, ...feedbackActs, ...hearingActs,
-  listenoff() { Local.set('listen', null); draw(); },
   recall: how => finishStep({ recall: how }), finish: () => finishStep(), next: () => finishTool(),
   play: no => no || play(),
   async record() {
@@ -496,7 +505,7 @@ const acts = {
     try { await Recorder.start(); } catch { S.noMic = true; }
     draw();
   },
-  async reveal() { Voice.hush(); await Recorder.stop(); S.run.phase = 'mark'; go({}); },
+  async reveal() { delete S.form.said; Voice.hush(); await Recorder.stop(); S.run.phase = 'mark'; go({}); },
   miss(k, el) {
     const r = S.run, i = r.lines[r.at], m = r.missed[i] ||= []; toggle(m, +k, el);
     const to = target(r, r.now); Answers.mine(m); $('[data-help]').innerHTML = markHelp(r, to); $('[data-verdict]').innerHTML = verdict(r, to.parts); if (isRally(r)) $('[data-do=returned]').textContent = returnLabel(r); if (isSteal(r)) redraw(); // his point can turn into yours
@@ -577,6 +586,9 @@ function tap(e) {
   acts[el.dataset.do](el.dataset.arg, el);
 }
 document.addEventListener('click', tap); document.addEventListener('keydown', tap);
+document.addEventListener('keydown', e => { if (e.target.id === 'said' && e.key === 'Enter') { e.preventDefault(); e.target.closest('.form').querySelector('button').click(); } });
+// The keyboard covers the bottom of the page, so the box and its button move up above it.
+document.addEventListener('focusin', e => { if (e.target.id === 'said') setTimeout(() => { const form = $('.said')?.getBoundingClientRect(), seen = window.visualViewport; if (form && seen) scrollBy(0, Math.max(0, form.bottom + 12 - seen.offsetTop - seen.height)); }, 400); });
 document.addEventListener('input', e => { S.form[e.target.id] = e.target.value; keep(); });
 document.addEventListener('focusout', () => setTimeout(() => S.stale && !typing() && (S.stale = false, draw())));
 
@@ -597,7 +609,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && S.
 
 // A saved change from another device redraws the page, but never under someone's typing or in the middle of a line.
 Store.changed = () => { if (typing()) S.stale = true; else if (!S.run) draw(); else if ($('#saving')) $('#saving').textContent = SAVING[Store.state] || ''; };
-Cases.load(); delete S.noListen; delete S.noMic; if (S.run) S.run.dictate = S.run.consent = false; if (S.run?.said && !S.run.guesses) S.run.guesses = [S.run.said];
+Cases.load(); delete S.noListen; delete S.noMic; if (S.run) S.run.consent = false; if (S.run?.said && !S.run.guesses) S.run.guesses = [S.run.said];
 if (S.run && S.run.i != null && (!dayOf(S.run.day) || S.run.day > iso())) S.run = null;
 Voice.loaded = () => document.querySelectorAll('[data-sound]').forEach(el => el.textContent = nosound());
 Voice.failed = () => say('Your phone’s voice didn’t start. Close the app fully, open it again and try once more.');
