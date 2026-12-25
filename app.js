@@ -472,7 +472,7 @@ const acts = {
     acts.nextcard();
   },
   nextcard() { const r = S.run; Voice.hush(); if (r.at + 1 === r.cards.length) return finishStep(); r.at++; r.phase = 'ask'; r.said = r.silent = ''; go({}); },
-  answer: () => answer(), dictate() { S.run.dictate = true; draw(); }, listen(v) { S.run.consent = false; if (v) { Local.set('listen', v); answer(); } else draw(); },
+  answer: () => answer(), dictate() { S.run.dictate = true; draw(); }, listen(v) { S.run.consent = false; if (v) Local.set('listen', v); v && !isSight(S.run) ? answer() : draw(); },
   typed() { const [text] = take('said'); if (text) { heardAnswer([text]); markAnswer(); } else say('Say or type your answer first.'); }, voice2() { S.run.dictate = false; draw(); },
   marks: markAnswer, again() { S.run.check = false; answer(); }, relisten() { Listen.cancel(); answer(); },
   ...misheardActs, ...feedbackActs, ...hearingActs,
@@ -492,7 +492,7 @@ const acts = {
   },
   lost(arg, el) {
     const [n, k, id, i] = arg.split(':'), m = S.run.missed[n] ||= [], { who, answer } = lineOf(id, i); toggle(m, +k, el);
-    el.closest('.said').querySelector('[data-help]').innerHTML = lineHelp(id, i, answerParts(answer), m, who === 'Q' ? 'es' : 'en'); $('.foot .main').textContent = 'See how it went';
+    el.closest('.said').querySelector('[data-help]').innerHTML = lineHelp(id, i, answerParts(answer), m, who === 'Q' ? 'es' : 'en'); $('.foot .main').textContent = isSight(S.run) ? sightNext(S.run) : 'See how it went';
   },
   added() { S.run.addedHere = !S.run.addedHere; keep(); draw(); }, nextline: nextLine,
   clips: n => finishTool({ t: 'clips', title: S.run.now.title, right: +n, of: S.run.now.of }),

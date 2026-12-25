@@ -5,7 +5,7 @@ const Listen = {
   Api: window.SpeechRecognition || window.webkitSpeechRecognition, live: false, ready: false, guesses: [], how: {},
   tongue: lang => lang === 'es' ? Local.get('ear') || 'es-US' : 'en-US',
 
-  start(lang, { ready, hear, done, fail }, as = this.tongue(lang)) {
+  start(lang, { ready, hear, done, fail, limit = 180000 }, as = this.tongue(lang)) {
     this.cancel(); Voice.letGo(); Mic.take();
     const run = this.run = { kept: [], now: [], seen: 0, stops: 0, began: Date.now() }, mine = () => this.run === run;
     this.live = true; this.ready = false; this.guesses = []; this.how = { starts: 0, pauses: 0, on: 0 };
@@ -15,7 +15,7 @@ const Listen = {
     };
     const open = () => { if (!mine() || run.on) return; run.on = true; clearTimeout(run.wait); if (!this.ready) { this.ready = true; this.how.on = Date.now() - run.began; ready?.(); } }; // the first word is lost if you speak too soon
     const again = problem => { // the phone stopped without being asked
-      if (!mine()) return; if (run.ending || document.hidden || Date.now() - run.began > 180000) return finish(problem);
+      if (!mine()) return; if (run.ending || document.hidden || Date.now() - run.began > limit) return finish(problem);
       run.rec = null;
       run.stops = run.on && Date.now() - run.at > 2000 ? 0 : run.stops + 1; run.kept.push(run.now); run.now = [];
       if (/not-allowed|language|service/.test(problem) || run.stops > 3) return finish(problem || 'silent');
