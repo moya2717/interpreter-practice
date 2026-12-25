@@ -27,7 +27,7 @@ const PAPER = '<svg viewBox="0 0 120 120" aria-hidden="true"><path class="sheet"
 function sightView(r) {
   const paper = scriptOf(r.now.n), lang = paper.who === 'Q' ? 'en' : 'es', into = intoOf(paper);
   if (r.phase === 'meet') { const last = sightRuns(docs()).filter(x => x.n === paper.id).at(-1), s = last && scoreRun(last);
-    return `<p class="count">${esc(paper.type)}, ${paper.words} words</p><h1>${esc(paper.title)}</h1><div class="card art">${PAPER}</div>
+    return `<p class="count">${esc(paper.type)}, ${paper.words} words</p><h1>${esc(paper.title)}</h1>${counterScene(r)}
     <p>Read it aloud in ${into}, as if someone who only speaks ${into} were listening. You have six minutes, and looking it over first is part of them. Stuck on a phrase? Tap it and I’ll give it to you, and it counts as lost.</p>
     ${s ? `<p class="note">Last time you kept ${s.of - s.lost} of ${s.of} details in ${clock(last.used)}.</p>` : ''}
     ${Recorder.works && !S.noMic ? `<h3>Record yourself</h3>${choices('sightrec', [['on', 'Yes'], ['quiet', 'No']], recording() ? 'on' : 'quiet')}<p>${recording() ? 'You can listen back and check your delivery. The recording stays on this phone and is gone when you finish.' : 'You’ll mark what you lost from memory.'}</p>` : ''}
@@ -41,7 +41,7 @@ function sightView(r) {
 }
 function sightEnd(x) {
   const paper = scriptOf(x.n), s = scoreRun(x), worst = lostByKind([x]).filter(k => k.lost).sort((a, b) => b.lost - a.lost)[0];
-  return `<h1>You kept ${s.of - s.lost} of ${s.of} details.</h1><p>${esc(paper.title)}, into ${intoOf(paper)}, in ${clock(x.used)}.${x.used > SIGHT ? ' That’s over the six minutes, so spend less time looking it over.' : ''}${x.helped ? ` I gave you ${plural(x.helped, 'phrase')}.` : ''}${worst ? ` ${KINDS[worst.kind].name} were hardest: ${worst.lost} of ${worst.of} lost.` : ''}</p>
+  return `${counterLast(x)}<h1>You kept ${s.of - s.lost} of ${s.of} details.</h1><p>${esc(paper.title)}, into ${intoOf(paper)}, in ${clock(x.used)}.${x.used > SIGHT ? ' That’s over the six minutes, so spend less time looking it over.' : ''}${x.helped ? ` I gave you ${plural(x.helped, 'phrase')}.` : ''}${worst ? ` ${KINDS[worst.kind].name} were hardest: ${worst.lost} of ${worst.of} lost.` : ''}</p>
   ${x.delivery ? `<h3>Your delivery</h3><p>${deliveryText(x.delivery)}</p>` : ''}${wonBack(x)}
   <div class="foot"><p class="count">Counted from your own marks. It isn’t an exam score.</p><div class="two">${button('leave', 'Finish', 'plain')}${button('sight', 'Another document', 'main')}</div></div>`;
 }

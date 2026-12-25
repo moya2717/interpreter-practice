@@ -22,7 +22,7 @@ function returned() { // after your marks: a longer sentence, a second serve, or
   const r = S.run, i = r.lines[r.at], lost = r.missed[i] ||= [], clean = !lost.length && !r.addedHere;
   r.slips = [...new Set([...r.slips, ...lost])];
   if (clean && r.at + 1 < r.lines.length) { r.fault = false; return nextLine(); }
-  if (!clean && !r.fault) { r.added += r.addedHere ? 1 : 0; Recorder.clear(); go({ run: { ...r, fault: true, phase: 'hear', heard: false, addedHere: false, said: '', silent: '', sure: false, marked: null, missed: {} } }); return play(); }
+  if (!clean && !r.fault) { r.added += r.addedHere ? 1 : 0; Recorder.clear(); go({ run: { ...r, fault: true, phase: 'hear', heard: false, addedHere: false, said: '', silent: '', sure: false, marked: null, missed: {} } }); return settle(play); }
   const lines = { [i]: r.slips }, words = courtWords(r.now.n, lines); r.marks = lostCards(words);
   finishTool({ t: 'script', n: r.now.n, mode: 'rally', pick: 'all', lines, row: clean ? details(r.now.n, i).length : r.at && details(r.now.n, i - 1).length, added: r.added + (r.addedHere ? 1 : 0), repeats: r.repeats, ...words });
 }
@@ -35,11 +35,11 @@ const beads = (n, of) => `<div class="meter" role="img" aria-label="${n} of ${of
 
 function rallyView(r) {
   const rally = scriptOf(r.now.n), into = rally.who === 'Q' ? 'Spanish' : 'English', full = details(rally.id, rally.lines.length - 1).length;
-  if (r.phase === 'meet') return `<p class="count">${esc(rally.name)}, in ${rally.who === 'Q' ? 'English' : 'Spanish'}</p><h1>${esc(rally.title)}</h1><div class="card art">${NET}</div>
+  if (r.phase === 'meet') return `<p class="count">${esc(rally.name)}, in ${rally.who === 'Q' ? 'English' : 'Spanish'}</p><h1>${esc(rally.title)}</h1>${rallyScene(r)}
     <p>Interpret the sentence into ${into}, without notes. Every time you keep it all, it comes back with one more detail. Lose something and you get one more try at that sentence.</p>
     <p class="note">${r.before ? `Your longest is ${plural(r.before, 'detail')} in one breath.` : `It starts with two details and can grow to ${full}.`} As on the exam, you get two repeats in all.</p>
     <div class="foot">${rally.tape.state === 'failed' ? '<p>The voice didn’t download, so your phone’s own voice will read. It needs silent mode off.</p>' : ''}${rally.tape.sound || rally.tape.state === 'failed' ? `<div class="two">${button('rally', 'Another one', 'plain')}${button('begin', 'Serve', 'main')}</div>` : '<p role="status">Getting the voice…</p>'}</div>`;
-  return `${rallyTop(r)}${beads(details(rally.id, r.lines[r.at]).length, full)}<div class="card hear">
+  return `${rallyTop(r)}${beads(details(rally.id, r.lines[r.at]).length, full)}<div class="card hear">${rallyScene(r)}
       ${button('play', !r.heard ? 'Play the sentence' : r.repeats < 2 ? `Repeat, ${2 - r.repeats} left` : 'No repeats left', `play ${rally.who === 'Q' ? 'en' : 'es'}`)}
       <p class="big">${r.fault ? `Once more, the same sentence. All of it, into ${into}.` : `Interpret it into ${into}, without notes.`}</p>
       ${answerTools(r)}
@@ -47,7 +47,7 @@ function rallyView(r) {
 }
 function rallyEnd(x) {
   const rally = scriptOf(x.n), [[i, lost]] = Object.entries(x.lines), whole = x.row === details(x.n, rally.lines.length - 1).length, before = longest(rallyRuns(docs()).slice(0, -1)), kind = lost.length && details(x.n, i)[lost.at(-1)].kind;
-  return `<h1>${whole ? 'You kept the whole sentence.' : x.row ? `${plural(x.row, 'detail')} in one breath.` : 'Out on the serve.'}</h1><p>${x.row > before ? before ? `A new best. It was ${before}.` : 'That’s the one to beat.' : `Your best is ${before}.`}${kind ? ` ${KINDS[kind].name} got away this time. Picture the scene while you listen, then tell what you see.` : ''}</p>
+  return `${rallyLast(x)}<h1>${whole ? 'You kept the whole sentence.' : x.row ? `${plural(x.row, 'detail')} in one breath.` : 'Out on the serve.'}</h1><p>${x.row > before ? before ? `A new best. It was ${before}.` : 'That’s the one to beat.' : `Your best is ${before}.`}${kind ? ` ${KINDS[kind].name} got away this time. Picture the scene while you listen, then tell what you see.` : ''}</p>
   ${bothSides(x.n, i, lost)}
   ${wonBack(x)}
   <div class="foot"><p class="count">Counted from your own marks. It isn’t an exam score.</p><div class="two">${button('leave', 'Finish', 'plain')}${button('rally', 'Next rally', 'main')}</div></div>`;

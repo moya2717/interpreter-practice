@@ -113,7 +113,7 @@ input,textarea{width:100%;font:inherit;color:var(--ink);background:var(--card);b
 
 /* Scenes: the aliens sit in the dark, whatever the phone's theme */
 .space{background:radial-gradient(1.5px 1.5px at 12% 18%,#fff,#0000),radial-gradient(1.5px 1.5px at 82% 12%,#fff9,#0000),radial-gradient(2px 2px at 91% 58%,#fffc,#0000),radial-gradient(1.5px 1.5px at 7% 71%,#fff9,#0000),radial-gradient(1.5px 1.5px at 61% 91%,#fff9,#0000),#141a3a;color:#f3f3f0;border-radius:28px}
-.face{display:block;width:150px;height:150px;overflow:visible}.space .big{font-size:clamp(21px,5.6vw,27px)!important}
+.face{display:block;width:150px;height:150px;overflow:visible}.space .note{color:var(--ink)}.space .big{font-size:clamp(21px,5.6vw,27px)!important}
 .sides{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding:20px 16px;margin:4px 0 16px;text-align:center}.sides .face{width:min(112px,100%);height:112px;margin:0 auto 10px}.sides b,.sides span{display:block}.sides p{font-size:15px;line-height:1.4;margin:6px 0 0;color:#d5d9ee}.sides .es{color:#ff9d82}.sides .en{color:#a9b6ff}
 .play.who{width:auto;height:auto;background:none!important;color:#fff;border-radius:24px;padding:0 14px}.play.who::before{display:none}.play.who span{display:block;margin-top:12px;padding:9px 20px;border-radius:99px;background:#2743e6}.play.who.es span{background:#d63f1e}
 .play.who.speaking{animation:none;opacity:1}.speaking .talk{transform-box:fill-box;transform-origin:center;animation:talk .24s ease-in-out infinite alternate}.speaking .face{animation:bounce .5s ease-in-out infinite alternate}@keyframes talk{to{transform:scaleY(1.9)}}

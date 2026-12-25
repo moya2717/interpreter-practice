@@ -27,24 +27,24 @@ const board = points => `<div class="score" role="img" aria-label="You ${caught(
 
 function stealView(r) {
   const match = scriptOf(r.now.n), { who, answer } = lineOf(match.id, r.at), error = errorAt(r), [from, to] = who === 'Q' ? ['English', 'Spanish'] : ['Spanish', 'English'], lang = who === 'Q' ? 'es' : 'en', offline = match.tape.state === 'failed';
-  if (r.phase === 'meet') return `<p class="count">${esc(match.place)}</p><h1>${esc(match.title)}</h1><div class="card art">${face(PEOPLE[RIVAL])}</div>
+  if (r.phase === 'meet') return `<p class="count">${esc(match.place)}</p><h1>${esc(match.title)}</h1>${duelScene(r)}
     <p>${RIVAL} is fast, polished and wrong once in every line. You hear what was said, then ${RIVAL}’s version. Tap the one thing that changed and the point is yours. Miss it and ${RIVAL} keeps it.</p>
     <p class="note">Five lines, and three points win. You get two repeats in all.</p>
     <div class="foot">${offline ? `<p>The voices didn’t download, so your phone reads the line and you read ${RIVAL}’s version. It needs silent mode off.</p>` : ''}${match.tape.sound || offline ? `<div class="two">${button('steal', 'Another match', 'plain')}${button('begin', 'Play', 'main')}</div>` : '<p role="status">Getting the voices…</p>'}</div>`;
   const top = `<p class="count">Line ${r.at + 1} of ${r.lines.length}. From ${from} into ${to}.</p>${board(r.points)}`;
-  if (r.phase === 'hear') return `${top}<div class="card hear">${button('play', !r.heard ? 'Play both' : r.repeats < 2 ? `Repeat, ${2 - r.repeats} left` : 'No repeats left', `play ${who === 'Q' ? 'en' : 'es'}`)}
+  if (r.phase === 'hear') return `${top}<div class="card hear">${duelScene(r)}${button('play', !r.heard ? 'Play both' : r.repeats < 2 ? `Repeat, ${2 - r.repeats} left` : 'No repeats left', `play ${who === 'Q' ? 'en' : 'es'}`)}
       <p class="big">First the line, then ${RIVAL}’s version. What changed?</p></div><div class="foot">${button('phase', 'I heard it', r.heard ? 'main' : 'plain', 'choose')}</div>`;
   if (r.phase === 'choose') return `${top}<p>${RIVAL} said this. Tap the words that changed the meaning.</p>
     <p class="big line" lang="${lang}">${answerParts(answer).map(p => p.versions ? `<span class="key guess" role="button" tabindex="0" aria-pressed="${r.guess === p.k}" data-do="guess" data-arg="${p.k}">${esc(p.k === error.k ? error.says : p.text)}</span>` : esc(p.text)).join('')}</p>
     <div class="foot">${button('claim', 'That’s the one', r.guess == null ? 'plain' : 'main')}</div>`;
   const got = r.points.at(-1).caught, parts = answerParts(answer), [right, ...others] = parts.find(p => p.k === error.k).versions, or = v => `<b lang="${lang}">${esc(v)}</b>`;
-  return `${top}<h1>${got ? 'Point stolen.' : `${RIVAL} keeps it.`}</h1><p>${esc(error.why)}</p>${bothSides(match.id, r.at, [error.k], error.says)}
+  return `${top}${duelScene(r)}<h1>${got ? 'Point stolen.' : `${RIVAL} keeps it.`}</h1><p>${esc(error.why)}</p>${bothSides(match.id, r.at, [error.k], error.says)}
     <p>It should be ${or(right)}${others.length ? `, and ${others.map(or).join(', ')} would be right too` : ''}.</p>${details(match.id, r.at)[error.k].term ? lineHelp(match.id, r.at, parts, [error.k], lang) : ''}
     <div class="foot">${button('nextpoint', r.at + 1 === r.lines.length ? 'See the score' : 'Next line', 'main')}</div>`;
 }
 function stealEnd(x) {
   const mine = caught(x.points), won = mine > x.points.length / 2, missed = [...new Set(x.points.filter(p => !p.caught).map(p => details(x.n, p.i)[p.k].kind))];
-  return `<h1>${won ? `You beat ${RIVAL}, ${mine} to ${x.points.length - mine}.` : `${RIVAL} wins, ${x.points.length - mine} to ${mine}.`}</h1>${board(x.points)}
+  return `${duelLast(x)}<h1>${won ? `You beat ${RIVAL}, ${mine} to ${x.points.length - mine}.` : `${RIVAL} wins, ${x.points.length - mine} to ${mine}.`}</h1>${board(x.points)}
   <p>${missed.length ? `What got past you: ${missed.map(k => lower(KINDS[k].name)).join('; ')}. Listen for ${missed.length > 1 ? 'those' : 'that'} when you check yourself too.` : 'Nothing got past you.'}</p>${wonBack(x)}
   <div class="foot"><div class="two">${button('leave', 'Finish', 'plain')}${button('steal', won ? 'Next match' : 'Rematch', 'main')}</div></div>`;
 }

@@ -81,9 +81,9 @@ function lawyerView(r) {
   }
   const level = levelOf(r.at), pace = paceOf(r.at);
   const top = `<p class="count">Level ${level}, ${levelName(level)}. About ${pace} words a minute.</p>`;
-  if (r.phase === 'talk') return `${top}<div class="card">${runner(pace)}<p class="big">Interpret into Spanish, right behind.</p></div>
+  if (r.phase === 'talk') return `${top}<div class="card">${chaseScene(r)}<p class="big">Interpret into Spanish, right behind.</p></div>
     <div class="foot"><p>${r.row ? `${r.row} in a row so far${best.row >= r.row ? `, and your best is ${best.row}` : ', your best yet'}.` : 'Keep talking until the lawyer stops.'}</p>${button('talk', 'No sound? Play it again', 'quiet')}</div>`;
-  if (r.phase === 'ready') return `${top}<div class="card">${runner()}<p class="big">The lawyer stopped to breathe.</p></div>
+  if (r.phase === 'ready') return `${top}<div class="card">${chaseScene(r)}<p class="big">The lawyer stopped to breathe.</p></div>
     <div class="foot">${button('talk', Lawyer.state === 'loading' ? 'Getting the speeches…' : 'Play this stretch', 'main')}</div>`;
   if (r.phase === 'marks') {
     const lost = Object.keys(r.marks).length, next = levelOf(r.at + 1);
@@ -92,7 +92,7 @@ function lawyerView(r) {
     <div class="foot">${button('keepup', lost ? `I dropped ${lost === 1 ? 'one' : lost}, end the round` : next > level ? `Kept them all, on to level ${next}` : 'Kept them all, keep going', lost ? 'plain main lost' : 'main')}</div>`;
   }
   const dropped = Object.keys(r.marks).map(term), line = stretch(r).find(l => l.keys.some(k => k in r.marks));
-  return `<h1>${r.row > r.before ? `New best: ${r.row} in a row.` : r.row ? `You kept ${r.row} in a row.` : 'The lawyer got a head start.'}</h1>
+  return `${chaseScene(r)}<h1>${r.row > r.before ? `New best: ${r.row} in a row.` : r.row ? `You kept ${r.row} in a row.` : 'The lawyer got a head start.'}</h1>
   <p>You were at level ${level}, ${levelName(level)}, at about ${pace} words a minute.${r.row > r.before ? r.before ? ` Your best was ${r.before}.` : '' : r.before ? ` Your best is ${r.before}.` : ' The first stretch is the easiest place to try again.'}</p>
   ${dropped.length ? `${termList(Object.keys(r.marks))}
   <p class="after">From tomorrow the lawyer brings ${dropped.length === 1 ? 'it' : 'them'} back, and so do your cards.</p>` : ''}
