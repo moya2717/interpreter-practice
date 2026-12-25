@@ -10,14 +10,14 @@ const NUMBERS = (() => {
   };
 })();
 const FILLER = {
-  en: new Set('the a an of to in on at for and or that it is are was were be i he she we they you my his her your me him with had have did do does by'.split(' ')),
+  en: new Set('the a an of to in on at for and or that it is are was were be i he she we they you my his her your me him with had have has did do does by'.split(' ')),
   es: new Set('el la los las un una unos unas de del al a en y o u que se su sus le les lo me mi con por para es usted'.split(' ')),
 };
 
 function tokens(text, lang) {
   const t = text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘]/g, "'")
     .replace(/\bcan't/g, 'can not').replace(/\bwon't/g, 'will not').replace(/n't\b/g, ' not').replace(/'m\b/g, ' am').replace(/'re\b/g, ' are').replace(/'d\b/g, ' would').replace(/'ve\b/g, ' have').replace(/'ll\b/g, ' will').replace(/'s\b/g, '')
-    .replace(/(\d),(?=\d{3})/g, '$1').replace(/(\d)\.(?=\d{3}\b)/g, lang === 'es' ? '$1' : '$1.').replace(/\$(\d+)/g, '$1 dollars dolares').replace(/(\d+)(st|nd|rd|th)\b/g, '$1').replace(/[.;:?!](?=\s)/g, ' | ').match(/[a-z]+|\d+|\|/g) || []; // a number never runs on past the end of a sentence
+    .replace(/(\d),(?=\d{3})/g, '$1').replace(/(\d):00\b/g, '$1').replace(/(\d)\.(?=\d{3}\b)/g, lang === 'es' ? '$1' : '$1.').replace(/\$(\d+)/g, '$1 dollars dolares').replace(/(\d+)(st|nd|rd|th)\b/g, '$1').replace(/[.;:?!](?=\s)/g, ' | ').match(/[a-z]+|\d+|\|/g) || []; // a number never runs on past the end of a sentence
   // "Dos mil trescientos" and "2,300" have to meet in the middle, so every number becomes digits.
   const out = [], value = NUMBERS[lang], isBig = w => w === 'thousand' || w === 'mil' || w === 'hundred' && lang === 'en'; let total = 0, cur = 0, open = false;
   const close = () => { if (open) out.push(String(total + cur)); total = cur = 0; open = false; };

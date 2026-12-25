@@ -6,7 +6,7 @@ const keyOf = (w, lang) => w[0] === '#' ? w : lang === 'es' ? sound(root(w, lang
 // The phrases of a document in order, each with its wordings ready to compare: as written, and with everyday words swapped for their group.
 function phrases(n, lines, lang) {
   const kindsOf = v => { const all = tokens(v, lang); return [all, grouped(all, lang).out, grouped(all, lang, 1).out].map((words, kind) => ({ kind, reach: words.length + 3, need: [...new Set(words.filter(w => !FILLER[lang].has(w)).map(w => keyOf(w, lang)))] })).filter(w => w.need.length && (!w.kind || w.need.some(x => x[0] === '#'))); };
-  const list = lines.flatMap(i => answerParts(lineOf(n, i).answer).filter(p => p.versions).sort((a, b) => a.k - b.k).map(p => ({ i, k: p.k, size: tokens(p.text, lang).length, ways: p.versions.flatMap(kindsOf) })));
+  const list = lines.flatMap(i => answerParts(lineOf(n, i).answer).filter(p => p.versions).sort((a, b) => a.k - b.k).map(p => ({ i, k: p.k, size: Math.min(...p.versions.map(v => tokens(v, lang).length)), ways: p.versions.flatMap(kindsOf) })));
   const often = {}; list.forEach(p => new Set(p.ways.flatMap(w => w.need)).forEach(w => often[w] = (often[w] || 0) + 1)); // "two" can be in three phrases, so it says little about where you are
   list.forEach(p => p.ways.forEach(w => w.weight = w.need.reduce((sum, x) => sum + (often[x] > 1 || x.length < 3 && !/[#\d]/.test(x) ? .5 : 1), 0))); return list;
 }
@@ -32,14 +32,13 @@ function follow(said, list, lang) {
   return { next, heard };
 }
 
-// At the end: how each phrase came through, sentence by sentence, judged as strictly as any voice answer. Gives back only the ones it can't vouch for:
-// your words there, or all of your sentence when it can't tell which ones they were, or neither when there were none.
-function unheard(speech, n, lines, lang) {
+// At the end: your words cut into the sentences of the document, each judged as strictly as any voice answer. "Own" says whether the sentence had a phrase of its own, or only borrowed a word from the next.
+function sentences(speech, n, lines, lang) {
   const words = speech.split(' '), place = wordPlaces(words, lang), list = phrases(n, lines, lang), { heard } = follow(tokens(speech, lang), list, lang), hits = Object.entries(heard).map(([d, end]) => ({ ...list[d], end, start: end - list[d].size + 1 }));
-  return lines.flatMap(i => {
+  return lines.map(i => {
     const own = hits.filter(h => h.i === i), from = Math.min(1 + Math.max(-1, ...hits.filter(h => h.i < i).map(h => h.end)), ...own.map(h => h.start)), to = Math.max(Math.min(words.length * 9, ...hits.filter(h => h.i > i).map(h => h.start)), ...own.map(h => h.end + 1));
-    const said = words.filter((_, w) => place[w] >= from && place[w] < to).join(' '), parts = answerParts(lineOf(n, i).answer), { marks: marked, spot } = judgeAll([said], parts, lang, details(n, i).map(d => d.term));
-    const all = tokens(said, lang), silent = k => !spot[k] && !gap(k, marked, spot, all).some(w => !FILLER[lang].has(all[w]));
-    return Object.keys(marked).filter(k => marked[k] !== 'heard' || !own.length).map(k => { const mine = silent(k) ? '' : yourWords({ said, marked, spot }, parts, +k, lang); return { i, k: +k, mine, all: mine || silent(k) ? '' : said }; }); // a sentence with nothing of its own only borrowed a word from the next
+    const said = words.filter((_, w) => place[w] >= from && place[w] < to).join(' '); return { i, said, own: own.length > 0, marks: judgeAll([said], answerParts(lineOf(n, i).answer), lang, details(n, i).map(d => d.term)).marks };
   });
 }
+// The phrases it can't vouch for, each with your words for its sentence.
+const unheard = all => all.flatMap(({ i, said, own, marks }) => Object.keys(marks).filter(k => marks[k] !== 'heard' || !own).map(k => ({ i, k: +k, words: said })));

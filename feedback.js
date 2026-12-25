@@ -2,7 +2,7 @@
 // Every answer also stays on this phone for a while, so a wrong mark can be copied to Claude with the line it belongs to.
 
 // Which of your words each piece of the marked text came from, so "2,300" can point back at "dos mil trescientos".
-function wordPlaces(words, lang) { return words.map((_, n) => tokens(words.slice(0, n + 1).join(' '), lang).length - 1); }
+function wordPlaces(words, lang) { return words.map((_, n) => tokens(words.slice(0, n + 1).join(' '), lang).length - 1).map((place, n, all) => Math.min(place, ...all.slice(n + 1, n + 2))); } // the “y” of “cuarenta y dos” belongs to its number
 
 // Words that change the meaning when a phone gets them wrong: every "no", every number, and whose something is.
 const OWNERS = { en: /^(my|your|his|her|our|their)$/, es: /^(mis?|sus?|tus?|nuestr[oa]s?)$/ };
@@ -17,32 +17,27 @@ function confirmRisky(r) { // one tap for all of them, so a game keeps its pace
   return { ask: list.length ? `<p class="risky">Check ${list.length === 1 ? 'this one' : 'these'} first: ${list.map(w => `<b>${esc(w)}</b>`).join(', ')}.</p>` : '', yes: list.length > 1 ? `All ${list.length} are right` : 'That’s right' };
 }
 
-// Other everyday ways to say a detail: the ones for the whole phrase, or the ones for a word in it.
-function otherWays(p, lang) {
+// Other everyday ways to say a detail: the ones for the whole phrase, or the ones for a word in it. The less exact ones stand apart, each with what it loses.
+function otherWays(p, lang, source = '') {
   const { lists } = groupsOf(lang), id = v => { const g = grouped(tokens(v, lang), lang).out; return g.length === 1 && g[0][0] === '#' ? +g[0].slice(1) : -1; }, plainer = w => tokens(w, lang).join(' '), own = new Set(p.versions.map(plainer));
-  const whole = p.versions.map(id).filter(n => n >= 0).flatMap(n => lists[n]), more = [...p.versions.slice(1), ...whole.filter(w => !own.has(plainer(w)))].filter((w, n, all) => all.findIndex(x => plainer(x) === plainer(w)) === n).slice(0, 4); if (whole.length) return { more, words: [] };
+  const whole = p.versions.map(id).filter(n => n >= 0).flatMap(n => lists[n]), all = [...p.versions, ...whole.filter(w => !own.has(plainer(w)))].filter((w, n, all) => all.findIndex(x => plainer(x) === plainer(w)) === n).map(w => [w, loses(p, source, w, lang)]), more = all.filter(([w, why]) => !why && plainer(w) !== plainer(p.text)).map(([w]) => w).slice(0, 4), less = all.filter(([, why]) => why).slice(0, 3); if (whole.length) return { more, less, words: [] };
   const words = tokens(p.text, lang), { out, from } = grouped(words, lang), raw = p.text.split(' '), place = wordPlaces(raw, lang);
-  return { more, words: out.map((w, n) => w[0] === '#' && [raw.filter((_, i) => place[i] >= from[n] && place[i] < (from[n + 1] ?? words.length)).map(bare).join(' '), lists[+w.slice(1)]]).filter(Boolean).map(([w, all]) => [w, all.filter(x => plainer(x) !== plainer(w) && !p.versions.some(v => plainer(v).includes(plainer(x)))).slice(0, 3)]).filter(([w, all]) => w && all.length).slice(0, 2) };
+  return { more, less, words: out.map((w, n) => w[0] === '#' && [raw.filter((_, i) => place[i] >= from[n] && place[i] < (from[n + 1] ?? words.length)).map(bare).join(' '), lists[+w.slice(1)]]).filter(Boolean).map(([w, all]) => [w, all.filter(x => plainer(x) !== plainer(w) && !loses(p, source, x, lang) && !p.versions.some(v => plainer(v).includes(plainer(x)))).slice(0, 3)]).filter(([w, all]) => w && all.length).slice(0, 2) };
 }
 const core = (text, lang) => content(text, lang).join(' '), quoted = (w, lang) => `<b lang="${lang}">${esc(w)}</b>`, listOf = (all, lang) => all.map(w => quoted(w, lang)).join(', ');
+const LESS = '<h4>Right, but less exact</h4>', fold = (title, ways) => ways && `<details><summary>${title}</summary>${ways}${ways.includes(LESS) ? '<p class="fine">This order is my own reading. No certified interpreter has checked it, and the exam takes any right wording.</p>' : ''}</details>`;
+function waysToSay(p, lang, source) {
+  const { more, less, words } = otherWays(p, lang, source), best = loses(p, source, p.text, lang) && closest(p, source, lang);
+  return (best ? `<p>The closest is ${quoted(best, lang)}.</p>` : '') + (more.length ? `<p>You can also say ${listOf(more, lang)}.</p>` : '') + words.map(([w, all]) => `<p>For ${quoted(w, lang)}: ${listOf(all, lang)}.</p>`).join('') + (less.length ? `${LESS}<ul>${less.map(([w, why]) => `<li>${quoted(w, lang)}: ${esc(why)}.</li>`).join('')}</ul>` : '');
+}
 
 const LEADS = { en: /^(the|an?|my|your|his|her|our|their)$/, es: /^(el|la|los|las|una?|unos|unas|mis?|sus?|tus?|al|del)$/ };
-// What you said where a detail belongs: the words that matched it, or what stood in its place, without the words of the line around it.
-function yourWords(r, parts, k, lang) {
-  const words = r.said.split(' '), said = tokens(r.said, lang), place = wordPlaces(words, lang), spots = r.spot?.[k], small = n => FILLER[lang].has(said[n]) || WHO[lang].has(said[n]), heard = r.marked[k] === 'heard';
-  let from, to; if (heard && spots?.length) { from = Math.min(...spots); to = Math.max(...spots) + 1; if (from && LEADS[lang].test(said[from - 1])) from--;
-    for (const v of parts.find(p => p.k === +k).versions.map(v => tokens(v, lang))) { const at = said.findIndex((_, n) => v.every((w, j) => said[n + j] === w) && n <= from && n + v.length >= to); if (at >= 0) { from = at; to = at + v.length; break; } } }
-  else {
-    // Bounded by every detail you got near, or only by the ones you got right when those are out of order. Beside another miss, your own half-match is the better guess.
-    const near = Object.fromEntries(Object.keys(r.marked).map(j => [j, r.spot?.[j]?.length ? 'heard' : 'lost'])), open = +k > 0 && near[k - 1] === 'lost' && spots?.length ? spots : gap(k, near, r.spot || {}, said), at = open.length ? open : gap(k, r.marked, r.spot || {}, said), i = parts.findIndex(p => p.k === k), line = (p, detail) => p && (!p.versions || detail) ? tokens(p.text, lang) : [], before = line(parts[i - 1]), after = line(parts[i + 1]), next = new Set([...after, ...line(parts[i + 1], true).slice(0, 2), ...line(parts[i + 2], true).slice(0, 2)]);
-    const pair = (two, n) => two.length === 2 && said[n] === two[0] && said[n + 1] === two[1]; from = at[0] ?? 0; to = at.length ? at.at(-1) + 1 : 0;
-    const start = at.filter(n => pair(before.slice(-2), n)).at(-1); if (start !== undefined) from = start + 2; else while (from < to && before.includes(said[from])) from++;
-    const end = at.find(n => n > from && pair(after.slice(0, 2), n)); if (end) to = end; else while (from < to && next.has(said[to - 1])) to--;
-  }
-  const mine = words.filter((_, n) => place[n] >= from && place[n] < to); return said.slice(from, to).some((_, n) => !small(from + n)) && mine.length <= 9 ? bare(mine.join(' ')) : '';
-}
-// Two misses side by side: your words there belong to both, so they can't be a wording for either one.
-const shares = (r, parts, k, lang) => !r.spot?.[k] && parts.some(q => q.versions && q.k !== k && r.marked[q.k] !== 'heard' && !r.spot?.[q.k] && yourWords(r, parts, q.k, lang) === yourWords(r, parts, k, lang));
+// Your words over the right ones, with only what differs marked in each: crossed out when it's a miss, just tinted while it's a question.
+const GAP = () => '<i class="gap" role="img" aria-label="something missing"></i>', plainRun = t => t, tint = t => `<mark>${t}</mark>`, crossed = t => `<s>${t}</s>`, green = t => `<b>${t}</b>`;
+const MISS = [{ '': plainRun, off: crossed, close: crossed, gap: GAP }, { '': plainRun, off: green, close: green }], ASK = [{ '': plainRun, off: tint, close: t => `<u>${t}</u>`, gap: GAP }, { '': plainRun, off: tint, close: t => `<u>${t}</u>` }];
+const side = (label, runs, lang, mark) => `<p class="side"><span>${label}</span> <span lang="${lang}">${runs.map(([t, state]) => mark[state](esc(t))).join(' ')}</span></p>`;
+// When all that differs is a word a phone could take for the right one, it says so.
+const maybePhone = ({ said, right }, lang) => { const [mine, ours] = [said, right].map(runs => runs.find(([, state]) => state === 'close')?.[0]); return mine && ours && !right.some(([, state]) => state === 'off') ? `${quoted(mine, lang)} is close to ${quoted(ours, lang)}, so your phone may have changed it.` : ''; };
 
 // One look for every answer in every game: how it went, the sentence with the misses marked, then what to say instead. The rest opens with a tap.
 const SIGN = { heard: ['✓', 'right'], lost: ['✕', 'missed'], unsure: ['?', 'not sure'] }, sign = state => `<i class="sign ${state}" role="img" aria-label="${SIGN[state][1]}">${SIGN[state][0]}</i>`;
@@ -55,25 +50,26 @@ function verdict(r, parts) {
 // A Spanish term the dictionaries and courts don't settle: what they say about it, whether you got it or not.
 const nuance = key => WORDS[key]?.d ? tip('Worth knowing', WORDS[key].d) : '';
 const alsoKnow = (own, lang, seen) => lang === 'en' ? '' : [...new Set(own.filter((_, k) => !seen(k)).map(d => nuance(d.term)))].filter(Boolean).map(note => `<li class="know">${note}</li>`).join('');
-// A detail that needs a look: your words crossed out, why, and what to say instead.
-function detailRow({ p, state = 'lost', from, mine, whose = 'You', why, ask, key, lang }) {
-  const { more, words } = otherWays(p, lang), help = WORDS[key] ? wordHelp(key, lang) : spokenList(spokenFor('', p.versions.join(' ')));
-  const ways = `${more.length ? `<p>You can also say ${listOf(more, lang)}.</p>` : ''}${words.map(([w, all]) => `<p>For ${quoted(w, lang)}: ${listOf(all, lang)}.</p>`).join('')}${help}`;
-  return `<li class="${state === 'lost' ? 'gone' : 'doubt'}">${sign(state)}<p class="count">${esc(from || '')}</p>${mine ? `<p>${whose} said <s lang="${lang}">${esc(mine)}</s></p>` : ''}${why ? `<p>${why}</p>` : ''}<p class="fixed">${state === 'lost' ? 'Say' : 'The answer is'} ${quoted(p.text, lang)}</p>${lang === 'es' ? nuance(key) : ''}${ask ? `<div class="pills">${ask}</div>` : ''}${ways ? `<details><summary>Other ways to say it</summary>${ways}</details>` : ''}</li>`;
+// A detail that needs a look: your words there, why, and what to say instead. "x" is the two of them side by side, from exact.
+function detailRow({ p, x = { right: [[p.text, 'off']] }, state = 'lost', from, whose = 'You', why, ask, key, lang }) {
+  const help = WORDS[key] ? wordHelp(key, lang) : spokenList(spokenFor('', p.versions.join(' '))), shown = x.right.map(([t]) => t).join(' '), ways = waysToSay({ ...p, text: shown }, lang, from) + help, miss = state === 'lost', [mine, right] = miss ? MISS : ASK;
+  return `<li class="${miss ? 'gone' : 'doubt'}">${sign(state)}<p class="count">${esc(from || '')}</p>${x.mine ? side(miss ? `${whose} said` : 'I heard', x.said, lang, mine) : ''}${side(miss ? 'Say' : 'Answer', x.right, lang, right)}${why ? `<p>${why}</p>` : ''}${lang === 'es' ? nuance(key) : ''}${ask ? `<div class="pills">${ask}</div>` : ''}${fold('Other ways to say it', ways)}</li>`;
+}
+// You had it right. When your wording has a closer one, it says which and why, and still counts.
+function rightRow(p, x, source, lang) {
+  if (!x.mine || core(x.mine, lang) === core(p.text, lang) || x.right.some(([, state]) => state === 'off')) return ''; const why = loses(p, source, x.mine, lang);
+  return why ? `<p>${quoted(x.mine, lang)} is right. ${quoted(bare(closest(p, source, lang)), lang)} is closer: ${esc(why)}.</p>` : `<p>${quoted(x.mine, lang)} also works for ${quoted(p.text, lang)}.</p>`;
 }
 function feedback(r, parts, lang) {
-  const i = r.lines[r.at], own = details(r.now.n, i), all = parts.filter(p => p.versions).map(p => ({ ...p, text: bare(p.text) })), also = [], others = []; let beside = '';
+  const i = r.lines[r.at], own = details(r.now.n, i), all = parts.filter(p => p.versions).map(p => ({ ...p, text: bare(p.text) })), found = exact(r.said, parts, lang), also = [], others = []; let beside = '';
   const rows = all.map(p => {
-    const state = stateOf(r, p.k), mine = yourWords(r, parts, p.k, lang), [lead, ...tail] = mine.split(' '), same = [mine, LEADS[lang].test(lead.toLowerCase()) ? tail.join(' ') : mine].some(m => core(m, lang) === core(p.text, lang)), shared = shares(r, parts, p.k, lang), swap = r.swaps?.[p.k], key = own[p.k]?.term, wrong = WORDS[key] && mixUp(key, mine, lang);
-    if (state === 'heard') {
-      const { more, words } = otherWays(p, lang), ways = [...more, ...words.map(([w, all]) => `${w} → ${all.join(' / ')}`)].filter(w => core(w, lang) !== core(mine, lang));
-      if (ways.length) others.push(`<p>${quoted(p.text, lang)}: <span lang="${lang}">${esc(ways.join(', '))}</span>.</p>`); if (mine && !same && r.marked[p.k] === 'heard' && !shared) also.push(`<p>${quoted(mine, lang)} also works for ${quoted(p.text, lang)}.</p>`); return '';
-    }
-    const why = swap ? `You said ${quoted(swap[0], lang)}, and the line has ${quoted(swap[1], lang)}.` : wrong ? `${quoted(wrong[0].split(',')[0], lang)}: ${esc(wrong[1])}.` : r.marked[p.k] === 'heard' ? 'You marked this one.' : mine && !same ? shared ? mine === beside ? '' : `Around here you said ${quoted(beside = mine, lang)}.` : state === 'unsure' ? `I heard ${quoted(mine, lang)}, and I’m not sure it’s right.` : '' : state === 'unsure' ? 'I’m not sure I heard this one.' : 'I didn’t hear this one.';
-    const ask = state === 'unsure' ? button('means', 'I had it right', 'small', p.k) + button('lostit', 'I missed it', 'small', p.k) : mine && !same && !shared && !swap && !wrong && !firm(p, lang) ? button('means', 'Mine means the same', 'small', p.k) : '';
-    return detailRow({ p, state, lang, key, why, ask, from: own[p.k]?.text, mine: same || shared || state === 'unsure' ? '' : mine });
+    const state = stateOf(r, p.k), x = found[p.k], from = own[p.k]?.text, key = own[p.k]?.term, swap = r.swaps?.[p.k], wrong = WORDS[key] && mixUp(key, x.mine, lang), yours = r.marked[p.k] === 'heard';
+    if (state === 'heard') { if (yours && !x.shared) also.push(rightRow(p, x, from, lang)); const ways = waysToSay(p, lang, from); if (ways) others.push(`<p>${quoted(p.text, lang)}</p>${ways}`); return ''; }
+    const why = swap && !x.right.some(([, s]) => s === 'off') ? `You said ${quoted(swap[0], lang)}, and the line has ${quoted(swap[1], lang)}.` : wrong ? `${quoted(wrong[0].split(',')[0], lang)}: ${esc(wrong[1])}.` : yours ? 'You marked this one.' : !x.mine ? 'I didn’t hear this one.' : x.shared ? x.mine === beside ? '' : `Around here you said ${quoted(beside = x.mine, lang)}.` : state === 'unsure' ? maybePhone(x, lang) || 'I’m not sure it’s right.' : '';
+    const ask = state === 'unsure' ? button('means', 'I had it right', 'small', p.k) + button('lostit', 'I missed it', 'small', p.k) : x.mine && !yours && !x.shared && !swap && !wrong && !firm(p, lang) ? button('means', 'Mine means the same', 'small', p.k) : '';
+    return detailRow({ p, x: x.shared || yours ? undefined : x, state, lang, key, why, ask, from });
   }).join('');
-  const right = also.join('') + (others.length ? `<details><summary>Other ways to say ${rows ? 'the rest' : 'it'}</summary>${others.join('')}</details>` : '');
+  const right = also.join('') + fold(`Other ways to say ${rows ? 'the rest' : 'it'}`, others.join(''));
   return `<ul class="compare">${rows}${right && `<li class="kept">${sign('heard')}${right}</li>`}${alsoKnow(own, lang, k => stateOf(r, k) !== 'heard')}</ul>`;
 }
 // The end of a game: how much came through, and the one thing to work on.
@@ -123,7 +119,7 @@ function cardMore(c, lang) { const more = (WORDS[c.key]?.[HELP[lang].also] || []
 const redraw = () => { const y = scrollY; draw(); keep(); scrollTo(0, y); };
 const feedbackActs = {
   means(k) { // counts now, and next time too
-    const r = S.run, i = r.lines[r.at], { parts, lang } = target(r, r.now), said = yourWords(r, parts, +k, lang); if (said && r.marked[k] === 'lost' && !shares(r, parts, +k, lang)) Mine.add(said, parts.find(p => p.k === +k).versions[0], lang);
+    const r = S.run, i = r.lines[r.at], { parts, lang } = target(r, r.now), { mine, shared } = exact(r.said, parts, lang)[k]; if (mine && r.marked[k] === 'lost' && !shared) Mine.add(mine, parts.find(p => p.k === +k).versions[0], lang);
     r.missed[i] = (r.missed[i] || []).filter(x => x !== +k); r.unsure = r.unsure.filter(x => x !== +k); r.marked[k] = 'heard'; if (r.swaps) delete r.swaps[k]; Answers.mine(r.missed[i]); redraw();
   },
   lostit(k) { const r = S.run, i = r.lines[r.at]; r.missed[i] = [...new Set([...r.missed[i] || [], +k])]; r.unsure = r.unsure.filter(x => x !== +k); Answers.mine(r.missed[i]); redraw(); },

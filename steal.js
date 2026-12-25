@@ -126,12 +126,12 @@ function stealView(r) {
 function pointView(r, match, error, parts, lang) {
   const i = r.lines[r.at], foe = foeOf(r), { won } = callNow(r), top = `${fightTop(r)}${duelScene(r)}`, foot = `<div class="foot">${nextButton(r)}</div>`;
   if (!error) return `${top}<h1>${won ? 'You left it alone.' : 'He had it right.'}</h1>${taunt(won ? 'got' : 'lost', r)}<p>${won ? 'Every detail was there, and you didn’t accuse a good version.' : 'Every detail was there. Accusing a good version costs you the point, as it would cost you the court’s trust.'}</p>${bothSides(match.id, i, [])}${foot}`;
-  const own = details(match.id, i)[error.k], [right, ...others] = parts.find(p => p.k === error.k).versions, row = detailRow({ p: { k: error.k, text: right, versions: [right, ...others] }, from: own.text, mine: error.says, whose: nameOf(foe), why: esc(error.why), key: own.term, lang });
+  const own = details(match.id, i)[error.k], [right, ...others] = parts.find(p => p.k === error.k).versions, p = { k: error.k, text: right, versions: [right, ...others] }, row = detailRow({ p, x: exact(error.says, [p], lang)[p.k], from: own.text, whose: nameOf(foe), why: esc(error.why), key: own.term, lang });
   return `${top}<h1>${won ? 'Point stolen.' : `${nameOf(foe)} keeps it.`}</h1>${taunt(won ? 'got' : 'lost', r)}${planAt(r) === 'slight' ? '<p class="note">A slight one, and the examiner would still count it.</p>' : ''}${bothSides(match.id, i, [error.k])}<ul class="compare">${won ? row.replace('class="gone"', 'class="kept"').replace(sign('lost'), sign('heard')) : row}</ul>${foot}`;
 }
 // They name one detail and what they say it should have been. Nothing here says whether they're right.
 function challengeView(r, lang) {
-  const i = r.lines[r.at], foe = foeOf(r), { k, says } = claimOf(r), parts = target(r, r.now).parts, mine = r.said && yourWords(r, parts, k, lang), word = `<b lang="${lang}">${esc(says)}</b>`;
+  const i = r.lines[r.at], foe = foeOf(r), { k, says } = claimOf(r), parts = target(r, r.now).parts, mine = r.said && exact(r.said, parts, lang)[k].mine, word = `<b lang="${lang}">${esc(says)}</b>`;
   return `${fightTop(r)}${duelScene(r)}<h1>${nameOf(foe)} objects.</h1><p>For “${esc(details(r.now.n, i)[k].text)}”${mine ? `, you said <b lang="${lang}">${esc(mine)}</b>` : ''}.</p><p class="big">“${oneOf(CUTS, r)(word)}”</p>
     <p>Is ${he(foe)} right, or bluffing?</p><div class="foot"><div class="two">${button('call', `Take ${foe.they[2]} word`, 'main', '')}${button('call', 'Stand by mine', 'main', 1)}</div></div>`;
 }
