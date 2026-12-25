@@ -46,9 +46,9 @@ function rallyView(r) {
     </div><div class="foot">${Listen.live ? '' : button('reveal', 'Show the answer', r.heard && !listening() ? 'main' : 'plain')}</div>`;
 }
 function rallyEnd(x) {
-  const rally = scriptOf(x.n), [[i, lost]] = Object.entries(x.lines), { answer } = lineOf(x.n, i), whole = x.row === details(x.n, rally.lines.length - 1).length, before = longest(rallyRuns(docs()).slice(0, -1)), kind = lost.length && details(x.n, i)[lost.at(-1)].kind;
+  const rally = scriptOf(x.n), [[i, lost]] = Object.entries(x.lines), whole = x.row === details(x.n, rally.lines.length - 1).length, before = longest(rallyRuns(docs()).slice(0, -1)), kind = lost.length && details(x.n, i)[lost.at(-1)].kind;
   return `<h1>${whole ? 'You kept the whole sentence.' : x.row ? `${plural(x.row, 'detail')} in one breath.` : 'Out on the serve.'}</h1><p>${x.row > before ? before ? `A new best. It was ${before}.` : 'That’s the one to beat.' : `Your best is ${before}.`}${kind ? ` ${KINDS[kind].name} got away this time. Picture the scene while you listen, then tell what you see.` : ''}</p>
-  <div class="said"><p lang="${rally.who === 'Q' ? 'en' : 'es'}">${esc(plain(lineOf(x.n, i).text))}</p><p lang="${rally.who === 'Q' ? 'es' : 'en'}">${answerParts(answer).map(p => lost.includes(p.k) ? `<b class="lost">${esc(p.text)}</b>` : esc(p.text)).join('')}</p></div>
+  ${bothSides(x.n, i, lost)}
   ${wonBack(x.dropped)}
   <div class="foot"><p class="count">Counted from your own marks. It isn’t an exam score.</p><div class="two">${button('leave', 'Finish', 'plain')}${button('rally', 'Next rally', 'main')}</div></div>`;
 }

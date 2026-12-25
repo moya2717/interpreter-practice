@@ -283,8 +283,8 @@ function scriptView(r, t) {
 
 // What you should end up saying: our version in the other language, or the same line when you're only retelling it.
 function target(r, t) {
-  const { who, text: line, answer } = lineOf(t.n, r.lines[r.at]), from = who === 'Q' ? 'en' : 'es'; let k = 0;
-  return t.mode === 'same' ? { lang: from, parts: segments(line).map(s => s.kind ? { k: k++, text: s.text, versions: [s.text] } : s) } : { lang: from === 'en' ? 'es' : 'en', parts: answerParts(answer) };
+  const { who, text: line, answer } = lineOf(t.n, r.lines[r.at]), from = who === 'Q' ? 'en' : 'es';
+  return t.mode === 'same' ? { lang: from, parts: numbered(line).map(s => s.kind ? { k: s.k, text: s.text, versions: [s.text] } : s) } : { lang: from === 'en' ? 'es' : 'en', parts: answerParts(answer) };
 }
 
 function nextLine() {

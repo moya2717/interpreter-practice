@@ -25,6 +25,7 @@ const answerParts = line => line.split(/(\{\d+:[^}]*\})/).filter(Boolean).map(s 
   const m = s.match(/^\{(\d+):([^}]*)\}$/);
   return m ? { k: m[1] - 1, text: m[2].split('|')[0], versions: m[2].split('|') } : { text: s };
 });
+const numbered = line => { let k = 0; return segments(line).map(s => s.kind ? { ...s, k: k++ } : s); };
 const details = (n, i) => segments(lineOf(n, i)?.text || '').filter(s => s.kind);
 
 const byTime = docs => Object.entries(docs).map(([id, d]) => ({ id, ...d })).sort((a, b) => (a.at || 0) - (b.at || 0));
