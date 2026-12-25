@@ -31,7 +31,6 @@ function openScene(kind, id = nextScene(kind).id) {
 }
 
 const termsOf = scene => [...new Set(scene.lines.flatMap((_, i) => details(scene.id, i).map(d => d.term)).filter(t => t && !/^trap/.test(t)))].map(term);
-const termList = keys => `<ul class="six">${keys.map(term).map(t => `<li><b>${esc(t.en)}</b><span lang="es">${esc(t.es)}</span>${button('say', 'Hear it', 'small', t.es)}</li>`).join('')}</ul>`;
 const lostIn = (r, i) => r.missed[i] || [];
 function takeIt() { // after your marks: the other side reacts, and the meter moves
   const r = S.run, show = SHOWS[sceneOf(r).kind];

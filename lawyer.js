@@ -94,7 +94,7 @@ function lawyerView(r) {
   const dropped = Object.keys(r.marks).map(term), line = stretch(r).find(l => l.keys.some(k => k in r.marks));
   return `<h1>${r.row > r.before ? `New best: ${r.row} in a row.` : r.row ? `You kept ${r.row} in a row.` : 'The lawyer got a head start.'}</h1>
   <p>You were at level ${level}, ${levelName(level)}, at about ${pace} words a minute.${r.row > r.before ? r.before ? ` Your best was ${r.before}.` : '' : r.before ? ` Your best is ${r.before}.` : ' The first stretch is the easiest place to try again.'}</p>
-  ${dropped.length ? `<ul class="six">${dropped.map(t => `<li><b>${esc(t.en)}</b><span lang="es">${esc(t.es)}</span>${button('say', 'Hear it', 'small', t.es)}</li>`).join('')}</ul>
+  ${dropped.length ? `${termList(Object.keys(r.marks))}
   <p class="after">From tomorrow the lawyer brings ${dropped.length === 1 ? 'it' : 'them'} back, and so do your cards.</p>` : ''}
   ${line ? `<p class="line">${line.text.split(/(\{[^}]*\})/).map(s => { const m = s.match(/^\{([\d-]+):(.*)\}$/); return m ? `<b class="${m[1] in r.marks ? 'lost' : ''}">${esc(m[2])}</b>` : esc(s); }).join('')}</p>${Lawyer.sound ? button('slower', 'Hear it slowly', 'small', line.id) : ''}` : ''}
   <div class="foot"><p class="count">Counted from your own marks. It isn’t an exam score.</p><div class="two">${button('leave', 'Finish', 'plain')}${button('chase', 'Go again', 'main')}</div></div>`;

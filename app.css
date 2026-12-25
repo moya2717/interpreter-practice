@@ -50,7 +50,7 @@ section>:is(.two,.three)+p{margin-top:12px}
 .steps+*{margin-top:16px}
 .day{width:100%;display:grid;grid-template-columns:6.4em minmax(0,1fr) auto;gap:10px;text-align:left;padding:13px 0;font-weight:400;border-radius:0}.day i{font-size:15px}
 .day.now b,.day.now span{color:var(--blue-ink)}
-.six li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:1px 12px;padding:12px 0}.six b,.six span,.six em{grid-column:1}.six b{align-self:end}.six span{align-self:start}.six [lang=es]{color:var(--coral)}.six em{font-size:15px}.six .small{grid-column:2;grid-row:1/3}.six .link{grid-column:2;min-height:40px}
+.six>li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:1px 12px;padding:12px 0}.six>li>:is(b,span,em){grid-column:1}.six>li>b{align-self:end}.six>li>span{align-self:start}.six [lang=es]{color:var(--coral)}.six em{font-size:15px}.six .small{grid-column:2;grid-row:1/3}.six .link{grid-column:2;min-height:40px}
 .six+.main,.six+.plain{margin-top:18px}
 .log li{padding:12px 0;display:grid;grid-template-columns:4em minmax(0,1fr);gap:0 10px}.log i{grid-column:2}
 .notes li{padding:12px 0}.notes p{margin:2px 0;white-space:pre-wrap;overflow-wrap:anywhere}.notes em{margin-right:10px}
@@ -69,6 +69,7 @@ section>:is(.two,.three)+p{margin-top:12px}
 .play.speaking{animation:speak 1.1s ease-in-out infinite alternate}@keyframes speak{to{opacity:.6}}@media(prefers-reduced-motion:reduce){.play.speaking{animation:none;opacity:.75}}
 .line{line-height:1.75;font-weight:500;background:var(--card);border-radius:24px;padding:16px 20px;margin:0 0 14px}
 .key{cursor:pointer;padding:5px 2px;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:6px;text-decoration-color:color-mix(in srgb,currentColor 40%,transparent);-webkit-tap-highlight-color:transparent}
+.key.unsure{text-decoration-style:dotted;text-decoration-thickness:4px;text-decoration-color:currentColor}
 .key[aria-pressed=true]{background:var(--ink);color:var(--bg);text-decoration:line-through;border-radius:8px;padding-inline:6px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 .speak,.card .form,.card .note{align-self:stretch;text-align:start}.speak button:not(.quiet){width:100%;min-height:56px;border-radius:18px;font-size:18px}.speak p{margin:8px 0 0}.speak p:empty{display:none}.foot .speak{margin-bottom:4px}
 audio{width:100%;margin:4px 0 14px}
@@ -81,6 +82,13 @@ dt{font-weight:600;margin-top:12px}dd{margin:0}dd::first-letter{text-transform:u
 label{display:block;font-weight:600;margin:12px 0 6px}
 input,textarea{width:100%;font:inherit;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:11px 14px;min-height:50px;appearance:none}.note input,.note textarea{background:var(--bg)}
 .form button{margin-top:14px}
+
+/* Word help */
+.pair span{display:block;color:var(--coral);font-weight:600}
+.help{margin:14px 0}.help h4{font-size:15px;font-weight:600;color:var(--soft);margin:16px 0 4px}.help li{padding:7px 0;line-height:1.4;font-size:16px}.help li+li{border-top:1px solid var(--line)}.help li b{display:block;font-size:17px}.help [lang=es]{color:var(--coral)}.help summary{padding:12px 0 0}
+.run>.help{background:var(--card);border-radius:20px;padding:4px 18px 14px}.mix{background:var(--tint);border-radius:14px;padding:12px 14px;margin:14px 0 0}
+.wordbox{background:var(--card);border-radius:18px;padding:12px 18px;margin:0 0 10px}.wordbox summary{padding:4px 0;color:inherit}.wordbox [lang=es]{color:var(--coral)}.wordbox>.help{margin:0}.said .wordbox{background:var(--bg);margin-top:8px}
+.six .more{grid-column:1/3;margin:0}.six .more summary{padding:8px 0;font-size:15px}.six .help{margin:0 0 8px}
 
 /* The runaway lawyer */
 .runner{display:block;width:min(240px,64vw);height:auto;fill:none;stroke-linecap:round;stroke-linejoin:round;margin:0 auto 6px}

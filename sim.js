@@ -137,7 +137,7 @@ function simView(r) {
   if (r.phase === 'felt') return `<h1>How far behind were you?</h1><p>Go by how it felt. For a real number, use taps or a recording next time.</p><div class="stack">${[['close', 'Too close, almost word by word'], ['in', 'A few seconds behind, comfortable'], ['behind', 'Falling behind, I had to skip']].map(([k, l]) => button('simfelt', l, 'plain', k)).join('')}</div>`;
   const s = Sim.score ||= score(r), n = Object.values(r.missed).reduce((n, m) => n + m.length, 0);
   return `<h1>What did you lose?</h1><p>Tap each detail you left out or changed. Another right version counts.</p>
-  ${s.lines.map((l, n) => `<div class="said"><p lang="en">${esc(l.text)}</p><p lang="es">${answerParts(lineOf(l.id, l.i).answer).map(p => p.versions ? `<span class="key" role="button" tabindex="0" aria-pressed="${(r.missed[n] || []).includes(p.k)}" data-do="simlost" data-arg="${n}:${p.k}">${esc(p.text)}</span>` : esc(p.text)).join('')}</p>${Sim.heard ? button('simline', 'Hear yourself', 'small', n) : ''}</div>`).join('')}
+  ${s.lines.map((l, n) => `<div class="said"><p lang="en">${esc(l.text)}</p><p lang="es">${answerParts(lineOf(l.id, l.i).answer).map(p => p.versions ? `<span class="key" role="button" tabindex="0" aria-pressed="${(r.missed[n] || []).includes(p.k)}" data-do="simlost" data-arg="${n}:${p.k}">${esc(p.text)}</span>` : esc(p.text)).join('')}</p><div data-help>${lineHelp(l.id, l.i, answerParts(lineOf(l.id, l.i).answer), r.missed[n] || [], 'es')}</div>${Sim.heard ? button('simline', 'Hear yourself', 'small', n) : ''}</div>`).join('')}
   <div class="foot">${button('simfinish', n ? 'See how it went' : 'I kept everything', 'main')}</div>`;
 }
 
@@ -164,7 +164,7 @@ const simActs = {
   simcase: c => setSim({ case: c }), simpart: n => setSim({ part: +n }), simpace: n => setSim({ pace: +n }), simhow: how => setSim({ how }), simwords: v => setSim({ words: !!v }),
   simsaid(n, el) { if (el.classList.contains('on')) { said(+n); el.classList.remove('on'); el.innerHTML = 'Got it'; } },
   simhear: hearCue, simthere: there, simskip() { Voice.hush(); S.run.phase = 'mark'; go({}); }, simfelt(k) { S.run.felt = k; S.run.phase = 'mark'; go({}); },
-  simlost(arg, el) { const [n, k] = arg.split(':').map(Number), m = S.run.missed[n] ||= [], at = m.indexOf(k); at < 0 ? m.push(k) : m.splice(at, 1); el.setAttribute('aria-pressed', at < 0); keep(); $('.foot .main').textContent = 'See how it went'; },
+  simlost(arg, el) { const [n, k] = arg.split(':').map(Number), m = S.run.missed[n] ||= [], at = m.indexOf(k); at < 0 ? m.push(k) : m.splice(at, 1); el.setAttribute('aria-pressed', at < 0); keep(); const l = (Sim.score ||= score(S.run)).lines[n]; el.closest('.said').querySelector('[data-help]').innerHTML = lineHelp(l.id, l.i, answerParts(lineOf(l.id, l.i).answer), m, 'es'); $('.foot .main').textContent = 'See how it went'; },
   simline(n, el) { const l = Sim.score.lines[n], at = inRecording(l.at); hearSelf(at + 1, at + secs(l.cut) / Sim.score.rate + 5, { begun: () => (Voice.lit = el).classList.add('speaking') }); },
   simfinish: simFinish, simagain(pace) { S.sim = { ...simSet(), pace: +pace }; simActs.sim(); },
 };

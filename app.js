@@ -144,10 +144,12 @@ function termsView(r) {
     <ul class="six">${set.terms.map(([en, es]) => `<li><b>${esc(en)}</b><span lang="es">${esc(es)}</span>${button('say', 'Hear it', 'small', es)}</li>`).join('')}</ul>
     ${button('quiz', `Quiz me on ${plural(r.cards.length, 'card')}`, 'main')}`;
   }
+  if (r.phase === 'help') { const c = r.cards[r.at]; return `<p class="count">Card ${r.at + 1} of ${r.cards.length}</p><h1 class="pair">${esc(c.en)}<span lang="es">${esc(c.es)}</span></h1>${button('say', 'Hear the Spanish', 'small', c.es)}${wordHelp(c.key, c.flip ? 'en' : 'es', r.said)}
+    <div class="foot">${button('nextcard', r.at + 1 === r.cards.length ? 'Finish' : 'Next card', 'main')}</div>`; }
   const c = r.cards[r.at], front = c.flip ? c.es : c.en, back = c.flip ? c.en : c.es, [f, b] = c.flip ? ['es', 'en'] : ['en', 'es'];
   return `<p class="count">Card ${r.at + 1} of ${r.cards.length}${c.again ? ', once more' : c.set === 'class' ? ', from your class' : ''}</p>
   <div class="card"><p class="big" lang="${f}">${esc(front)}</p>${r.phase === 'show' ? `<p class="big back" lang="${b}">${esc(back)}</p>${button('say', 'Hear the Spanish', 'small', c.es)}` : ''}</div>
-  <div class="foot">${r.phase === 'show' ? `<p>${r.said ? `I heard “${esc(r.said)}”. ${r.match ? 'That matches.' : 'That’s not the version here, but you decide.'}` : 'Did you have it?'} Another right version counts too.</p><div class="two">${button('card', 'Missed it', r.said && !r.match ? 'main' : 'plain', 0)}${button('card', 'Got it', r.said && !r.match ? 'plain' : 'main', 1)}</div>`
+  <div class="foot">${r.phase === 'show' ? `<p>${r.said ? `I heard “${esc(r.said)}”. ${r.match === true ? 'That matches.' : r.match === 'maybe' ? 'That’s close, but I’m not sure it’s the same.' : r.match ? `“${esc(r.match)}” is right too.` : 'That’s not the version here, but you decide.'}` : 'Did you have it?'} Another right version counts too.</p><div class="two">${button('card', 'Missed it', r.said && !r.match ? 'main' : 'plain', 0)}${button('card', 'Got it', r.said && (!r.match || r.match === 'maybe') ? 'plain' : 'main', 1)}</div>`
     : `<p>Say it aloud in ${c.flip ? 'English' : 'Spanish'}, then check.</p>${voiceAnswer(r)}${Listen.live ? '' : button('phase', 'Show the answer', listening() ? 'plain' : 'main', 'show')}`}</div>`;
 }
 
@@ -163,8 +165,11 @@ const wants = r => r.kind === 'terms' ? (r.cards[r.at].flip ? 'en' : 'es') : tar
 
 function heardAnswer(text) {
   const r = S.run; r.said = text; r.dictate = r.consent = false; delete S.form.said;
-  if (r.kind === 'terms') { const c = r.cards[r.at], lang = wants(r); r.match = termHeard(text, lang === 'en' ? c.en : c.es, lang); r.phase = 'show'; }
-  else { const t = target(r, r.now); r.missed[r.lines[r.at]] = unheard(text, t.parts.filter(p => p.versions), t.lang); r.phase = 'mark'; }
+  if (r.kind === 'terms') { const c = r.cards[r.at], lang = wants(r); r.match = cardMatch(c, text, lang); r.phase = 'show'; }
+  else {
+    const t = target(r, r.now), { marks, extra } = judge(text, t.parts, t.lang, details(r.now.n, r.lines[r.at]).map(d => d.term)), all = state => Object.keys(marks).filter(k => marks[k] === state).map(Number);
+    r.missed[r.lines[r.at]] = all('lost'); r.unsure = all('unsure'); r.extra = extra; r.phase = 'mark';
+  }
   say(''); go({});
 }
 function answer(again) {
@@ -265,9 +270,10 @@ function scriptView(r, t) {
   }
   const missed = r.missed[r.lines[r.at]] || [];
   return `${top}${same ? '' : `<p lang="${from}">${esc(plain(line))}</p><p>One good version in ${into}:</p>`}
-  <p class="big line" lang="${to.lang}">${to.parts.map(p => p.versions ? `<span class="key" role="button" tabindex="0" aria-pressed="${missed.includes(p.k)}" data-do="miss" data-arg="${p.k}">${esc(p.text)}</span>` : esc(p.text)).join('')}</p>
+  <p class="big line" lang="${to.lang}">${to.parts.map(p => p.versions ? `<span class="key ${r.said && r.unsure?.includes(p.k) ? 'unsure' : ''}" role="button" tabindex="0" aria-pressed="${missed.includes(p.k)}" data-do="miss" data-arg="${p.k}">${esc(p.text)}</span>` : esc(p.text)).join('')}</p>
+  <div data-help>${lineHelp(t.n, r.lines[r.at], to.parts, missed, to.lang, r.said)}</div>
   ${Recorder.url ? `<audio controls src="${Recorder.url}"></audio>` : ''}
-  ${r.said ? `<p class="note">I heard: “${esc(r.said)}”</p><p>${missed.length ? 'I marked the details I didn’t hear. Tap any mark that’s wrong, since other right words count too.' : 'I heard every detail. Tap any you think you lost or changed.'}</p>` : '<p>Tap each underlined detail you lost or changed. Other right words count too.</p>'}
+  ${r.said ? `<p class="note">I heard: “${esc(r.said)}”</p><p>${missed.length ? 'I marked the details I didn’t hear. Tap any mark that’s wrong, since other right words count too.' : r.unsure?.length ? '' : 'I heard every detail. Tap any you think you lost or changed.'}${r.unsure?.length ? ` I’m not sure about the dotted ${r.unsure.length === 1 ? 'one' : 'ones'}, so tap ${r.unsure.length === 1 ? 'it' : 'any'} that went wrong.` : ''}</p>${r.extra ? '<p>I heard a “no” or “not” that isn’t in the line. If it changed the meaning, tap “I added something”.</p>' : ''}` : '<p>Tap each underlined detail you lost or changed. Other right words count too.</p>'}
   <div class="foot">${button('added', r.addedHere ? 'You marked: I added something' : 'I added something', 'small' + (r.addedHere ? ' live' : ''))}
   ${scene ? button('takeit', r.trial ? 'Put it on the record' : SHOWS[scene.kind].act, 'main') : button('nextline', last ? 'Finish' : 'Next line', 'main')}</div>`;
 }
@@ -310,7 +316,7 @@ function endView(r, day) {
 
 function termsResult(r) {
   const seen = r.cards.filter(c => c.key in r.marks && !c.again), missed = seen.filter(c => !r.marks[c.key]);
-  return `<h1>You had ${seen.length - missed.length} of ${plural(seen.length, 'card')}.</h1>${missed.length ? `<p>These come back until you get them right on two different days.</p><ul class="six">${missed.map(c => `<li><b>${esc(c.en)}</b><span lang="es">${esc(c.es)}</span></li>`).join('')}</ul>` : '<p>Nothing to repeat.</p>'}`;
+  return `<h1>You had ${seen.length - missed.length} of ${plural(seen.length, 'card')}.</h1>${missed.length ? `<p>These come back until you get them right on two different days.</p>${termList(missed)}` : '<p>Nothing to repeat.</p>'}`;
 }
 
 function resultText(x) {
@@ -339,7 +345,7 @@ function progressView() {
     <p><b class="fig">${count.solid}</b> of ${terms.length} solid. A term is solid once you get it right on two different days in a row.</p>
     ${bar([[count.solid, 'a'], [count.learning, 'b'], [count.missed, 'c']], terms.length)}
     <p class="key-line"><span><i class="a"></i>Solid ${count.solid}</span><span><i class="b"></i>Learning ${count.learning}</span><span><i class="c"></i>Missed ${count.missed}</span><span><i></i>Not seen ${count.new}</span></p>
-    ${missed.length ? `<ul class="six">${missed.slice(0, 12).map(t => `<li><b>${esc(t.en)}</b><span lang="es">${esc(t.es)}</span></li>`).join('')}</ul>${missed.length > 12 ? `<p>And ${missed.length - 12} more.</p>` : ''}${button('missed', 'Practise the missed ones', 'plain')}` : ''}
+    ${missed.length ? `${termList(missed.slice(0, 12))}${missed.length > 12 ? `<p>And ${missed.length - 12} more.</p>` : ''}${button('missed', 'Practise the missed ones', 'plain')}` : ''}
 
     <h2>Consecutive</h2>
     ${whole.length ? `<p>Details kept each time you went through a whole script.</p><ul class="rows">${whole.slice(-10).map(r => { const s = scoreRun(r); return `<li><b>${short(r.day)}</b><span>Script ${r.n}</span>${bar([[s.of - s.lost, 'a']], s.of)}<i>${s.of - s.lost} of ${s.of}</i></li>`; }).join('')}</ul>` : '<p>Your first whole script shows up here.</p>'}
@@ -421,10 +427,10 @@ const acts = {
   card(right) {
     const r = S.run, c = r.cards[r.at];
     if (!(c.key in r.marks)) r.marks[c.key] = +right;
-    if (!+right) r.cards.push({ ...c, again: true });
-    if (r.at + 1 === r.cards.length) return finishStep();
-    r.at++; r.phase = 'ask'; r.said = ''; go({});
+    if (!+right) { r.cards.push({ ...c, again: true }); if (WORDS[c.key]) { r.phase = 'help'; return go({}); } }
+    acts.nextcard();
   },
+  nextcard() { const r = S.run; Voice.hush(); if (r.at + 1 === r.cards.length) return finishStep(); r.at++; r.phase = 'ask'; r.said = ''; go({}); },
   answer: () => answer(), dictate() { S.run.dictate = true; draw(); }, listen(v) { S.run.consent = false; if (v) { Local.set('listen', v); answer(); } else draw(); },
   typed() { const [text] = take('said'); text ? heardAnswer(text) : say('Say or type your answer first.'); }, voice2() { S.run.dictate = false; draw(); },
   listenoff() { Local.set('listen', null); draw(); },
@@ -441,6 +447,7 @@ const acts = {
     const r = S.run, i = r.lines[r.at], m = r.missed[i] ||= [], at = m.indexOf(+k);
     at < 0 ? m.push(+k) : m.splice(at, 1);
     el.setAttribute('aria-pressed', at < 0); keep();
+    const to = target(r, r.now); $('[data-help]').innerHTML = lineHelp(r.now.n, i, to.parts, m, to.lang, r.said);
   },
   added() { S.run.addedHere = !S.run.addedHere; keep(); draw(); }, nextline: nextLine,
   clips: n => finishTool({ t: 'clips', title: S.run.now.title, right: +n, of: S.run.now.of }),
