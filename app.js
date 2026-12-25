@@ -402,7 +402,8 @@ function progressView() {
     ${reportList()}
     ${misheardList()}
     <h2>Backup</h2>
-    <p>${HOME ? 'Your entries live only on this phone, so copy them somewhere safe now and then.' : 'Copy your entries to keep a spare, or to move them to another version of this app.'}</p>
+    <p>${HOME ? 'Your entries live only on this phone, so copy them somewhere safe now and then.' : 'Copy your entries to keep a spare, or to move them to another version of this app.'} A copy also holds the words you fixed, the marks you flagged, your book cases and your settings.</p>
+    <p>This app holds <b>${plural(Backup.size(), 'saved item')}</b>. After a move, the old and the new app should show the same number.</p>
     ${button('copy', 'Copy all my entries', 'plain')}
     <details class="form"><summary>Bring entries back</summary><label for="r-text">Paste the copied entries</label><textarea id="r-text" rows="3">${esc(S.form['r-text'])}</textarea>${button('restore', 'Add them', 'plain')}</details>
     <p class="fine">Version ${VERSION}, from ${new Date(document.lastModified).toLocaleString('en-US', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.</p>
@@ -504,12 +505,13 @@ const acts = {
   },
   voice(v) { Voice.recorded = v !== 'phone'; Local.set('voice', v); draw(); Voice.say('el juez, la jueza', 'es'); },
   speed(v) { Voice.speed = +v; Local.set('speed', +v); draw(); Voice.say('el juez, la jueza', 'es'); },
-  copy(_, el) { navigator.clipboard.writeText(JSON.stringify(docs(), null, 1)).then(() => el.textContent = 'Copied', () => el.textContent = 'Copying isn’t allowed here'); },
+  copy(_, el) { navigator.clipboard.writeText(Backup.text()).then(() => el.textContent = `Copied ${plural(Backup.size(), 'saved item')}`, () => el.textContent = 'Copying isn’t allowed here'); },
 
   restore() {
-    let list; try { list = JSON.parse(S.form['r-text']); } catch { return say('That doesn’t look like copied entries.'); }
-    const mine = docs(), fresh = Object.entries(list).filter(([id, d]) => d && typeof d === 'object' && !Array.isArray(d) && /^(step|extra|note|word|hours)-[\w-]+$|^class$/.test(id) && !mine[id]);
-    fresh.forEach(([id, d]) => Store.save(id, d)); take('r-text'); go({}); say(fresh.length ? `Added ${plural(fresh.length, 'entry', 'entries')}.` : 'Nothing new in there.');
+    let copy, came; try { copy = JSON.parse(S.form['r-text']); } catch {} if (!copy || typeof copy !== 'object') return say('That doesn’t look like copied entries.');
+    try { came = Backup.add(copy); } catch (e) { return say(e.message); }
+    const news = came.added ? `Added ${plural(came.added, 'saved item')}.` : came.learned ? 'Your settings are back.' : 'Nothing new in there.'; take('r-text');
+    if (came.learned) { S.told = news; keep(); location.reload(); } go({}); say(news); // what the phone learned is read when the app opens
   },
 
   class() {
@@ -584,7 +586,7 @@ if (S.run?.kind === 'lawyer') Lawyer.load();
 if (S.run && sceneOf(S.run)) SHOWS[sceneOf(S.run).kind].tape.load();
 if (S.run && (isRally(S.run) || isSteal(S.run))) scriptOf(S.run.now.n).tape.load();
 if (S.run && isDocket(S.run)) loadDocket(S.run);
-draw(); Store.open();
+draw(); Store.open(); if (S.told) { say(S.told); delete S.told; keep(); }
 if (HOME && location.protocol === 'https:' && navigator.serviceWorker) {
   const updating = navigator.serviceWorker.controller; // a newer version shows at once and keeps your place, unless you're typing or recording
   navigator.serviceWorker.addEventListener('controllerchange', () => updating && S.run?.phase !== 'talk' && !typing() && !Recorder.live && !Recorder.url && !Listen.live && location.reload());
