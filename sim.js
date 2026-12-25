@@ -19,11 +19,14 @@ const Sim = { score: null, over: 0, offset: null, heard: null, now() { return th
 
 async function startSim() {
   const r = S.run, set = simSet(), parts = partsOf(set.case); Sim.byPhone = byPhone(set.case); if (!Sim.byPhone && !Court.sound) return Court.load();
+  Awake.hold(); Voice.hush(); if (r.phase === 'talk' || set.how !== 'recording') { await Recorder.stop(); Recorder.clear(); }
+  if (set.how === 'recording' && !Recorder.live) { // first the microphone, while any sound is yours, and the speech at your next tap
+    try { await Recorder.start(); } catch { S.sim = { ...set, how: 'taps' }; say('Your phone didn’t let this app use the microphone, so I went back to taps.'); }
+    r.phase = 'setup'; return go({});
+  }
   Object.assign(r, { ids: (parts[set.part] ? [parts[set.part]] : parts).map(p => p.id), pace: set.pace, how: set.how, words: set.words, lag: {}, missed: {}, felt: '', cue: 0 });
   r.hidden = r.ids.flatMap(id => hiding()(id));
   Object.assign(Sim, { score: score(r), over: 0, offset: null });
-  Voice.hush(); await Recorder.stop(); Recorder.clear();
-  if (r.how === 'recording') try { await Recorder.start(); } catch { r.how = 'taps'; say('Your phone won’t record here, so time it with taps this round.'); }
   r.phase = 'talk'; go({});
   const heard = {
     ended() { if (S.run === r && r.phase === 'talk') Sim.over = Date.now(); }, // you're still a few seconds behind, so finish your sentence
@@ -32,7 +35,7 @@ async function startSim() {
   Sim.byPhone ? Reader.play(Sim.score, r.pace, heard) : Court.play(Sim.score.lines.map(l => l.cut), Sim.score.rate, heard);
 }
 async function simDone() {
-  const r = S.run; Sim.over = 0; r.phase = 'wait'; Voice.hush(); await Recorder.stop(); draw();
+  const r = S.run; Sim.over = 0; r.phase = 'wait'; Voice.hush(); Awake.let(); await Recorder.stop(); draw();
   r.phase = r.how === 'off' ? 'felt' : 'mark';
   if (r.how === 'recording') try { // read it at once, so any second of it can be played back exactly
     await Recorder.read(); r.phase = 'listen'; r.at = 0;
@@ -107,12 +110,15 @@ function lagChart(lag) {
 /* Screens ------------------------------------------------------------------ */
 
 const HOW = {
-  taps: ['Taps', 'When the speaker says a phrase, it lights up. Tap it once you’ve said it in Spanish. No microphone.'],
-  recording: ['My recording', 'Wear headphones, so only your voice is recorded. Afterwards you tap where you hear yourself say each phrase. The recording stays on this phone and is gone when you close the round.'],
-  off: ['Off', 'Just interpret. At the end you say how it felt, and that isn’t a measurement.'],
+  taps: ['Taps, no microphone', 'When the speaker says a phrase, it lights up. Tap it once you’ve said it in Spanish. The microphone stays off, so nothing is recorded.'],
+  recording: ['My recording', 'Records you, after a quick check that your voice comes in. Wear headphones, or the speaker’s voice gets recorded too. Afterwards you tap where you hear yourself say each phrase. The recording stays on this phone and is gone when you close the round.'],
+  off: ['Off', 'Just interpret. At the end you say how it felt, and that isn’t a measurement. The microphone stays off.'],
 };
 function simView(r) {
   const set = simSet(), parts = partsOf(set.case), chosen = parts[set.part] ? [parts[set.part]] : parts;
+  if (r.phase === 'setup' && Recorder.live) return `<h1>Does it hear you?</h1><p>The speech hasn’t started, so any sound now is yours. Say a few words and watch the bar.</p>
+    ${micSign('', 'Microphone on. Say a few words and watch the bar move.')}<p>Put your headphones on now if you have them. On the phone’s own speaker, the speech gets into the recording and moves the bar too.</p><p>The app doesn’t check your words here. You listen back, and you mark what you lost.</p>
+    <div class="foot">${button('simstart', 'Start the speech', 'main')}${button('simback', 'Back', 'quiet')}</div>`;
   if (r.phase === 'setup' || r.phase === 'ready') {
     const mins = chosen.reduce((n, p) => n + p.cuts.reduce((m, c) => m + secs(c), 0) * p.wpm, 0) / set.pace / 60, past = simRounds(docs());
     return `${boothScene(r)}<h1>Pick your case</h1>${r.phase === 'ready' ? '<p class="note">The speech stopped, so this round starts over.</p>' : ''}
@@ -125,7 +131,7 @@ function simView(r) {
   }
   const part = scriptOf(r.ids[0]), top = `<p class="count">${esc(part.case)}, ${esc(r.ids.length > 1 ? 'both speeches' : lower(part.part))}. ${r.pace} words a minute.</p>`;
   if (r.phase === 'talk') return `${top}<div class="bar"><i class="a" data-bar style="width:0"></i></div><p class="count" data-left></p>
-    <div class="card court">${boothScene(r)}<p class="big">Interpret into Spanish, right behind.</p>${r.words ? '<p class="caption" data-words></p>' : ''}${r.how === 'recording' ? '<p class="count">Recording your voice.</p>' : ''}</div>
+    <div class="card court">${boothScene(r)}<p class="big">Interpret into Spanish, right behind.</p>${r.words ? '<p class="caption" data-words></p>' : ''}${micSign('Microphone off. Nothing is recorded this round.')}</div>
     <div class="foot">${r.how === 'taps' ? '<button class="cue" data-do="simsaid" data-cue data-arg="">Next phrase coming</button>' : ''}${button('simstart', 'Start over', 'quiet')}</div>`;
   if (r.phase === 'wait') return `${top}<div class="card"><p class="big">Getting your recording ready.</p></div>`;
   if (r.phase === 'listen') { const c = Sim.score.cues[r.at]; return `<p class="count">Your décalage, phrase ${r.at + 1} of ${Sim.score.cues.length}</p><div class="card"><p class="big">Tap when you hear yourself finish saying it.</p><p><b>${esc(c.en)}</b><br><span lang="es" class="es">${esc(c.es)}</span></p>${button('simhear', 'Play from there', 'small')}</div>
@@ -151,7 +157,7 @@ function simEnd(xs) {
 const simTool = () => { Court.load(); return { now: { t: 'sim' }, phase: 'setup' }; }, setSim = change => { S.sim = { ...simSet(), ...change }; keep(); draw(); };
 const simActs = {
   sim() { go({ run: { day: iso(), i: null, kind: 'drill', name: 'Simultaneous', sec: 0, results: [], tools: [{ t: 'sim' }], tool: 0, ...simTool() } }); },
-  simhere() { go({ run: { ...S.run, ...simTool() } }); }, simload() { Court.load(); draw(); }, simstart: startSim,
+  simhere() { go({ run: { ...S.run, ...simTool() } }); }, simload() { Court.load(); draw(); }, simstart: startSim, async simback() { await Recorder.stop(); Recorder.clear(); Awake.let(); draw(); },
   simcase: c => setSim({ case: c }), simpart: n => setSim({ part: +n }), simpace: n => setSim({ pace: +n }), simhow: how => setSim({ how }), simwords: v => setSim({ words: !!v }),
   simsaid(n, el) { if (el.classList.contains('on')) { said(+n); el.classList.remove('on'); el.innerHTML = 'Got it'; } },
   simhear: hearCue, simthere: there, simskip() { Voice.hush(); S.run.phase = 'mark'; go({}); }, simfelt(k) { S.run.felt = k; S.run.phase = 'mark'; go({}); },

@@ -3,7 +3,7 @@
 const COURSE = [
   { name: 'How the exam works and is scored', h: 3, act: 'steal', why: 'The exam counts small details, and here you catch the one that got changed.' },
   { name: 'A first try at all three skills', h: 3, act: 'contact', why: 'Both languages, back and forth, to warm up.' },
-  { name: 'Sight translation, how to do it', h: 3, act: 'sight', skill: 'sight', why: 'One page read aloud, six minutes, as on the exam.' },
+  { name: 'Sight translation, how to do it', h: 3, act: 'sight', skill: 'sight', why: 'Two minutes to read a page, then four to interpret it aloud.' },
   { name: 'Sight translation, practice', h: 5, act: 'sight', skill: 'sight', why: 'A new page, in the other direction from last time.' },
   { name: 'Consecutive, how to do it', h: 3, act: 'rally', skill: 'cons', why: 'One sentence that keeps growing, for your memory.' },
   { name: 'Consecutive, practice', h: 3, act: 'witness', skill: 'cons', why: 'A witness who rambles, and a lawyer who objects to your words.' },

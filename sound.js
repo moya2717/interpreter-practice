@@ -80,7 +80,7 @@ const Recorder = {
   works: !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder), url: null, blob: null, heard: null, check: null, live: false,
   async start() {
     this.clear();
-    const mic = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const mic = await navigator.mediaDevices.getUserMedia({ audio: true }); this.measure(mic);
     const rec = this.rec = new MediaRecorder(mic), parts = [];
     rec.ondataavailable = e => parts.push(e.data);
     this.finished = new Promise(ok => rec.onstop = () => {
@@ -90,14 +90,31 @@ const Recorder = {
     rec.onstart = () => this.began = performance.now();
     rec.start(); this.began = performance.now(); this.live = true;
   },
-  async stop() { if (!this.live) return; this.live = false; this.rec.stop(); await this.finished; },
+  async stop() { if (!this.live) return; this.live = false; this.rec.stop(); this.room?.close(); await this.finished; },
+  // How loud the microphone is right now, from 0 to 1, or null where the phone won't say. "sound" is when it last heard any: 0 for never, null for can't tell.
+  measure(mic) {
+    this.mic = mic.getAudioTracks()[0]; this.sound = this.room = null;
+    try { const room = new (window.AudioContext || window.webkitAudioContext)(); this.ear = room.createAnalyser(); room.createMediaStreamSource(mic).connect(this.ear); room.resume(); this.room = room; } catch {}
+  },
+  open() { return this.mic.readyState === 'live' && !this.mic.muted && this.rec.state === 'recording'; },
+  level() {
+    if (this.room?.state !== 'running') return null;
+    const wave = new Float32Array(this.ear.fftSize); this.ear.getFloatTimeDomainData(wave);
+    const loud = 10 * Math.log10(wave.reduce((sum, v) => sum + v * v, 0) / wave.length + 1e-9); this.sound = loud > LOUD ? Date.now() : this.sound || 0;
+    return Math.max(0, Math.min(1, (loud + 60) / 50));
+  },
   // Read as numbers, so any second of it can be measured or played back exactly.
   async read() { return this.heard ||= await new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, 16000).decodeAudioData(await this.blob.arrayBuffer()); },
-  hear(from, to, more) { // a stretch of it, cut out as its own small sound
+  cut(from, to) { // a stretch of it as its own small sound
     const rate = this.heard.sampleRate, part = this.heard.getChannelData(0).subarray(Math.max(0, from * rate | 0), Math.max(1, to * rate | 0)), out = new DataView(new ArrayBuffer(44 + part.length * 2)), text = (at, s) => [...s].forEach((c, i) => out.setUint8(at + i, c.charCodeAt(0)));
     text(0, 'RIFF'); out.setUint32(4, 36 + part.length * 2, true); text(8, 'WAVEfmt '); out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, 1, true); out.setUint32(24, rate, true); out.setUint32(28, rate * 2, true); out.setUint16(32, 2, true); out.setUint16(34, 16, true); text(36, 'data'); out.setUint32(40, part.length * 2, true);
     part.forEach((v, i) => out.setInt16(44 + i * 2, Math.max(-1, Math.min(1, v)) * 32767, true));
-    Voice.start(new Blob([out], { type: 'audio/wav' }), 1, { otherwise: () => say('It didn’t play. Tap once more.'), ...more });
+    return new Blob([out], { type: 'audio/wav' });
+  },
+  hear(from, to, more) { Voice.start(this.cut(from, to), 1, { otherwise: () => say('It didn’t play. Tap once more.'), ...more }); },
+  // Keeps only the last part, so listening back starts where you started speaking. If the phone can't read it, all of it stays.
+  async keepLast(sec) {
+    try { const { sampleRate, length } = await this.read(), all = length / sampleRate; if (all <= sec) return; const end = this.cut(all - sec, all); URL.revokeObjectURL(this.url); this.url = URL.createObjectURL(this.blob = end); this.heard = null; } catch {}
   },
   clear() { if (this.url) URL.revokeObjectURL(this.url); this.url = this.blob = this.heard = this.check = null; },
 };
