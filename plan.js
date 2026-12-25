@@ -2191,7 +2191,7 @@ const PLAN = {
     ],
     [
      "bailiff",
-     "el alguacil, la alguacil"
+     "el alguacil, la alguacila"
     ]
    ]
   },
@@ -2487,7 +2487,7 @@ const PLAN = {
     ],
     [
      "to seize",
-     "incautar, confiscar"
+     "incautar"
     ],
     [
      "lab report",
@@ -2565,7 +2565,7 @@ const PLAN = {
     ],
     [
      "knowingly",
-     "con conocimiento de causa"
+     "a sabiendas, con conocimiento de causa"
     ],
     [
      "under the influence",
@@ -3027,7 +3027,7 @@ const PLAN = {
     ],
     [
      "shelter",
-     "el refugio, el albergue"
+     "el albergue, el refugio"
     ],
     [
      "to violate an order",

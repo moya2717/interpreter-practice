@@ -19,12 +19,17 @@ function mixUp(key, text, lang) {
 const spokenFor = (key, text = '') => { const said = key ? [key] : [...tokens(text, 'es'), ...tokens(text, 'en')]; return SPOKEN.find(s => s.spots.some(x => said.includes(x))); };
 // You said a word some country uses. It may well be right, so you decide.
 const saidLocally = (key, wording, text, lang) => lang === 'es' && spokenFor(key, wording)?.say.some(([w]) => exactly(text, w, lang));
-const spokenList = s => s ? `<h4>What a witness may say</h4><ul>${s.say.map(([w, where, unsure]) => `<li><b lang="es">${esc(w)}</b> ${esc(where)}${unsure ? ' <i>not confirmed</i>' : ''}</li>`).join('')}</ul>` : '';
-const COURTS = { N: 'North Carolina', W: 'Washington', J: 'New Jersey' };
+const spokenList = s => s ? `<h4>What a witness may say</h4><ul>${s.say.map(([w, where, unsure]) => `<li><b lang="es">${esc(w)}</b> ${esc(where)}${unsure ? ` <i>${unsure === 2 ? 'dictionary gives no country' : 'not confirmed'}</i>` : ''}</li>`).join('')}</ul>` : '';
+const COURTS = { N: 'North Carolina', W: 'Washington', J: 'New Jersey', K: 'California', P: 'Puerto Rico', C: 'Costa Rica', H: 'Chile' };
+const DICTIONARY = {
+  A: 'The language academies’ legal dictionary has it in this sense.', a: 'The language academies’ legal dictionary has its main word in this sense, but not the whole phrase.',
+  O: 'The language academies’ legal dictionary gives it another or a wider meaning.', D: 'The RAE’s general dictionary has it as an everyday word.', d: 'The RAE’s general dictionary has its words, but not the whole phrase.',
+};
 function checkedLine(key) { // honest about where the Spanish term comes from
   if (/^trap/.test(key)) return '';
-  const on = [...(WORDS[key].c || '')].map(c => COURTS[c]).filter(Boolean), all = on.length > 1 ? `${on.slice(0, -1).join(', ')} and ${on.at(-1)}` : on[0];
-  return `<p class="checked">${all ? `The ${all} courts use this Spanish term too.` : `I didn’t find this exact term on a court’s list${/North Carolina/.test(JSON.stringify(WORDS[key].s || '')) ? ', but North Carolina’s own wording is above' : ', so check it in class'}.`}</p>`;
+  const { c = '', s = '' } = WORDS[key], on = Object.keys(COURTS).filter(k => c.includes(k)).map(k => COURTS[k]), all = on.length > 1 ? `${on.slice(0, -1).join(', ')} and ${on.at(-1)}` : on[0];
+  const courts = all ? `The courts of ${all} use this Spanish term.` : `I didn’t find this exact term on a court’s list${/North Carolina/.test(JSON.stringify(s)) ? ', but North Carolina’s own wording is above' : /[AD]/.test(c) ? '' : ', so check it in class'}.`;
+  return `<p class="checked">${[courts, ...Object.keys(DICTIONARY).filter(k => c.includes(k)).map(k => DICTIONARY[k])].join(' ')}</p>`;
 }
 
 // How an answer on a card went: true, another right word, 'maybe' or false.
