@@ -82,6 +82,8 @@ dt{font-weight:600;margin-top:12px}dd{margin:0}dd::first-letter{text-transform:u
 label{display:block;font-weight:600;margin:12px 0 6px}
 .heard{font-size:20px;line-height:1.3}.word{display:inline;font-weight:500;min-height:0;padding:7px 1px;border-radius:6px;text-decoration:underline dotted var(--mid) 2px;text-underline-offset:5px}.word[aria-pressed=true]{background:var(--blue);color:#fff;padding-inline:6px}
 .log+*{margin-top:12px}.log.scores li{grid-template-columns:auto minmax(0,1fr)}.log.scores .link{padding:0}.run .note+p{margin-top:12px}
+.risk{color:var(--coral)!important;font-weight:700}.risky b{color:var(--coral)}.pills{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:4px}
+.pills>*{margin:0}.compare{margin:14px 0}.compare li{background:var(--card);border-radius:18px;padding:12px 16px;margin-bottom:8px;border-inline-start:5px solid var(--mid)}.compare .gone{border-color:var(--ink)}.compare .doubt{border-inline-start-style:dotted}.compare .kept{border-color:var(--blue)}.compare p{margin:0 0 6px}.compare li>p:last-child{margin:0}.compare .pills{margin:8px 0 2px}.compare b[lang=es]{color:var(--coral)}.compare b[lang=en]{color:var(--blue-ink)}
 .fix{display:block;font-size:17px;margin-top:12px}.fix label{display:block}.fix .two{margin-top:10px}.fix .chips button{background:var(--card)}.count .word,.foot>p .word{color:var(--ink)}
 input,textarea{width:100%;font:inherit;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:11px 14px;min-height:50px;appearance:none}.note input,.note textarea{background:var(--bg)}
 .form button{margin-top:14px}

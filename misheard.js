@@ -19,7 +19,7 @@ const english = text => tokens(text, 'es').filter(w => ENGLISH.has(w)).length;
 const tidy = (guesses, lang) => lang === 'es' ? guesses.map(g => [english(g), g]).sort((a, b) => a[0] - b[0]).map(g => g[1]) : guesses;
 
 // Your answer as the phone wrote it. Tap a word to change it: the phone's other guesses for that spot are offered first.
-const saidWords = r => r.said.split(' ').map((w, i) => `<button class="word" data-do="fix" data-arg="${i}" ${r.fixing === i ? 'aria-pressed="true"' : ''}>${esc(w)}</button>`).join(' ') + (r.fixing == null ? '' : fixForm(r));
+const saidWords = (r, risks = r.check ? risky(r.said, wants(r)).flatMap(x => x.at) : []) => r.said.split(' ').map((w, i) => `<button class="word${risks.includes(i) ? ' risk' : ''}" data-do="fix" data-arg="${i}" ${r.fixing === i ? 'aria-pressed="true"' : ''}>${esc(w)}</button>`).join(' ') + (r.fixing == null ? '' : fixForm(r));
 const bare = w => w.replace(/^[¿¡“"]+|[.,;:?!”"]+$/g, '');
 function fixForm(r) {
   const words = r.said.split(' '), now = bare(words[r.fixing] || ''), others = [...new Set(r.guesses.map(g => g.split(' ')).filter(g => g.length === words.length).map(g => bare(g[r.fixing])))].filter(w => w && w !== now);
@@ -34,7 +34,6 @@ const misheardActs = {
     r.guesses = r.guesses.map(g => g.split(' ')).map(g => g.length === words.length ? g.map((w, n) => n === i ? words[i].replace(heard, () => meant) : w).filter(Boolean).join(' ') : g.join(' ')); r.said = r.guesses[0];
     r.check ? (draw(), keep()) : markAnswer();
   },
-  misheardcopy(_, el) { navigator.clipboard.writeText(Misheard.text()).then(() => el.textContent = 'Copied', () => el.textContent = 'Copying isn’t allowed here'); },
   misheardclear() { const old = Misheard.list; Misheard.set([]); draw(); say('Deleted.', () => { Misheard.set(old); draw(); }); },
 };
-const misheardList = () => `<h3>Words your phone got wrong</h3>${Misheard.list.length ? `<ul class="log">${Misheard.list.slice(-8).reverse().map(m => `<li><b>${short(m.day)}</b><span>It wrote “${esc(m.heard)}”. You said ${m.meant ? `“${esc(m.meant)}”` : 'nothing there'}.</span></li>`).join('')}</ul><div class="two">${button('misheardclear', 'Delete the list', 'plain')}${button('misheardcopy', 'Copy the list', 'plain')}</div><p>${plural(Misheard.list.length, 'fix', 'fixes')}, kept only on this phone, as text. Copy the list and paste it to Claude to help improve the app.</p>` : '<p>When you fix a word, it’s listed here, only on this phone.</p>'}`;
+const misheardList = () => `<h3>Words your phone got wrong</h3>${Misheard.list.length ? `<ul class="log">${Misheard.list.slice(-8).reverse().map(m => `<li><b>${short(m.day)}</b><span>It wrote “${esc(m.heard)}”. You said ${m.meant ? `“${esc(m.meant)}”` : 'nothing there'}.</span></li>`).join('')}</ul>${button('misheardclear', 'Delete the list', 'plain')}` : '<p>When you fix a word, it’s listed here, only on this phone.</p>'}`;

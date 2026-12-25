@@ -63,8 +63,8 @@ function near(a, b) { // the same beginning, as in "declaró" and "declarar", or
 }
 
 // Looks for one wording in the words you said, all of it close together. Gives back how sure it is and where it was.
-function find(said, words, lang, used = new Set(), span = tokens(words, lang).length) {
-  const need = content(words, lang), reach = span + 3; let best = { sure: 0, at: -1, spots: [] };
+function find(said, words, lang, used = new Set(), span = tokens(words, lang).length, exact) {
+  const need = exact ? exact.filter(w => !FILLER[lang].has(w)) : content(words, lang), reach = span + 3; let best = { sure: 0, at: -1, spots: [] };
   for (let i = 0; i < said.length; i++) {
     const spots = [], close = [], where = [];
     for (const w of need) {
@@ -86,29 +86,80 @@ function otherWord(key, p, text, said, lang) {
   const own = content(lang === 'es' ? term(key).es : term(key).en, lang); return content(p.text, lang).every(w => own.some(o => same(w, o, lang))) ? 'heard' : 'unsure';
 }
 
-// How each detail of a line came through, as its number and "heard", "lost" or "unsure". Also says if you added a "no".
+// The same text with everyday words swapped for the number of their group ("carro" and "coche" both become "#12"), so any of them meets any other.
+// Longer phrases go first; with longest = 1 only single words count, so "skinny man" also meets "thin guy".
+// "from" says which word of the original each one came from.
+const GROUPS = {};
+function groupsOf(lang) {
+  if (GROUPS[lang]) return GROUPS[lang]; const all = GROUPS[lang] = { first: new Map(), lists: SAME[lang].split('\n').filter(Boolean).map(g => g.split('|')) };
+  all.lists.forEach((g, n) => g.forEach(w => { const t = tokens(w, lang).map(x => root(x, lang)); if (!all.first.has(t[0])) all.first.set(t[0], []); all.first.get(t[0]).push([t, n]); }));
+  all.first.forEach(list => list.sort((a, b) => b[0].length - a[0].length)); return all;
+}
+function grouped(words, lang, longest = 9) {
+  const { first } = groupsOf(lang), roots = words.map(w => root(w, lang)), out = [], from = [];
+  for (let i = 0; i < words.length;) { const hit = first.get(roots[i])?.find(([t]) => t.length <= longest && t.every((x, n) => roots[i + n] === x)); from.push(i); if (hit) { out.push('#' + hit[1]); i += hit[0].length; } else out.push(words[i++]); }
+  return { out, from };
+}
+
+// Whose it is, and who did it: "my" for "his" changes the answer, but it's too small a word to look for by itself.
+const WHO = (() => { const list = o => new Map(Object.entries(o).flatMap(([who, words]) => words.split(' ').map(w => [w, who]))); return {
+  en: list({ I: 'my mine me i myself', you: 'your yours you yourself', he: 'his him he himself', she: 'her hers she herself', we: 'our ours us we', they: 'their theirs them they' }),
+  es: list({ I: 'mi mis me yo mio mia conmigo', you: 'su sus tu tus te le les suyo suya usted ustedes', we: 'nuestro nuestra nuestros nuestras nos nosotros' }) }; })();
+const people = new Set(['he', 'she', 'they']), mixes = (a, b) => a === b || (a === 'they' || b === 'they') && people.has(a) && people.has(b);
+// Each small word next to a word you did say, compared with the small word next to it in the line. Gives back the pair that differs.
+function whoSwap(said, version, others, lang, before = [], after = []) {
+  const who = WHO[lang], small = w => FILLER[lang].has(w) || who.has(w);
+  const beside = (all, i, step, skip = 0) => { for (let n = i + step, far = 0; n >= 0 && n < all.length && far < 4; n += step, far++) { if (who.has(all[n])) return who.get(all[n]) && all[n]; if (!small(all[n]) && skip-- <= 0) return; } };
+  const alike = (a, b) => same(a, b, lang) || a !== b && grouped([a], lang, 1).out[0] === grouped([b], lang, 1).out[0]; // "his kids" still meets "my children"
+  const lines = [version, ...others.filter(v => v !== version)].map(v => [...before, ...tokens(v, lang), ...after]), line = lines[0], end = line.length - after.length;
+  for (let i = before.length; i < end; i++) if (!small(line[i])) for (const step of [-1, 1]) {
+    const mine = beside(line, i, step); if (!mine) continue;
+    const fine = lines.flatMap(l => l.map((w, j) => alike(w, line[i]) && beside(l, j, step)).filter(Boolean)), heard = said.map((x, j) => alike(line[i], x) ? j : -1).filter(j => j >= 0).map(j => beside(said, j, step, step < 0 ? 1 : 0));
+    if (heard.length && heard.every(x => x && !fine.some(f => mixes(who.get(f), who.get(x))))) return [heard[0], mine];
+  }
+}
+
+// How each detail of a line came through, as its number and "heard", "lost" or "unsure", and where in your words it was. Also says if you added a "no", or swapped a "my" and a "his".
 function judge(text, parts, lang, terms = []) {
-  const said = tokens(text, lang), sample = tokens(parts.map(p => p.text).join(''), lang), marks = {}, spot = {}, used = new Set(), numbers = [], count = words => words.filter(w => NO[lang].has(w)).length, times = (all, w) => all.filter(x => same(w, x, lang)).length; let nos = 0;
+  const said = tokens(text, lang), sayings = [9, 1].map(longest => grouped(said, lang, longest)), sample = tokens(parts.map(p => p.text).join(''), lang), marks = {}, spot = {}, swaps = {}, used = new Set(), numbers = [], count = words => words.filter(w => NO[lang].has(w)).length, times = (all, w) => all.filter(x => same(w, x, lang)).length; let nos = 0;
+  const near = (i, end) => { const p = parts[i]; return p && !p.versions ? tokens(p.text.split(/[.;:?!]/).at(end), lang) : []; }; // the words of the line right around a detail, up to the end of the sentence
   for (const p of parts.filter(p => p.versions)) {
-    const best = p.versions.map(v => ({ ...find(said, v, lang, used), v })).sort((a, b) => b.sure - a.sure || !!a.taken - !!b.taken)[0];
+    let best = p.versions.map(v => ({ ...find(said, v, lang, used), v })).sort((a, b) => b.sure - a.sure || !!a.taken - !!b.taken)[0];
+    // Another everyday word for it. Court terms have their own list, and numbers have no other word.
+    if (best.sure < 2 && !terms[p.k]) for (const v of p.versions) for (const n of [0, 1]) { const mixed = sayings[n], g = grouped(tokens(v, lang), lang, [9, 1][n]).out; if (best.sure === 2 || !g.some(w => w[0] === '#')) continue; const hit = find(mixed.out, v, lang, new Set(), g.length, g); if (hit.sure > best.sure) best = { ...hit, v, spots: hit.spots.flatMap(s => { const end = mixed.from[s + 1] ?? said.length; return Array.from({ length: end - mixed.from[s] }, (_, j) => mixed.from[s] + j); }), at: mixed.from[hit.at], taken: hit.spots.some(s => used.has(mixed.from[s])) };}
     // Not proof when the same words come up again in the line and you said them fewer times, or when they sat inside a phrase that means something else.
     const need = content(best.v, lang), fewer = need.every(w => times(sample, w) > Math.max(1, times(said, w))), inside = best.sure === 2 && terms[p.k] && mixUp(terms[p.k], text, lang);
     marks[p.k] = best.sure === 2 && !best.taken && !fewer && !inside ? 'heard' : (!inside && otherWord(terms[p.k], p, text, said, lang)) || (best.sure || saidLocally('', p.versions.join(' '), text, lang) ? 'unsure' : 'lost');
-    spot[p.k] = marks[p.k] === 'heard' ? best.spots[0] : undefined;
+    if (marks[p.k] === 'heard') { const swap = whoSwap(said, best.v, p.versions, lang, near(parts.indexOf(p) - 1, -1).slice(-3), near(parts.indexOf(p) + 1, 0).slice(0, 2)); if (swap) { swaps[p.k] = swap; marks[p.k] = 'unsure'; } }
+    if (best.sure) spot[p.k] = best.spots;
     nos += best.sure === 2 ? count(tokens(best.v, lang)) : Math.max(...p.versions.map(v => count(tokens(v, lang))));
     if (best.sure === 2) { best.spots.forEach(s => used.add(s)); if (best.spots.length === 1 && /\d/.test(said[best.spots[0]])) numbers.push([p.k, best.spots[0]]); }
   }
   numbers.forEach(([k, at], i) => { if (i && at < numbers[i - 1][1]) marks[k] = marks[numbers[i - 1][0]] = 'unsure'; }); // two numbers that may have traded places
   // An English word where a lost detail should be: the phone misheard you, or you left it in English. Only you know which.
-  if (lang === 'es') Object.keys(marks).forEach((k, i, all) => { if (marks[k] === 'lost') { const near = list => list.map(x => spot[x]).filter(at => at >= 0), from = Math.max(-1, ...near(all.slice(0, i))), to = Math.min(said.length, ...near(all.slice(i + 1))); if (said.slice(from + 1, to).some(w => ENGLISH.has(w))) marks[k] = 'unsure'; } });
+  if (lang === 'es') Object.keys(marks).forEach(k => { if (marks[k] === 'lost' && gap(k, marks, spot, said).some(w => ENGLISH.has(said[w]))) marks[k] = 'unsure'; });
   const extra = count(said) > nos + parts.filter(p => !p.versions).reduce((n, p) => n + count(tokens(p.text, lang)), 0);
-  return { marks, extra };
+  return { marks, extra, spot, swaps };
+}
+// The words between the details around a lost one: what you said in its place.
+function gap(k, marks, spot, said) {
+  const all = Object.keys(marks), i = all.indexOf(String(k)), sure = j => marks[j] === 'heard' && spot[j]?.length, before = all.slice(0, i).filter(sure).pop(), after = all.slice(i + 1).find(sure);
+  const from = before === undefined ? 0 : Math.max(...spot[before]) + 1, to = after === undefined ? said.length : Math.min(...spot[after]); return said.map((_, n) => n).slice(from, Math.max(from, to));
 }
 
+// A number or a "no" has no other wording.
+const firm = (p, lang) => p.versions.every(v => tokens(v, lang).some(w => /\d/.test(w) || NO[lang].has(w)));
+
 // The phone's first guess sets the marks. A detail that only a lower guess holds is never "heard", just not sure.
-function judgeAll(guesses, parts, lang, terms) {
-  const [first, ...others] = guesses.map(g => judge(g, parts, lang, terms));
-  for (const k in first.marks) if (first.marks[k] === 'lost' && others.some(o => o.marks[k] === 'heard')) first.marks[k] = 'unsure';
+// Once you've confirmed the risky words, a different number or a "my" for a "his" is a real loss, whatever else the phone guessed.
+function judgeAll(guesses, parts, lang, terms, sure) {
+  const [first, ...others] = guesses.map(g => judge(g, parts, lang, terms)), said = tokens(guesses[0], lang), { marks, swaps } = first;
+  for (const p of parts.filter(p => p.versions)) {
+    const k = p.k, need = p.versions.map(v => tokens(v, lang)), other = sure && need.every(v => v.some(w => /\d/.test(w) && !said.includes(w)) && said.some(w => /\d/.test(w) && !v.includes(w)));
+    if (marks[k] === 'lost' && !other && others.some(o => o.marks[k] === 'heard')) marks[k] = 'unsure';
+    if (sure && marks[k] === 'unsure' && (other || swaps[k]?.some(w => WHO[lang].get(w) === 'I'))) marks[k] = 'lost';
+    if (marks[k] !== 'heard' && Mine.has(p, said, lang)) marks[k] = 'heard';
+  }
   return first;
 }
 
