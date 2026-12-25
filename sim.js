@@ -20,7 +20,7 @@ async function startSim() {
   const r = S.run, set = simSet(), parts = partsOf(set.case); if (!Court.sound) return Court.load();
   Object.assign(r, { ids: (parts[set.part] ? [parts[set.part]] : parts).map(p => p.id), pace: set.pace, how: set.how, words: set.words, lag: {}, missed: {}, felt: '', cue: 0 });
   r.hidden = r.ids.flatMap(id => hiding()(id));
-  Object.assign(Sim, { score: score(r), over: 0, offset: null, heard: null });
+  Object.assign(Sim, { score: score(r), over: 0, offset: null });
   Voice.hush(); await Recorder.stop(); Recorder.clear();
   if (r.how === 'recording') try { await Recorder.start(); } catch { r.how = 'taps'; say('Your phone won’t record here, so time it with taps this round.'); }
   r.phase = 'talk'; go({});
@@ -33,7 +33,7 @@ async function simDone() {
   const r = S.run; Sim.over = 0; r.phase = 'wait'; Voice.hush(); await Recorder.stop(); draw();
   r.phase = r.how === 'off' ? 'felt' : 'mark';
   if (r.how === 'recording') try { // read it at once, so any second of it can be played back exactly
-    Sim.heard = await new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, 16000).decodeAudioData(await Recorder.blob.arrayBuffer()); r.phase = 'listen'; r.at = 0;
+    await Recorder.read(); r.phase = 'listen'; r.at = 0;
   } catch { say('I couldn’t read the recording, so there’s no décalage this time.'); }
   if (S.run === r) go({});
 }
@@ -54,16 +54,9 @@ setInterval(() => { // while the speech runs, only these pieces of the screen ch
 const half = s => Math.round(s * 2) / 2;
 function said(n) { const c = Sim.score.cues[n]; if (!c) return; S.run.lag[n] = half(Math.max(0, (Sim.now() - c.at) / Sim.score.rate)); keep(); }
 
-// A stretch of your own recording, cut out as its own small sound.
-function hearSelf(from, to, more) {
-  const rate = Sim.heard.sampleRate, part = Sim.heard.getChannelData(0).subarray(Math.max(0, from * rate | 0), Math.max(1, to * rate | 0)), out = new DataView(new ArrayBuffer(44 + part.length * 2)), text = (at, s) => [...s].forEach((c, i) => out.setUint8(at + i, c.charCodeAt(0)));
-  text(0, 'RIFF'); out.setUint32(4, 36 + part.length * 2, true); text(8, 'WAVEfmt '); out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, 1, true); out.setUint32(24, rate, true); out.setUint32(28, rate * 2, true); out.setUint16(32, 2, true); out.setUint16(34, 16, true); text(36, 'data'); out.setUint32(40, part.length * 2, true);
-  part.forEach((v, i) => out.setInt16(44 + i * 2, Math.max(-1, Math.min(1, v)) * 32767, true));
-  Voice.start(new Blob([out], { type: 'audio/wav' }), 1, { otherwise: () => say('It didn’t play. Tap once more.'), ...more });
-}
 const inRecording = at => Math.max(0, Sim.offset || 0) + at / Sim.score.rate;
 const LEAD = .5; // each stretch starts half a second before the speaker finishes the phrase
-function hearCue() { const at = inRecording(Sim.score.cues[S.run.at].at); hearSelf(at - LEAD, at + 10); }
+function hearCue() { const at = inRecording(Sim.score.cues[S.run.at].at); Recorder.hear(at - LEAD, at + 10); }
 function there(yes) {
   const r = S.run; r.lag[r.at] = yes ? half(Math.max(0, Voice.player.currentTime - LEAD)) : null; Voice.hush();
   if (r.at + 1 < Sim.score.cues.length) { r.at++; go({}); hearCue(); } else { r.phase = 'mark'; go({}); }
@@ -72,10 +65,10 @@ function there(yes) {
 function simFinish() {
   const r = S.run, s = Sim.score ||= score(r), out = [], marks = {};
   for (const id of r.ids) {
-    const mine = s.lines.map((l, n) => [l, n]).filter(([l]) => l.id === id), terms = mine.flatMap(([l, n]) => details(id, l.i).map((d, k) => d.term && [d.term, !(r.missed[n] || []).includes(k)])).filter(Boolean), dropped = [...new Set(terms.filter(([, ok]) => !ok).map(([t]) => t))];
-    dropped.forEach(t => marks[t] = 0);
-    out.push({ t: 'script', n: id, mode: 'sim', pick: 'sim', added: 0, repeats: 0, lines: Object.fromEntries(mine.map(([l, n]) => [l.i, r.missed[n] || []])), pace: r.pace, how: r.how, felt: r.felt,
-      lag: r.how === 'off' ? [] : s.cues.map((c, i) => [c, i]).filter(([c]) => s.lines[c.n].id === id).map(([c, i]) => [s.lines[c.n].i, r.lag[i] ?? null]), kept: [...new Set(terms.map(([t]) => t))].filter(t => !dropped.includes(t)), dropped });
+    const mine = s.lines.map((l, n) => [l, n]).filter(([l]) => l.id === id), lines = Object.fromEntries(mine.map(([l, n]) => [l.i, r.missed[n] || []])), words = courtWords(id, lines);
+    Object.assign(marks, lostCards(words));
+    out.push({ t: 'script', n: id, mode: 'sim', pick: 'sim', added: 0, repeats: 0, lines, pace: r.pace, how: r.how, felt: r.felt,
+      lag: r.how === 'off' ? [] : s.cues.map((c, i) => [c, i]).filter(([c]) => s.lines[c.n].id === id).map(([c, i]) => [s.lines[c.n].i, r.lag[i] ?? null]), ...words });
   }
   r.marks = marks; r.results.push(...out); finishTool();
 }
@@ -138,7 +131,7 @@ function simView(r) {
   if (r.phase === 'felt') return `<h1>How far behind were you?</h1><p>Go by how it felt. For a real number, use taps or a recording next time.</p><div class="stack">${[['close', 'Too close, almost word by word'], ['in', 'A few seconds behind, comfortable'], ['behind', 'Falling behind, I had to skip']].map(([k, l]) => button('simfelt', l, 'plain', k)).join('')}</div>`;
   const s = Sim.score ||= score(r), n = Object.values(r.missed).reduce((n, m) => n + m.length, 0);
   return `<h1>What did you lose?</h1><p>Tap each detail you left out or changed. Another right version counts.</p>
-  ${s.lines.map((l, n) => `<div class="said"><p lang="en">${esc(l.text)}</p><p lang="es">${answerParts(lineOf(l.id, l.i).answer).map(p => p.versions ? `<span class="key" role="button" tabindex="0" aria-pressed="${(r.missed[n] || []).includes(p.k)}" data-do="simlost" data-arg="${n}:${p.k}">${esc(p.text)}</span>` : esc(p.text)).join('')}</p><div data-help>${lineHelp(l.id, l.i, answerParts(lineOf(l.id, l.i).answer), r.missed[n] || [], 'es')}</div>${Sim.heard ? button('simline', 'Hear yourself', 'small', n) : ''}</div>`).join('')}
+  ${s.lines.map((l, n) => lineToMark(l.id, l.i, n, r.missed, Recorder.heard ? button('simline', 'Hear yourself', 'small', n) : '')).join('')}
   <div class="foot">${button('simfinish', n ? 'See how it went' : 'I kept everything', 'main')}</div>`;
 }
 
@@ -165,7 +158,6 @@ const simActs = {
   simcase: c => setSim({ case: c }), simpart: n => setSim({ part: +n }), simpace: n => setSim({ pace: +n }), simhow: how => setSim({ how }), simwords: v => setSim({ words: !!v }),
   simsaid(n, el) { if (el.classList.contains('on')) { said(+n); el.classList.remove('on'); el.innerHTML = 'Got it'; } },
   simhear: hearCue, simthere: there, simskip() { Voice.hush(); S.run.phase = 'mark'; go({}); }, simfelt(k) { S.run.felt = k; S.run.phase = 'mark'; go({}); },
-  simlost(arg, el) { const [n, k] = arg.split(':').map(Number), m = S.run.missed[n] ||= [], at = m.indexOf(k); at < 0 ? m.push(k) : m.splice(at, 1); el.setAttribute('aria-pressed', at < 0); keep(); const l = (Sim.score ||= score(S.run)).lines[n]; el.closest('.said').querySelector('[data-help]').innerHTML = lineHelp(l.id, l.i, answerParts(lineOf(l.id, l.i).answer), m, 'es'); $('.foot .main').textContent = 'See how it went'; },
-  simline(n, el) { const l = Sim.score.lines[n], at = inRecording(l.at); hearSelf(at + 1, at + secs(l.cut) / Sim.score.rate + 5, { begun: () => (Voice.lit = el).classList.add('speaking') }); },
+  simline(n, el) { const l = Sim.score.lines[n], at = inRecording(l.at); Recorder.hear(at + 1, at + secs(l.cut) / Sim.score.rate + 5, { begun: () => (Voice.lit = el).classList.add('speaking') }); },
   simfinish: simFinish, simagain(pace) { S.sim = { ...simSet(), pace: +pace }; simActs.sim(); },
 };

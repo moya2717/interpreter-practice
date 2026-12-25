@@ -118,7 +118,8 @@ function openTool(tool) {
 
 function finishTool(result) {
   const r = S.run; Voice.hush(); Recorder.clear();
-  if (result) r.results.push(result);
+  if (result) r.results.push(r.delivery ? { ...result, delivery: r.delivery } : result);
+  delete r.delivery;
   if (r.tool + 1 < r.tools.length) return go({ run: { ...r, tool: r.tool + 1, ...openTool(r.tools[r.tool + 1]) } });
   finishStep();
 }
@@ -258,6 +259,7 @@ function scriptView(r, t) {
   if (r.phase !== 'mark' && sceneOf(r)) return sceneView(r);
   if (r.phase !== 'mark' && isRally(r)) return rallyView(r);
   if (isSteal(r)) return stealView(r);
+  if (isSight(r)) return sightView(r);
   if (isDocket(r) && r.phase === 'meet') return docketMeet(r);
   const script = scriptOf(t.n), { who, text: line } = lineOf(t.n, r.lines[r.at]), from = who === 'Q' ? 'en' : 'es', scene = sceneOf(r);
   const same = t.mode === 'same', to = target(r, t), into = to.lang === 'es' ? 'Spanish' : 'English', last = r.at + 1 === r.lines.length;
@@ -277,7 +279,7 @@ function scriptView(r, t) {
   return `${top}${same ? '' : `<p lang="${from}">${esc(plain(line))}</p><p>One good version in ${into}:</p>`}
   <p class="big line" lang="${to.lang}">${to.parts.map(p => p.versions ? `<span class="key ${r.said && r.unsure?.includes(p.k) ? 'unsure' : ''}" role="button" tabindex="0" aria-pressed="${missed.includes(p.k)}" data-do="miss" data-arg="${p.k}">${esc(p.text)}</span>` : esc(p.text)).join('')}</p>
   <div data-help>${lineHelp(t.n, r.lines[r.at], to.parts, missed, to.lang, r.said)}</div>
-  ${Recorder.url ? `<audio controls src="${Recorder.url}"></audio>` : ''}
+  ${listenBack(r)}
   ${r.said ? `<p class="note">I heard: “${esc(r.said)}”</p><p>${missed.length ? 'I marked the details I didn’t hear. Tap any mark that’s wrong, since other right words count too.' : r.unsure?.length ? '' : 'I heard every detail. Tap any you think you lost or changed.'}${r.unsure?.length ? ` I’m not sure about the dotted ${r.unsure.length === 1 ? 'one' : 'ones'}, so tap ${r.unsure.length === 1 ? 'it' : 'any'} that went wrong.` : ''}</p>${r.extra ? '<p>I heard a “no” or “not” that isn’t in the line. If it changed the meaning, tap “I added something”.</p>' : ''}` : '<p>Tap each underlined detail you lost or changed. Other right words count too.</p>'}
   <div class="foot">${button('added', r.addedHere ? 'You marked: I added something' : 'I added something', 'small' + (r.addedHere ? ' live' : ''))}
   ${scene ? button('takeit', r.trial ? 'Put it on the record' : SHOWS[scene.kind].act, 'main') : isRally(r) ? button('returned', returnLabel(r), 'main') : button('nextline', last ? 'Finish' : 'Next line', 'main')}</div>`;
@@ -288,6 +290,11 @@ function target(r, t) {
   const { who, text: line, answer } = lineOf(t.n, r.lines[r.at]), from = who === 'Q' ? 'en' : 'es';
   return t.mode === 'same' ? { lang: from, parts: numbered(line).map(s => s.kind ? { k: s.k, text: s.text, versions: [s.text] } : s) } : { lang: from === 'en' ? 'es' : 'en', parts: answerParts(answer) };
 }
+
+// One line of a long text and our version of it, to mark after you've said it all.
+const lineToMark = (id, i, n, missed, more = '') => { const { who, text, answer } = lineOf(id, i), [from, to] = who === 'Q' ? ['en', 'es'] : ['es', 'en'], parts = answerParts(answer), lost = missed[n] || [];
+  return `<div class="said"><p lang="${from}">${esc(plain(text))}</p><p lang="${to}">${parts.map(p => p.versions ? `<span class="key" role="button" tabindex="0" aria-pressed="${lost.includes(p.k)}" data-do="lost" data-arg="${n}:${p.k}:${id}:${i}">${esc(p.text)}</span>` : esc(p.text)).join('')}</p><div data-help>${lineHelp(id, i, parts, lost, to)}</div>${more}</div>`; };
+function toggle(lost, k, el) { const at = lost.indexOf(k); at < 0 ? lost.push(k) : lost.splice(at, 1); el.setAttribute('aria-pressed', at < 0); keep(); }
 
 function nextLine() {
   const r = S.run, t = r.now, i = r.lines[r.at], wasHeard = r.phase === 'hear' || t.mode !== 'score';
@@ -314,7 +321,7 @@ function endView(r, day) {
   const next = r.i == null ? -1 : day.steps.findIndex((s, i) => i > r.i && !docs()[stepId(day.date, i)]), rest = day?.course && next > 0;
   const say = r.kind === 'terms' ? termsResult(r) : r.results.some(x => x.mode === 'sim') ? simEnd(r.results.filter(x => x.mode === 'sim')) : r.results.length ? r.results.map(resultText).join('') : r.kind === 'procedure'
     ? `<h1>${{ clear: 'You know this one.', peek: 'Almost there.', notyet: 'It will come back.' }[r.recall]}</h1><p>Try it once more in your own words before bed. It takes a minute.</p>` : '<h1>Done.</h1>';
-  if (['scene', 'rally', 'docket'].includes(r.results[0]?.mode) || r.results[0]?.t === 'steal' || r.i == null && r.results[0]?.mode === 'sim') return say;
+  if (['scene', 'rally', 'docket', 'sight'].includes(r.results[0]?.mode) || r.results[0]?.t === 'steal' || r.i == null && r.results[0]?.mode === 'sim') return say;
   return `${say}<div class="foot">${next < 0 ? button('leave', 'Finish', 'main') : rest
     ? `<p>That’s all you need on a class day.</p><div class="two">${button('start', 'Keep going', 'plain', next)}${button('leave', 'Finish', 'main')}</div>`
     : button('start', `Next: ${lower(stepName(day.steps[next]))}, ${day.steps[next].min} min`, 'main', next)}</div>`;
@@ -332,6 +339,7 @@ function resultText(x) {
   if (x.mode === 'rally') return rallyEnd(x);
   if (x.t === 'steal') return stealEnd(x);
   if (x.mode === 'docket') return docketEnd(x);
+  if (x.mode === 'sight') return sightEnd(x);
   if (x.mode === 'mock') return '<h1>The scripted part is done.</h1><p>You’ll mark it on scoring day.</p>';
   const s = scoreRun(x), worst = lostByKind([x]).filter(k => k.lost).sort((a, b) => b.lost - a.lost || b.share - a.share)[0], heavy = Object.values(x.lines).some(m => m.length > 3);
   return `<h1>You kept ${s.of - s.lost} of ${s.of} details.</h1>${worst ? `<p>${KINDS[worst.kind].name}: ${worst.lost} of ${worst.of} lost. ${KINDS[worst.kind].tip}</p>` : '<p>Nothing was lost.</p>'}
@@ -365,6 +373,8 @@ function progressView() {
     ${stealStats(all)}
     ${sceneStats(all)}
     ${simStats(all)}
+    ${sightStats(all)}
+    ${deliveryStats(all)}
     ${lawyerStats(all)}
 
     <h2>Simultaneous, sight and LadderStar</h2>
@@ -430,7 +440,7 @@ function classView() {
 
 const take = (...ids) => { const v = ids.map(id => (S.form[id] || '').trim()); ids.forEach(id => delete S.form[id]); return v; };
 const acts = {
-  ...lawyerActs, ...sceneActs, ...rallyActs, ...stealActs, ...docketActs, ...simActs,
+  ...lawyerActs, ...sceneActs, ...rallyActs, ...stealActs, ...docketActs, ...sightActs, ...deliveryActs, ...simActs,
   tab: t => go({ tab: t, date: null }), today: () => go({ tab: 'today', date: null }), days: () => go({ tab: 'days' }), day: d => go({ tab: 'today', date: d === today().date ? null : d }),
   start: i => start(+i), leave() { if (S.run.kind === 'lawyer' && S.run.row && S.run.phase !== 'end') endRound(); Listen.cancel(); Voice.hush(); Recorder.stop(); Recorder.clear(); go({ run: null, said: '' }); },
   phase: p => { S.run.phase = p; S.run.peek = S.run.consent = S.run.dictate = false; go({}); }, peek() { S.run.peek = !S.run.peek; go({}); },
@@ -456,10 +466,12 @@ const acts = {
   },
   async reveal() { Voice.hush(); await Recorder.stop(); S.run.phase = 'mark'; go({}); },
   miss(k, el) {
-    const r = S.run, i = r.lines[r.at], m = r.missed[i] ||= [], at = m.indexOf(+k);
-    at < 0 ? m.push(+k) : m.splice(at, 1);
-    el.setAttribute('aria-pressed', at < 0); keep();
+    const r = S.run, i = r.lines[r.at], m = r.missed[i] ||= []; toggle(m, +k, el);
     const to = target(r, r.now); $('[data-help]').innerHTML = lineHelp(r.now.n, i, to.parts, m, to.lang, r.said); if (isRally(r)) $('[data-do=returned]').textContent = returnLabel(r);
+  },
+  lost(arg, el) {
+    const [n, k, id, i] = arg.split(':'), m = S.run.missed[n] ||= [], { who, answer } = lineOf(id, i); toggle(m, +k, el);
+    el.closest('.said').querySelector('[data-help]').innerHTML = lineHelp(id, i, answerParts(answer), m, who === 'Q' ? 'es' : 'en'); $('.foot .main').textContent = 'See how it went';
   },
   added() { S.run.addedHere = !S.run.addedHere; keep(); draw(); }, nextline: nextLine,
   clips: n => finishTool({ t: 'clips', title: S.run.now.title, right: +n, of: S.run.now.of }),
@@ -549,7 +561,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && S.
 
 // A saved change from another device redraws the page, but never under someone's typing or in the middle of a line.
 Store.changed = () => { if (typing()) S.stale = true; else if (!S.run) draw(); else if ($('#saving')) $('#saving').textContent = SAVING[Store.state] || ''; };
-delete S.noListen; if (S.run) S.run.dictate = S.run.consent = false;
+delete S.noListen; delete S.noMic; if (S.run) S.run.dictate = S.run.consent = false;
 if (S.run && S.run.i != null && (!dayOf(S.run.day) || S.run.day > iso())) S.run = null;
 Voice.loaded = () => document.querySelectorAll('[data-sound]').forEach(el => el.textContent = nosound());
 Voice.failed = () => say('Your phone’s voice didn’t start. Close the app fully, open it again and try once more.');

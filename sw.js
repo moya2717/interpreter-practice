@@ -1,6 +1,6 @@
 // Keeps the app working with no signal. Raise VERSION with every change so phones pick it up.
-const VERSION = 'interpreter-v24', RECORDINGS = 'recordings-1'; // raise RECORDINGS only when say.json changes
-const FILES = ['./', 'index.html', 'app.css', 'plan.js', 'speeches.js', 'contact.js', 'witness.js', 'rallies.js', 'matches.js', 'exchanges.js', 'court.js', 'words.js', 'stats.js', 'store.js', 'sound.js', 'listen.js', 'match.js', 'faces.js', 'help.js', 'lawyer.js', 'scene.js', 'hidden.js', 'objection.js', 'rally.js', 'steal.js', 'docket.js', 'sim.js', 'games.js', 'app.js', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
+const VERSION = 'interpreter-v25', RECORDINGS = 'recordings-1'; // raise RECORDINGS only when say.json changes
+const FILES = ['./', 'index.html', 'app.css', 'plan.js', 'speeches.js', 'contact.js', 'witness.js', 'rallies.js', 'matches.js', 'exchanges.js', 'papers.js', 'court.js', 'words.js', 'stats.js', 'store.js', 'sound.js', 'listen.js', 'match.js', 'faces.js', 'help.js', 'lawyer.js', 'scene.js', 'hidden.js', 'objection.js', 'rally.js', 'steal.js', 'docket.js', 'delivery.js', 'sight.js', 'sim.js', 'games.js', 'app.js', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => /^(interpreter|recordings)-/.test(k) && ![VERSION, RECORDINGS].includes(k)).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
