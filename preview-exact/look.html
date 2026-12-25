@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en" data-home data-version="47">
+<head>
+<meta charset="utf-8">
+<title>InterpreterGym</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#170a3d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="InterpreterGym">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="gym-180.png">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="scenery.css">
+</head>
+<body>
+<main id="app"><header class="pad"><h1>InterpreterGym</h1></header></main>
+<p id="saving" role="status"></p>
+<div id="toast" role="status"></div>
+<nav></nav>
+<script src="plan.js"></script>
+<script src="speeches.js"></script>
+<script src="stats.js"></script>
+<script src="store.js"></script>
+<script src="sound.js"></script>
+<script src="english.js"></script>
+<script src="synonyms.js"></script>
+<script src="misheard.js"></script>
+<script src="listen.js"></script>
+<script src="meter.js"></script>
+<script src="match.js"></script>
+<script src="contact.js"></script>
+<script src="witness.js"></script>
+<script src="rallies.js"></script>
+<script src="matches.js"></script>
+<script src="exchanges.js"></script>
+<script src="papers.js"></script>
+<script src="exams.js"></script>
+<script src="faces.js"></script>
+<script src="words.js"></script>
+<script src="help.js"></script>
+<script src="lawyer.js"></script>
+<script src="exact.js"></script>
+<script src="closer.js"></script>
+<script src="feedback.js"></script>
+<script src="hidden.js"></script>
+<script src="tricks.js"></script>
+<script src="missed.js"></script>
+<script src="cases.js"></script>
+<script src="objection.js"></script>
+<script src="scene.js"></script>
+<script src="rally.js"></script>
+<script src="pick.js"></script>
+<script src="ladder.js"></script>
+<script src="steal.js"></script>
+<script src="docket.js"></script>
+<script src="delivery.js"></script>
+<script src="follow.js"></script>
+<script src="sight.js"></script>
+<script src="court.js"></script>
+<script src="sim.js"></script>
+<script src="takes.js"></script>
+<script src="levels.js"></script>
+<script src="exam.js"></script>
+<script src="hearing.js"></script>
+<script src="scenery.js"></script>
+<script src="trust.js"></script>
+<script src="games.js"></script>
+<script src="course.js"></script>
+<script src="records.js"></script>
+<script src="backup.js"></script>
+<script src="app.js"></script>
+<script>addEventListener('load', () => setTimeout(() => {
+  const line = (n, i, said) => { const scene = typeof n === 'string', tool = { t: 'script', n, mode: scene ? 'scene' : 'interpret', pick: scene ? 'scene' : 'all' }; go({ run: { day: '2026-12-25', i: null, kind: 'drill', name: 'Preview', sec: 22, results: [], tools: [tool], tool: 0, ...openTool(tool), level: 6, doubts: [], calls: [] } }); S.run.phase = 'hear'; S.run.at = scene ? S.run.lines.indexOf(i) : i; S.run.heard = true; heardAnswer([said]); const t = performance.now(); markAnswer(); document.title = Math.round(performance.now() - t) + ' ms'; };
+  const cases = { door: () => line(1, 13, 'I saw a thin guy who ran out through the front door'), witness: () => line('passenger', 0, 'Usted y el demandado salieron del restaurante más o menos a las once cuántos tragos había tomado él'), sight() { openSight(); Object.assign(S.run, openTool({ t: 'script', n: 'report', mode: 'sight', pick: 'sight' })); S.run.now.n = S.run.tools[0].n = 'report'; Object.assign(S.run, { way: 'live', used: 300, spoke: 180, phase: 'mark', missed: {}, helped: 0, speech: 'El sábado siete de noviembre aproximadamente a las nueve y veinte de la noche respondí a un choque con fuga en la esquina de la avenida Glenwood y la calle Cinco cuando llegué vi un sedán gris con daños graves en la puerta del conductor la conductora Alma Reyes se quejó de dolor de cuello pero no quiso atención médica dijo que una camioneta roja se pasó el alto y huyó del lugar hacia el norte un testigo ocular que pidió no ser identificado apuntó los últimos tres números de la placa encontré el vehículo cuarenta minutos después estacionado detrás de una farmacia con el motor todavía caliente se tomaron fotos y se midieron las huellas de frenado de treinta y un pies el dueño de la camioneta el señor Paul Vance negó haber manejado esa noche pero falló dos pruebas de sobriedad y no quiso hacer la prueba del aliento fue arrestado y se le leyeron sus derechos a las diez y treinta y cinco de la noche' }); const t = performance.now(); settle(S.run); document.title = Math.round(performance.now() - t) + ' ms'; } };
+  const [name, theme] = location.search.slice(1).split('-'); if (theme) document.documentElement.dataset.theme = theme; cases[name]();
+}, 600));</script></body>
+</html>
