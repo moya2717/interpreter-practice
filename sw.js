@@ -1,5 +1,5 @@
 // Keeps the app working with no signal. Raise VERSION with every change so phones pick it up.
-const VERSION = 'interpreter-v13', RECORDINGS = 'recordings-1'; // raise RECORDINGS only when say.json changes
+const VERSION = 'interpreter-v14', RECORDINGS = 'recordings-1'; // raise RECORDINGS only when say.json changes
 const FILES = ['./', 'index.html', 'app.css', 'plan.js', 'speeches.js', 'stats.js', 'store.js', 'sound.js', 'listen.js', 'lawyer.js', 'app.js', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => /^(interpreter|recordings)-/.test(k) && ![VERSION, RECORDINGS].includes(k)).map(k => caches.delete(k)))).then(() => self.clients.claim())));

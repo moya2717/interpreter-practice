@@ -12,7 +12,7 @@ const Lawyer = {
     if (this.sound || this.state === 'loading') return;
     this.state = 'loading';
     try { const file = await fetch(SPEECHES.file); if (!file.ok) throw file.status; this.sound = await file.arrayBuffer(); this.state = 'ready'; } catch { this.state = 'failed'; }
-    if (S.run?.phase === 'intro' || S.run?.phase === 'ready') draw();
+    if (S.run?.kind === 'lawyer' && S.run.phase !== 'talk') draw();
   },
   // The lines of a stretch go out as one sound, so the phone has no gap to stop in.
   play(lines, pace, more) { Voice.start(new Blob(lines.map(l => this.sound.slice(l.from, l.to)), { type: 'audio/mpeg' }), pace / USUAL, more); },
