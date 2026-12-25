@@ -257,6 +257,7 @@ const answerTools = r => !r.heard ? '' : (Recorder.live || r.now.mode === 'mock'
 function scriptView(r, t) {
   if (r.phase !== 'mark' && sceneOf(r)) return sceneView(r);
   if (r.phase !== 'mark' && isRally(r)) return rallyView(r);
+  if (isSteal(r)) return stealView(r);
   const script = scriptOf(t.n), { who, text: line } = lineOf(t.n, r.lines[r.at]), from = who === 'Q' ? 'en' : 'es', scene = sceneOf(r);
   const same = t.mode === 'same', to = target(r, t), into = to.lang === 'es' ? 'Spanish' : 'English', last = r.at + 1 === r.lines.length;
   const top = isRally(r) ? rallyTop(r) : `<p class="count">${esc(script.title[0].toUpperCase() + script.title.slice(1))}, line ${r.at + 1}${r.trial ? '' : ` of ${r.lines.length}`}. ${scene ? sideOf(scene, who).them : who === 'Q' ? 'The lawyer' : 'The witness'}, in ${from === 'en' ? 'English' : 'Spanish'}.</p>`;
@@ -298,7 +299,7 @@ function nextLine() {
 
 function play() {
   const r = S.run, i = r.lines[r.at], { who, text: line } = lineOf(r.now.n, i), lang = who === 'Q' ? 'en' : 'es', scene = sceneOf(r), script = scriptOf(r.now.n), sound = scene ? SHOWS[scene.kind].tape : script.tape;
-  if (r.heard) { if ((r.now.mode === 'mock' || isRally(r) || r.trial) && r.repeats >= 2) return; r.repeats++; }
+  if (r.heard) { if ((['mock', 'rally', 'steal'].includes(r.now.mode) || r.trial) && r.repeats >= 2) return; r.repeats++; }
   r.heard = true; keep(); draw();
   const el = $('.play');
   if (!sound?.sound || !Voice.recorded) return Voice.say(plain(line), lang, el);
@@ -311,7 +312,7 @@ function endView(r, day) {
   const next = r.i == null ? -1 : day.steps.findIndex((s, i) => i > r.i && !docs()[stepId(day.date, i)]), rest = day?.course && next > 0;
   const say = r.kind === 'terms' ? termsResult(r) : r.results.some(x => x.mode === 'sim') ? simEnd(r.results.filter(x => x.mode === 'sim')) : r.results.length ? r.results.map(resultText).join('') : r.kind === 'procedure'
     ? `<h1>${{ clear: 'You know this one.', peek: 'Almost there.', notyet: 'It will come back.' }[r.recall]}</h1><p>Try it once more in your own words before bed. It takes a minute.</p>` : '<h1>Done.</h1>';
-  if (['scene', 'rally'].includes(r.results[0]?.mode) || r.i == null && r.results[0]?.mode === 'sim') return say;
+  if (['scene', 'rally'].includes(r.results[0]?.mode) || r.results[0]?.t === 'steal' || r.i == null && r.results[0]?.mode === 'sim') return say;
   return `${say}<div class="foot">${next < 0 ? button('leave', 'Finish', 'main') : rest
     ? `<p>That’s all you need on a class day.</p><div class="two">${button('start', 'Keep going', 'plain', next)}${button('leave', 'Finish', 'main')}</div>`
     : button('start', `Next: ${lower(stepName(day.steps[next]))}, ${day.steps[next].min} min`, 'main', next)}</div>`;
@@ -327,6 +328,7 @@ function resultText(x) {
   if (x.t === 'tally') { const n = x.left + x.added + x.changed; return `<h1>${n ? plural(n, 'slip') : 'No slips'} in ${lower(PARTS[x.skill])}.</h1>${n ? `<p>${x.left} left out, ${x.added} added, ${x.changed} with the meaning changed.</p>` : ''}${x.fix ? `<p>Next time: ${esc(x.fix)}</p>` : ''}`; }
   if (x.mode === 'scene') return sceneEnd(x);
   if (x.mode === 'rally') return rallyEnd(x);
+  if (x.t === 'steal') return stealEnd(x);
   if (x.mode === 'mock') return '<h1>The scripted part is done.</h1><p>You’ll mark it on scoring day.</p>';
   const s = scoreRun(x), worst = lostByKind([x]).filter(k => k.lost).sort((a, b) => b.lost - a.lost || b.share - a.share)[0], heavy = Object.values(x.lines).some(m => m.length > 3);
   return `<h1>You kept ${s.of - s.lost} of ${s.of} details.</h1>${worst ? `<p>${KINDS[worst.kind].name}: ${worst.lost} of ${worst.of} lost. ${KINDS[worst.kind].tip}</p>` : '<p>Nothing was lost.</p>'}
@@ -356,6 +358,7 @@ function progressView() {
     ${kinds.length ? `<h3>What gets lost</h3><ul class="rows wide">${kinds.map(k => `<li><b>${KINDS[k.kind].name}</b>${bar([[k.lost, 'c']], k.of)}<i>${k.lost} of ${k.of}</i></li>`).join('')}</ul>` : ''}
 
     ${rallyStats(all)}
+    ${stealStats(all)}
     ${sceneStats(all)}
     ${simStats(all)}
     ${lawyerStats(all)}
@@ -423,7 +426,7 @@ function classView() {
 
 const take = (...ids) => { const v = ids.map(id => (S.form[id] || '').trim()); ids.forEach(id => delete S.form[id]); return v; };
 const acts = {
-  ...lawyerActs, ...sceneActs, ...rallyActs, ...simActs,
+  ...lawyerActs, ...sceneActs, ...rallyActs, ...stealActs, ...simActs,
   tab: t => go({ tab: t, date: null }), today: () => go({ tab: 'today', date: null }), days: () => go({ tab: 'days' }), day: d => go({ tab: 'today', date: d === today().date ? null : d }),
   start: i => start(+i), leave() { if (S.run.kind === 'lawyer' && S.run.row && S.run.phase !== 'end') endRound(); Listen.cancel(); Voice.hush(); Recorder.stop(); Recorder.clear(); go({ run: null, said: '' }); },
   phase: p => { S.run.phase = p; S.run.peek = S.run.consent = S.run.dictate = false; go({}); }, peek() { S.run.peek = !S.run.peek; go({}); },
@@ -551,7 +554,7 @@ if (S.run?.phase === 'listen') S.run.phase = 'mark'; // the recording is gone af
 if (S.run && isSim(S.run)) Court.load();
 if (S.run?.kind === 'lawyer') Lawyer.load();
 if (S.run && sceneOf(S.run)) SHOWS[sceneOf(S.run).kind].tape.load();
-if (S.run && isRally(S.run)) scriptOf(S.run.now.n).tape.load();
+if (S.run && (isRally(S.run) || isSteal(S.run))) scriptOf(S.run.now.n).tape.load();
 draw(); Store.open();
 if (HOME && location.protocol === 'https:' && navigator.serviceWorker) {
   const updating = navigator.serviceWorker.controller; // a newer version shows at once and keeps your place, unless you're typing or recording

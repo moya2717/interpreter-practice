@@ -36,6 +36,7 @@ const PEOPLE = {
   'Doña Chela': person('bun', '#b9b4b0', '#c98f6b', '#7d4fa8', GLASSES), 'Don Beto': person('hat', '#caa873', '#b57a55', '#4c6b8a', STACHE), Nayeli: person('net', '#2b1b17', '#c68a63', '#e9e6df'),
   Memo: person('curls', '#2a1d1a', '#b97f5a', '#2f8f6f', BEARD), Karla: person('long', '#5b2f22', '#dba781', '#39406b'), 'Señor Tovar': person('short', '#8b8580', '#a86e4c', '#8a3f36', GLASSES),
   'Ms. Hart': person('long', '#c98b3a', '#f0c7a4', '#22263a', TIE), 'Mr. Crane': person('short', '#6b4a35', '#eec4a2', '#3a3f55', TIE), 'Ms. Voss': person('bun', '#23202a', '#e9bd9c', '#4a4f63', TIE),
+  'Mr. Quill': person('short', '#e8e2da', '#f2d3b8', '#5a1f3d', TIE + STACHE),
   'Mr. Stone': person('short', '#d8d4cf', '#e5b795', '#1f2a44', TIE), 'Mr. Okafor': person('short', '#1c1719', '#7a4a33', '#27304f', TIE), 'Ms. Lind': person('long', '#a9442c', '#f3cfb0', '#33303f', TIE + GLASSES),
 };
 const face = art => `<svg class="face" viewBox="0 0 160 160" aria-hidden="true">${art}</svg>`;
