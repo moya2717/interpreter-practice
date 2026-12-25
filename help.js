@@ -28,6 +28,9 @@ function checkedLine(key) { // honest about where the Spanish term comes from
 }
 
 // How an answer on a card went: true, another right word, 'maybe' or false.
+function cardMatchAll(c, guesses, lang) {
+  const [first, ...others] = guesses.map(g => cardMatch(c, g, lang)); return first || (others.some(o => o && o !== 'maybe') || lang === 'es' && english(guesses[0]) ? 'maybe' : false);
+}
 function cardMatch(c, text, lang) {
   if (mixUp(c.key, text, lang)) return false;
   const sure = termHeard(text, lang === 'en' ? c.en : c.es, lang); return sure === true || alsoRight(c.key, text, lang) || sure || (saidLocally(c.key, '', text, lang) ? 'maybe' : false);

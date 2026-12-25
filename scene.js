@@ -87,7 +87,7 @@ function sceneView(r) {
       ${button('play', `${face(side.art)}<span>${!r.heard ? 'Play the line' : !r.trial ? 'Play it again' : r.repeats < 2 ? `Repeat, ${2 - r.repeats} left` : 'No repeats left'}</span>`, `play who ${from}`, r.heard && r.trial && r.repeats >= 2 ? 'no' : '')}
       <p class="big">Interpret it into ${from === 'en' ? 'Spanish' : 'English'} for ${other.listener.replace(/^The /, 'the ')}.</p>
       ${answerTools(r)}
-    </div><div class="foot">${Listen.live ? '' : button('reveal', 'Show the answer', r.heard && !listening() ? 'main' : 'plain')}</div>`;
+    </div><div class="foot">${hearing(r) ? '' : button('reveal', 'Show the answer', r.heard && !listening() ? 'main' : 'plain')}</div>`;
   if (r.phase === 'objection') return objectionView(r, show);
   if (r.phase === 'ruling') return rulingView(r, show);
   // How it went over

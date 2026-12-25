@@ -150,40 +150,48 @@ function termsView(r) {
   const c = r.cards[r.at], front = c.flip ? c.es : c.en, back = c.flip ? c.en : c.es, [f, b] = c.flip ? ['es', 'en'] : ['en', 'es'];
   return `<p class="count">Card ${r.at + 1} of ${r.cards.length}${c.again ? ', once more' : c.set === 'class' ? ', from your class' : ''}</p>
   <div class="card"><p class="big" lang="${f}">${esc(front)}</p>${r.phase === 'show' ? `<p class="big back" lang="${b}">${esc(back)}</p>${button('say', 'Hear the Spanish', 'small', c.es)}` : ''}</div>
-  <div class="foot">${r.phase === 'show' ? `<p>${r.said ? `I heard “${esc(r.said)}”. ${r.match === true ? 'That matches.' : r.match === 'maybe' ? 'That’s close, but I’m not sure it’s the same.' : r.match ? `“${esc(r.match)}” is right too.` : 'That’s not the version here, but you decide.'}` : 'Did you have it?'} Another right version counts too.</p><div class="two">${button('card', 'Missed it', r.said && !r.match ? 'main' : 'plain', 0)}${button('card', 'Got it', r.said && (!r.match || r.match === 'maybe') ? 'plain' : 'main', 1)}</div>`
-    : `<p>Say it aloud in ${c.flip ? 'English' : 'Spanish'}, then check.</p>${voiceAnswer(r)}${Listen.live ? '' : button('phase', 'Show the answer', listening() ? 'plain' : 'main', 'show')}`}</div>`;
+  <div class="foot">${r.phase === 'show' ? `<p>${r.said ? `I heard “${saidWords(r)}”. ${r.match === true ? 'That matches.' : r.match === 'maybe' ? 'That’s close, but I’m not sure it’s the same.' : r.match ? `“${esc(r.match)}” is right too.` : 'That’s not the version here, but you decide.'}` : 'Did you have it?'} Another right version counts too.</p><div class="two">${button('card', 'Missed it', r.said && !r.match ? 'main' : 'plain', 0)}${button('card', 'Got it', r.said && (!r.match || r.match === 'maybe') ? 'plain' : 'main', 1)}</div>`
+    : `<p>Say it aloud in ${c.flip ? 'English' : 'Spanish'}, then check.</p>${voiceAnswer(r)}${hearing(r) ? '' : button('phase', 'Show the answer', listening() ? 'plain' : 'main', 'show')}`}</div>`;
 }
 
 const nosound = () => ({ ready: 'No sound? Turn the volume up. Silent mode is fine.', loading: 'Still downloading the recordings. Until then, silent mode mutes the voice.', failed: 'The recordings didn’t download, so silent mode mutes the voice. Open the app again with a good signal.' })[Voice.recorded ? Voice.state : ''] || 'No sound? Turn off silent mode and turn the volume up.';
 // Off until you say yes, because the phone may send the sound to Apple to turn it into text.
 const listening = () => Local.get('listen') === 'on';
 function voiceAnswer(r) {
-  if (r.consent) return `<div class="note"><p>Your phone turns what you say into text, and an iPhone may send the sound to Apple to do that. This app keeps only your marks, never the sound.</p><div class="two">${button('listen', 'Turn it on', 'main', 'on')}${button('listen', 'Not now', 'plain', '')}</div></div>`;
+  if (r.consent) return `<div class="note"><p>Your phone turns what you say into text, and an iPhone may send the sound to Apple to do that. This app keeps your marks and the words you fix, never the sound.</p><div class="two">${button('listen', 'Turn it on', 'main', 'on')}${button('listen', 'Not now', 'plain', '')}</div></div>`;
   if (r.dictate) return `<div class="form"><label for="said">Tap the box, then the microphone on your keyboard. Switch it to ${wants(r) === 'es' ? 'Spanish' : 'English'} first.</label><textarea id="said" rows="2">${esc(S.form.said)}</textarea><div class="two">${button('typed', 'Check my answer', 'main')}${button('voice2', 'Listen instead', 'plain')}</div></div>`;
-  return `<div class="speak">${button('answer', Listen.live ? 'Done speaking' : 'Answer by voice', Listen.live ? 'live' : listening() ? 'main' : 'plain')}<p data-heard>${Listen.live ? 'Listening…' : ''}</p>${r.stuck && !Listen.live ? button('dictate', 'Use the keyboard’s microphone', 'quiet') : ''}</div>`;
+  if (r.check) return `<div class="note"><p>I heard this. Tap a word I got wrong.</p><p class="heard" lang="${wants(r)}">${saidWords(r)}</p>${r.fixing == null ? `<div class="two">${button('again', 'Say it again', 'plain')}${button('marks', 'That’s right', 'main')}</div>` : ''}</div>`;
+  return `<div class="speak">${button('answer', !Listen.live ? 'Answer by voice' : Listen.ready ? 'Done speaking' : 'Wait for the microphone', Listen.live ? 'live' : listening() ? 'main' : 'plain')}<p data-heard>${Listen.live ? Listen.ready ? 'Go ahead, I’m listening.' : 'Turning it on…' : ''}</p>${r.stuck && !Listen.live ? button('dictate', 'Use the keyboard’s microphone', 'quiet') : ''}</div>`;
 }
+const hearing = r => Listen.live || r.check; // your answer isn't settled yet
 const wants = r => r.kind === 'terms' ? (r.cards[r.at].flip ? 'en' : 'es') : target(r, r.now).lang;
 
-function heardAnswer(text) {
-  const r = S.run; r.said = text; r.dictate = r.consent = false; delete S.form.said;
-  if (r.kind === 'terms') { const c = r.cards[r.at], lang = wants(r); r.match = cardMatch(c, text, lang); r.phase = 'show'; }
-  else {
-    const t = target(r, r.now), { marks, extra } = judge(text, t.parts, t.lang, details(r.now.n, r.lines[r.at]).map(d => d.term)), all = state => Object.keys(marks).filter(k => marks[k] === state).map(Number);
-    r.missed[r.lines[r.at]] = all('lost'); r.unsure = all('unsure'); r.extra = extra; r.phase = 'mark';
-  }
-  say(''); go({});
+// The phone's words come up first, before you see the right answer, so you can fix the ones it changed.
+function heardAnswer(guesses) {
+  const r = S.run; Object.assign(r, { said: guesses[0], guesses, check: true, fixing: null, dictate: false, consent: false }); delete S.form.said;
+  say(''); draw(); keep();
+}
+function markAnswer() {
+  const r = S.run, again = !r.check; r.check = false; r.fixing = null;
+  if (r.kind === 'terms') { r.match = cardMatchAll(r.cards[r.at], r.guesses, wants(r)); r.phase = 'show'; return go({}); }
+  const i = r.lines[r.at], t = target(r, r.now), { marks, extra } = judgeAll(r.guesses, t.parts, t.lang, details(r.now.n, i).map(d => d.term)), before = again && r.marked || {}, missed = new Set(again ? r.missed[i] : []);
+  for (const k in marks) if (marks[k] !== before[k]) marks[k] === 'lost' ? missed.add(+k) : missed.delete(+k); // a fix changes only the marks it touches, not the ones you set
+  Object.assign(r, { marked: marks, unsure: Object.keys(marks).filter(k => marks[k] === 'unsure').map(Number), extra, phase: 'mark' }); r.missed[i] = [...missed];
+  again ? (draw(), keep()) : go({});
 }
 function answer(again) {
   const r = S.run;
-  if (Listen.live) return Listen.stop();
+  if (Listen.live) { Listen.stop(); $('[data-do=answer]').textContent = 'One moment…'; return; }
   if (!Listen.Api) { r.dictate = true; return draw(); }
   if (!listening()) { r.consent = true; return draw(); }
-  Recorder.clear();
+  Recorder.clear(); r.check = false;
   Listen.start(wants(r), {
+    ready: draw,
     hear: text => { const el = $('[data-heard]'); if (el) el.textContent = text; },
-    done(text) { Local.set('listened', true); r.stuck = false; heardAnswer(text); },
+    done(guesses) { Local.set('listened', true); r.stuck = false; heardAnswer(guesses); },
     fail(why) {
       if (why === 'no-speech') { draw(); return say('I didn’t catch that. Try once more.'); }
+      if (/language|not-allowed/.test(why) && Local.get('ear')) { Local.set('ear', null); draw(); return say('Your phone can’t use that Spanish here, so I went back to United States. Try once more.'); }
       if (/not-allowed/.test(why) && !Local.get('listened')) { r.dictate = true; draw(); return say('Your phone won’t let this app listen. Use the microphone on your keyboard instead.'); }
       if (again !== true) { setTimeout(() => S.run === r && !Listen.live && r.phase !== 'end' && answer(true), 600); return; } // a hiccup is common, so try once more quietly
       r.stuck = true; draw(); say(`Your phone stopped listening (${why}). Tap Answer by voice to try again.`);
@@ -253,7 +261,7 @@ function mockSummary(mock) {
 /* Witness scripts: hear a line, interpret it, then mark what got lost ------ */
 
 // Once you've heard a line: answer by voice, or record yourself.
-const answerTools = r => !r.heard ? '' : (Recorder.live || r.now.mode === 'mock' ? '' : voiceAnswer(r)) + (Recorder.works && !S.noMic && !Listen.live && !r.consent && !r.dictate ? button('record', Recorder.live ? 'Stop recording' : 'Record it to listen back', Recorder.live ? 'small live' : 'small') : '');
+const answerTools = r => !r.heard ? '' : (Recorder.live || r.now.mode === 'mock' ? '' : voiceAnswer(r)) + (Recorder.works && !S.noMic && !hearing(r) && !r.consent && !r.dictate ? button('record', Recorder.live ? 'Stop recording' : 'Record it to listen back', Recorder.live ? 'small live' : 'small') : '');
 
 function scriptView(r, t) {
   if (r.phase !== 'mark' && sceneOf(r)) return sceneView(r);
@@ -273,14 +281,14 @@ function scriptView(r, t) {
       ${answerTools(r)}
     </div>
     <div class="foot">${!r.heard && !r.at ? `<p>${mock ? 'As on the exam, you get two repeats in all. Keep your phone’s recorder running on another device, if you have one, so you can score this on Monday.' : `<span data-sound>${nosound()}</span>`}${S.noMic ? ' Recording isn’t available here, so use Voice Memos if you want to hear yourself.' : ''}</p>` : ''}
-    ${mock ? button('nextline', last ? 'Finish' : 'Next line', 'main') : Listen.live ? '' : button('reveal', 'Show the answer', r.heard && !listening() ? 'main' : 'plain')}</div>`;
+    ${mock ? button('nextline', last ? 'Finish' : 'Next line', 'main') : hearing(r) ? '' : button('reveal', 'Show the answer', r.heard && !listening() ? 'main' : 'plain')}</div>`;
   }
   const missed = r.missed[r.lines[r.at]] || [];
   return `${top}${same ? '' : `<p lang="${from}">${esc(plain(line))}</p><p>One good version in ${into}:</p>`}
   <p class="big line" lang="${to.lang}">${to.parts.map(p => p.versions ? `<span class="key ${r.said && r.unsure?.includes(p.k) ? 'unsure' : ''}" role="button" tabindex="0" aria-pressed="${missed.includes(p.k)}" data-do="miss" data-arg="${p.k}">${esc(p.text)}</span>` : esc(p.text)).join('')}</p>
   <div data-help>${lineHelp(t.n, r.lines[r.at], to.parts, missed, to.lang, r.said)}</div>
   ${listenBack(r)}
-  ${r.said ? `<p class="note">I heard: “${esc(r.said)}”</p><p>${missed.length ? 'I marked the details I didn’t hear. Tap any mark that’s wrong, since other right words count too.' : r.unsure?.length ? '' : 'I heard every detail. Tap any you think you lost or changed.'}${r.unsure?.length ? ` I’m not sure about the dotted ${r.unsure.length === 1 ? 'one' : 'ones'}, so tap ${r.unsure.length === 1 ? 'it' : 'any'} that went wrong.` : ''}</p>${r.extra ? '<p>I heard a “no” or “not” that isn’t in the line. If it changed the meaning, tap “I added something”.</p>' : ''}` : '<p>Tap each underlined detail you lost or changed. Other right words count too.</p>'}
+  ${r.said ? `<div class="note"><p>I heard this. Tap a word I got wrong.</p><p class="heard" lang="${to.lang}">${saidWords(r)}</p></div><p>${missed.length ? 'I marked the details I didn’t hear. Tap any mark that’s wrong, since other right words count too.' : r.unsure?.length ? '' : 'I heard every detail. Tap any you think you lost or changed.'}${r.unsure?.length ? ` I’m not sure about the dotted ${r.unsure.length === 1 ? 'one' : 'ones'}, so tap ${r.unsure.length === 1 ? 'it' : 'any'} that went wrong.` : ''}</p>${r.extra ? '<p>I heard a “no” or “not” that isn’t in the line. If it changed the meaning, tap “I added something”.</p>' : ''}` : '<p>Tap each underlined detail you lost or changed. Other right words count too.</p>'}
   <div class="foot">${button('added', r.addedHere ? 'You marked: I added something' : 'I added something', 'small' + (r.addedHere ? ' live' : ''))}
   ${scene ? button('takeit', r.trial ? 'Put it on the record' : SHOWS[scene.kind].act, 'main') : isRally(r) ? button('returned', returnLabel(r), 'main') : button('nextline', last ? 'Finish' : 'Next line', 'main')}</div>`;
 }
@@ -302,7 +310,7 @@ function nextLine() {
   r.added += r.addedHere ? 1 : 0; Recorder.clear();
   const words = isDocket(r) && courtWords(t.n, r.missed); if (words) r.marks = lostCards(words);
   if (r.at + 1 === r.lines.length) return finishTool({ t: 'script', n: t.n, mode: t.mode, pick: t.pick, lines: r.missed, added: r.added, repeats: r.repeats, ...words });
-  go({ run: { ...r, at: r.at + 1, phase: t.mode === 'score' ? 'mark' : 'hear', heard: false, addedHere: false, said: '', dictate: false, consent: false } });
+  go({ run: { ...r, at: r.at + 1, phase: t.mode === 'score' ? 'mark' : 'hear', heard: false, addedHere: false, said: '', check: false, dictate: false, consent: false } });
   if (wasHeard && t.mode !== 'score') play();
 }
 
@@ -390,7 +398,10 @@ function progressView() {
     <div class="two">${[['recorded', 'Recorded'], ['phone', 'Phone’s voice']].map(([v, l]) => button('voice', l, Voice.recorded === (v === 'recorded') ? 'on' : 'plain', v)).join('')}</div>
     <p>Recordings play with your phone on silent. The phone’s voice may sound more natural, but silent mode mutes it.</p>
     <div class="three">${[[.85, 'Slower'], [1, 'Normal'], [1.15, 'Faster']].map(([v, l]) => button('speed', l, Voice.speed === v ? 'on' : 'plain', v)).join('')}</div>
-    <p>${listening() ? `Answering by voice is on, so your phone may send what you say to Apple to turn it into text. ${button('listenoff', 'Turn it off', 'link')}` : 'Answering by voice is off. You can turn it on when you answer a card or a line.'}</p>
+    <h2>Answering by voice</h2>
+    <p>${listening() ? `It’s on, so your phone may send what you say to Apple to turn it into text. ${button('listenoff', 'Turn it off', 'link')}` : 'It’s off. You can turn it on when you answer a card or a line.'}</p>
+    ${listening() && Listen.Api ? button('hearing', 'Check how well it hears you', 'plain') : ''}
+    ${misheardList()}
     <h2>Backup</h2>
     <p>${HOME ? 'Your entries live only on this phone, so copy them somewhere safe now and then.' : 'Copy your entries to keep a spare, or to move them to another version of this app.'}</p>
     ${button('copy', 'Copy all my entries', 'plain')}
@@ -441,7 +452,7 @@ function classView() {
 const take = (...ids) => { const v = ids.map(id => (S.form[id] || '').trim()); ids.forEach(id => delete S.form[id]); return v; };
 const acts = {
   ...lawyerActs, ...sceneActs, ...rallyActs, ...stealActs, ...docketActs, ...sightActs, ...deliveryActs, ...caseActs, ...simActs,
-  tab: t => go({ tab: t, date: null }), today: () => go({ tab: 'today', date: null }), days: () => go({ tab: 'days' }), day: d => go({ tab: 'today', date: d === today().date ? null : d }),
+  tab(t) { Listen.cancel(); go({ tab: t, date: null }); }, today: () => go({ tab: 'today', date: null }), days: () => go({ tab: 'days' }), day: d => go({ tab: 'today', date: d === today().date ? null : d }),
   start: i => start(+i), leave() { if (S.run.kind === 'lawyer' && S.run.row && S.run.phase !== 'end') endRound(); Listen.cancel(); Voice.hush(); Recorder.stop(); Recorder.clear(); go({ run: null, said: '' }); },
   phase: p => { S.run.phase = p; S.run.peek = S.run.consent = S.run.dictate = false; go({}); }, peek() { S.run.peek = !S.run.peek; go({}); },
   say: (text, el) => Voice.say(text, 'es', el),
@@ -454,7 +465,9 @@ const acts = {
   },
   nextcard() { const r = S.run; Voice.hush(); if (r.at + 1 === r.cards.length) return finishStep(); r.at++; r.phase = 'ask'; r.said = ''; go({}); },
   answer: () => answer(), dictate() { S.run.dictate = true; draw(); }, listen(v) { S.run.consent = false; if (v) { Local.set('listen', v); answer(); } else draw(); },
-  typed() { const [text] = take('said'); text ? heardAnswer(text) : say('Say or type your answer first.'); }, voice2() { S.run.dictate = false; draw(); },
+  typed() { const [text] = take('said'); if (text) { heardAnswer([text]); markAnswer(); } else say('Say or type your answer first.'); }, voice2() { S.run.dictate = false; draw(); },
+  marks: markAnswer, again() { S.run.check = false; answer(); },
+  ...misheardActs, ...hearingActs,
   listenoff() { Local.set('listen', null); draw(); },
   recall: how => finishStep({ recall: how }), finish: () => finishStep(), next: () => finishTool(),
   play: no => no || play(),
@@ -531,9 +544,9 @@ const ICONS = { games: 'M7.5 7.5h9a5 5 0 0 1 4.9 6l-.6 2.9a2.2 2.2 0 0 1-3.9.9L1
 const SAVING = { stuck: 'Not saved to your account yet. It’s kept on this device and will be sent when you’re back online.', late: 'Your earlier entries are taking a while to load.', off: HOME ? '' : 'Saving to your account isn’t available here, so entries stay in this browser.' };
 
 function draw() {
-  const view = S.run ? runView() : { today: todayView, games: gamesView, days: daysView, progress: progressView, class: classView }[S.tab]();
+  const view = S.run ? runView() : { today: todayView, games: gamesView, days: daysView, hearing: hearingView, progress: progressView, class: classView }[S.tab]();
   $('#app').innerHTML = view; document.body.classList.toggle('running', !!S.run);
-  $('nav').innerHTML = Object.entries(TABS).map(([k, v]) => `<button data-do="tab" data-arg="${k}" ${S.tab === k || k === 'today' && S.tab === 'days' ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[k]}"/></svg>${v}</button>`).join('');
+  $('nav').innerHTML = Object.entries(TABS).map(([k, v]) => `<button data-do="tab" data-arg="${k}" ${S.tab === k || { days: 'today', hearing: 'progress' }[S.tab] === k ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[k]}"/></svg>${v}</button>`).join('');
   $('#saving').textContent = SAVING[Store.state] || '';
 }
 
@@ -561,7 +574,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && S.
 
 // A saved change from another device redraws the page, but never under someone's typing or in the middle of a line.
 Store.changed = () => { if (typing()) S.stale = true; else if (!S.run) draw(); else if ($('#saving')) $('#saving').textContent = SAVING[Store.state] || ''; };
-Cases.load(); delete S.noListen; delete S.noMic; if (S.run) S.run.dictate = S.run.consent = false;
+Cases.load(); delete S.noListen; delete S.noMic; if (S.run) S.run.dictate = S.run.consent = false; if (S.run?.said && !S.run.guesses) S.run.guesses = [S.run.said];
 if (S.run && S.run.i != null && (!dayOf(S.run.day) || S.run.day > iso())) S.run = null;
 Voice.loaded = () => document.querySelectorAll('[data-sound]').forEach(el => el.textContent = nosound());
 Voice.failed = () => say('Your phone’s voice didn’t start. Close the app fully, open it again and try once more.');
