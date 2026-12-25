@@ -329,7 +329,7 @@ function play() {
   r.heard = true; keep(); draw();
   const el = $('.play');
   if (!sound?.sound || !Voice.recorded) return Voice.say(plain(line), lang, el);
-  sound.play([cut], (scene ? sideOf(scene, who).pitch : 1) * Voice.speed, { deep: !!scene, begun: () => (Voice.lit = el).classList.add('speaking'), otherwise: () => Voice.speak(plain(line), lang, el) });
+  sound.play([cut], (scene ? sideOf(scene, who).pitch : isRally(r) && playerOf(r.now.n).speed || 1) * Voice.speed, { deep: !!scene, begun: () => (Voice.lit = el).classList.add('speaking'), otherwise: () => Voice.speak(plain(line), lang, el) });
 }
 
 /* After each step ---------------------------------------------------------- */

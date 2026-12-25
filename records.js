@@ -23,6 +23,7 @@ function aliensHeard(plays) {
 function contactMore(plays) {
   const talks = plays.filter(p => !p.trial), trials = plays.filter(p => p.trial), heard = aliensHeard(plays);
   return `${talks.length ? `<h4>How the talks ended</h4>${tally(ENDINGS.map((name, i) => line(name, talks.filter(p => endingOf(p) === i).length, talks.length, '', i < 3 ? 'a' : i === 3 ? 'b' : 'c')))}<p>The first three are peace. Talks that break off are the closest this game comes to war.</p>` : ''}
+  ${talks.length ? `<h4>Peace with each race</h4>${tally(Object.keys(ALIENS).map(name => { const own = talks.filter(p => hasRace(scriptOf(p.n), name)); return line(`The ${name}`, outcomes(own).peace, own.length, outcomes(own).off ? `${outcomes(own).off} broke off` : ''); }))}` : ''}
   ${trials.length ? `<h4>Butterfly trials</h4>${tally([line('Right verdicts', trials.filter(p => p.turned == null).length, trials.length)])}` : ''}
   ${heard.length ? `<h4>Details kept, hardest alien first</h4>${tally(heard.map(a => line(`The ${a.name}, ${lower(KINDS[ALIENS[a.name].kind].name)}`, a.of - a.lost, a.of)))}` : ''}`;
 }
@@ -41,7 +42,8 @@ function stealMore(plays) {
 function rallyMore(plays) {
   const into = who => plays.filter(p => scriptOf(p.n)?.who === who), whole = p => p.row >= details(p.n, scriptOf(p.n).lines.length - 1).length, best = longest(plays);
   return `${tally([...[['Spanish', 'Q'], ['English', 'A']].map(([name, who]) => into(who).length ? line(`Longest into ${name}`, longest(into(who)), best) : ''), line('Kept to the very end', plays.filter(p => scriptOf(p.n) && whole(p)).length, plays.length)])}
-  ${latest(plays, p => `<li><b>${short(p.day)}</b><span>${scriptOf(p.n)?.who === 'Q' ? 'Spanish' : 'English'}</span>${bar([[p.row, 'a']], best || 1)}<i>${plural(p.row, 'detail')}</i></li>`)}`;
+  <h4>Longest against each player</h4>${tally(PLAYERS.map(p => against(plays, p).length ? line(p.name, longest(against(plays, p)), best) : ''))}
+  ${latest(plays, p => `<li><b>${short(p.day)}</b><span>${playerOf(p.n)?.name.split(' ').at(-1) || ''}</span>${bar([[p.row, 'a']], best || 1)}<i>${plural(p.row, 'detail')}</i></li>`)}`;
 }
 function simMore(all) {
   const past = simRounds(all), timed = past.flatMap(s => s.lag).filter(l => l.s != null), state = k => timed.filter(l => l.state === k).length;

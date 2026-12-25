@@ -2,7 +2,7 @@
 // In a Butterfly trial nobody reacts: the court believes what you said, and the first key detail you lose turns the verdict.
 // First contact works this way. The lines and marks are the same as in the witness scripts, so what you lose counts there too.
 const SHOWS = {
-  contact: { name: 'First contact', ...CONTACT, tape: tape(CONTACT.file), meter: 'Trust', start: 5, full: 10, next: 'Meet others', open: 'Let them in', trial: true, size: '3 MB', act: 'See how they take it',
+  contact: { name: 'First contact', ...CONTACT, tape: tape(CONTACT.file), meter: 'Trust', start: 5, full: 10, next: 'Meet others', open: 'Let them in', trial: true, size: '4 MB', act: 'See how they take it',
     how: 'You hear both sides through your translator, and they only hear you. Carry a whole line and trust grows. Lose or change something, even an insult, and it drops.',
     ends: [[1, 'The treaty is signed.'], [.8, 'They shake hands, or whatever those are.'], [.5, 'The peace holds, for now.'], [.05, 'They leave politely. Nobody signs.'], [0, 'The talks broke off.']], secrets: 'What they weren’t saying' },
   witness: { name: 'Mock witness', ...WITNESS, tape: tape(WITNESS.file), meter: 'Jury', start: 6, full: 12, next: 'Next witness', open: 'Begin', size: '1.5 MB', act: 'See how the jury takes it',
@@ -19,17 +19,29 @@ function sideOf(scene, who) {
 }
 const JURY = ['Twelve heads nod at the same time.', 'One juror stops writing, just to listen to you.', 'The jury leans in.', 'Even the bailiff is following the story.'];
 
+const hasRace = (scene, race) => Object.values(scene.sides).some(([name]) => name === race);
+// Up next: the race that trains what you lose most, then the first you haven't met, from easy to hard, then the one you've met least.
+function nextRace() {
+  const plays = scenePlays(docs(), 'contact').map(p => scriptOf(p.n)), weak = weakKind(docs())?.kind, due = ([name, a]) => plays.filter(s => hasRace(s, name)).length - 1.5 * (a.kind === weak); return Object.entries(ALIENS).sort((a, b) => due(a) - due(b))[0][0];
+}
+function racePick() {
+  const talks = scenePlays(docs(), 'contact').filter(p => !p.trial), next = nextRace(), won = name => { const own = talks.filter(p => hasRace(scriptOf(p.n), name)); return own.length ? `${outcomes(own).peace} of ${plural(own.length, 'talk')} ended in peace` : ''; };
+  return pickView('First contact', 'Two sides, two languages, and only you in between. Pick any race.', button('race', `Meet the ${next}`, 'main', next), Object.entries(ALIENS).map(([name, a]) => pickCard({ act: 'race', arg: name, art: face(a.draw()), color: a.color, dark: a.dark, level: a.level, name: `The ${name}`, line: a.about, note: won(name), next: name === next })));
+}
+const FALL = { easy: () => 1, medium: lost => lost > 2 ? 2 : 1, hard: lost => lost > 2 ? 3 : 2 }; // how far trust falls for the details you lose: a touchy race takes it worse
+const fall = (r, lost) => FALL[ALIENS[r.race]?.level || 'medium'](lost);
+
 // The least played scene comes next, never the same aliens twice in a row, and sooner if its aliens train what you lose most.
-function nextScene(kind) {
+function nextScene(kind, race) {
   const plays = scenePlays(docs(), kind), last = scriptOf(plays.at(-1)?.n), times = s => plays.filter(p => p.n === s.id && !p.trial === !S.trial).length;
   const met = s => last && Object.values(s.sides).some(([a]) => Object.values(last.sides).some(([b]) => a === b)) ? .5 : 0;
   const weak = weakKind(docs())?.kind, helps = s => Object.values(s.sides).some(([a]) => ALIENS[a]?.kind === weak) ? -.75 : 0;
   const pull = pulling();
-  return shuffle(SHOWS[kind].scenes.filter(s => s.id !== S.run?.now?.n && s !== last)).sort((a, b) => times(a) + met(a) + helps(a) - pull(a.id) - times(b) - met(b) - helps(b) + pull(b.id))[0] || SHOWS[kind].scenes[0]; // the only one you have can come up again
+  return shuffle(SHOWS[kind].scenes.filter(s => (!race || hasRace(s, race)) && s.id !== S.run?.now?.n && s !== last)).sort((a, b) => times(a) + met(a) + helps(a) - pull(a.id) - times(b) - met(b) - helps(b) + pull(b.id))[0] || SHOWS[kind].scenes.find(s => !race || hasRace(s, race)); // the only one you have can come up again
 }
-function openScene(kind, id = nextScene(kind).id) {
+function openScene(kind, id = nextScene(kind).id, race) {
   const show = SHOWS[kind], tool = { t: 'script', n: id, mode: 'scene', pick: 'scene' };
-  go({ run: { day: iso(), i: null, kind: 'drill', name: show.name, sec: 0, results: [], tools: [tool], tool: 0, ...openTool(tool), phase: 'meet', level: show.start, trial: !!show.trial && !!S.trial, doubts: dealDoubts(scriptOf(id)), calls: [] } });
+  go({ run: { day: iso(), i: null, kind: 'drill', name: show.name, sec: 0, results: [], tools: [tool], tool: 0, ...openTool(tool), phase: 'meet', race, level: show.start, trial: !!show.trial && !!S.trial, doubts: dealDoubts(scriptOf(id)), calls: [] } });
   show.tape.load();
 }
 
@@ -45,7 +57,7 @@ function takeIt() { // after your marks: the other side reacts, and the meter mo
   const r = S.run, show = SHOWS[sceneOf(r).kind];
   if (r.trial) return onRecord();
   const lost = lostIn(r, r.lines[r.at]).length + (r.addedHere ? 1 : 0);
-  r.missed[r.lines[r.at]] ||= []; r.was = r.level; r.sawTrust = trustOf(r); if (!lost) r.waited = 0; r.level = Math.max(0, Math.min(show.full, r.level + (!lost ? 1 : lost > 2 ? -2 : -1)));
+  r.missed[r.lines[r.at]] ||= []; r.was = r.level; r.sawTrust = trustOf(r); if (!lost) r.waited = 0; r.level = Math.max(0, Math.min(show.full, r.level + (!lost ? 1 : -fall(r, lost))));
   r.phase = 'react'; Voice.hush(); go({});
 }
 const turnOf = (scene, i, lost) => (scene.branches || []).findIndex(b => b.at === i && lost.includes(b.k));
@@ -76,6 +88,7 @@ function sceneView(r) {
     const [a, q] = [sideOf(scene, 'A'), sideOf(scene, 'Q')], card = (s, lang) => `<div>${face(lang === 'es' ? s.draw() : facing(s.draw()))}<b>${esc(s.them)}</b><span class="${lang}">${lang === 'es' ? 'In Spanish' : 'In English'}</span><p>${esc(s.hint)}</p></div>`, ready = show.tape.sound || show.tape.state === 'failed' || scene.kind === 'book';
     return `<p class="count">${esc(scene.place)}</p><h1>${esc(scene.title)}</h1><div class="space sides ${stage(scene)}">${card(a, 'es')}${card(q, 'en')}</div>
     ${show.trial ? choices('trial', [['', 'Talks'], ['1', 'Butterfly trial']], r.trial ? '1' : '') : ''}
+    ${r.race && !r.trial ? `<p class="note">${{ easy: `The ${r.race} forgive easily, so trust falls slowly.`, medium: `The ${r.race} are patient, up to a point.`, hard: `The ${r.race} take offense quickly, so trust falls faster.` }[ALIENS[r.race].level]}</p>` : ''}
     <p>${r.trial ? 'The harder one. The court believes whatever you say, and nobody warns you when something is lost. One word can turn the verdict. As on the exam, you get two repeats in all.' : show.how}</p>
     ${scene.kind === 'book' ? `<p class="note">${caseNote(scene)} Your phone’s own voice reads it, so turn silent mode off.</p>` : `<p class="note">You’ll practise consecutive, both ways, with ${termsIn(scene.id).filter(key => !/^trap/.test(key)).slice(0, 4).map(term).map(t => `<b>${esc(t.en)}</b>`).join(', ')} and more.</p>`}
     <div class="foot">${show.tape.state === 'failed' ? '<p>The voices didn’t download, so your phone’s own voice will read. It needs silent mode off.</p>' : ''}${ready ? `<div class="two">${button(scene.kind, show.next, 'plain')}${button('begin', r.trial ? 'Open the trial' : show.open, 'main')}</div>` : '<p role="status">Getting their voices. It’s ${show.size}, and only this once.</p>'}</div>`;
@@ -121,6 +134,6 @@ function trialEnd(x) {
   <div class="foot"><p class="count">Counted from your own marks. It isn’t an exam score.</p><div class="two">${button('leave', 'Finish', 'plain')}${button(scene.kind, 'Another trial', 'main')}</div></div>`;
 }
 
-const sceneActs = { contact: () => openScene('contact'), witness: () => openScene('witness'), begin() { conceal(S.run); S.run.phase = 'hear'; go({}); play(); }, takeit: takeIt, sceneon: sceneOn, rule,
+const sceneActs = { contact: () => go({ run: null, tab: 'games', pick: 'contact' }), race: name => openScene('contact', nextScene('contact', name).id, name), witness: () => openScene('witness'), begin() { conceal(S.run); S.run.phase = 'hear'; go({}); play(); }, takeit: takeIt, sceneon: sceneOn, rule,
   trial(v) { S.trial = S.run.trial = !!v; keep(); draw(); },
   rewind(to) { const [id, at] = to.split(':'); openScene(scriptOf(id).kind, id); S.run.lines = S.run.lines.slice(+at); draw(); } };

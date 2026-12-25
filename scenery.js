@@ -31,9 +31,8 @@ const player = ({ x, way, shirt, skin, hair, edge, arm = -38, swing = '', more =
   <g class="arm ${swing}" style="--turn:${arm}deg"><path d="M2-53h18" stroke="${skin}" stroke-width="6"/><path d="M20-53h10" stroke="#fff" stroke-width="4"/><ellipse cx="40" cy="-53" rx="11" ry="9" fill="#ffffff30" stroke="${edge}" stroke-width="3.2"/></g></g>`;
 
 // n of full details, and where the ball is: coming to you, in the net, or won.
-function court({ who, n, full, was = n, ball = 'coming', moving }) {
+function court({ foe, n, full, was = n, ball = 'coming', moving }) {
   const grown = n / full, [high, low] = SKIES[Math.min(3, Math.floor(grown * 4))], reach = 58 + 82 * grown, mineX = 180 - reach, them = 180 + reach, peak = 72 - 52 * grown;
-  const blue = '#2f5bff', coral = '#ff5d4a', [mine, theirs] = who === 'Q' ? [coral, blue] : [blue, coral]; // each player wears the color of the language they speak
   const crowd = d => Math.round(8 + (FANS - 8) * d / full), at = t => [mineX + 26 + (them - mineX - 52) * t, 108 - 4 * t * (1 - t) * (108 - peak)], rest = ball === 'net' ? [170, 152] : at(.36);
   const fans = each(crowd(n), i => { const k = i * 23 % FANS, row = Math.floor(k / 20), x = k % 20 * 18 + 9 + row % 2 * 5; return `<g class="fan ${i >= crowd(was) ? 'new' : ''}" style="--i:${i % 6}"><path d="M${x - 8} ${row * 15 + 91}q0-13 5-13a5.5 5.5 0 1 1 6 0q5 0 5 13z" fill="#1a0d4a"/><path d="M${x - 5} ${row * 15 + 71}a5.5 5.5 0 0 1 9 1" fill="none" stroke="${FAN[k % 5]}" stroke-width="2.2" stroke-linecap="round"/></g>`; });
   const flight = ball === 'net' ? 'fault' : ball === 'won' ? 'winner' : 'shot';
@@ -41,17 +40,17 @@ function court({ who, n, full, was = n, ball = 'coming', moving }) {
     ${grown >= .75 ? '<g fill="#cfe9ff"><path d="M40 8L-20 130h150z" opacity=".16"/><path d="M320 8L230 130h150z" opacity=".16"/><rect x="26" y="4" width="28" height="7" rx="3"/><rect x="306" y="4" width="28" height="7" rx="3"/></g>' : ''}
     <path d="M0 62h360v60H0z" fill="#0b0530" opacity=".5"/><g class="${ball === 'net' ? 'hushed' : ''}">${fans}</g><path d="M0 110h360v18H0z" fill="#0b0530"/><path d="M0 111h360" stroke="${PINK}" stroke-width="3"/><path d="M0 128h360v52H0z" fill="#17106b"/><path d="M0 128h360L300 180H60z" fill="#231a96"/><path d="M12 162h336M180 128v34" stroke="${CYAN}" stroke-width="7" opacity=".25"/><path d="M12 162h336M180 128v34" stroke="#d9fbff" stroke-width="2.2"/>
     <path d="M${at(0)}Q180 ${2 * peak - 108} ${at(1)}" fill="none" stroke="#f4ff7a" stroke-width="2.6" stroke-dasharray="1 8" stroke-linecap="round" opacity="${ball === 'net' ? .3 : .95}"/>
-    <g class="figures">${player({ x: mineX, way: 1, shirt: mine, skin: '#d18d63', edge: CYAN, hair: 'M-12-70q-2-14 10-16l2 3 4-4 1 4 5-1-1 8-8 1-6 9z" fill="#231634', arm: ball === 'won' ? -110 : ball === 'net' ? 48 : -30, swing: 'mine', more: `<path d="M-8-72Q-10-88 4-87" stroke="${GOLD}" stroke-width="3"/><circle cx="-7" cy="-71" r="4" fill="${GOLD}" stroke="none"/>` })}
-    ${player({ x: them, way: -1, shirt: theirs, skin: '#eebb95', edge: PINK, hair: 'M-13-66q-3-16 8-18 14-2 15 8-10-3-14 3l-2 9z" fill="#dfe4f7', arm: ball === 'net' ? -80 : -30, swing: 'theirs' })}</g>
+    <g class="figures">${player({ x: mineX, way: 1, shirt: '#2f5bff', skin: '#d18d63', edge: CYAN, hair: 'M-12-70q-2-14 10-16l2 3 4-4 1 4 5-1-1 8-8 1-6 9z" fill="#231634', arm: ball === 'won' ? -110 : ball === 'net' ? 48 : -30, swing: 'mine', more: `<path d="M-8-72Q-10-88 4-87" stroke="${GOLD}" stroke-width="3"/><circle cx="-7" cy="-71" r="4" fill="${GOLD}" stroke="none"/>` })}
+    ${player({ x: them, way: -1, shirt: foe.shirt, skin: foe.skin, edge: foe.color, hair: `M-13-66q-3-16 8-18 14-2 15 8-10-3-14 3l-2 9z" fill="${foe.hair}`, more: `<path d="M-11-78Q0-83 11-77" stroke="${foe.color}" stroke-width="3.4"/>`, arm: ball === 'net' ? -80 : -30, swing: 'theirs' })}</g>
     <g class="${ball === 'net' ? 'shaken' : ''}"><path d="M176 126h8v36h-8z" fill="#fff" opacity=".85"/><path d="M176 133h8M176 140h8M176 147h8M176 154h8" stroke="#231a96" stroke-width="1"/><path d="M174 125h12" stroke="${GOLD}" stroke-width="4" stroke-linecap="round"/></g>
     <g class="across ${flight}" style="--from:${at(0)[0] - rest[0]}px;--far:${at(1)[0] - rest[0]}px"><g class="upward ${flight}" style="--low:${108 - rest[1]}px;--peak:${peak - rest[1]}px"><circle cx="${rest[0]}" cy="${rest[1]}" r="12" fill="#f4ff7a" opacity=".28"/><circle cx="${rest[0]}" cy="${rest[1]}" r="6.5" fill="#f4ff7a"/><circle cx="${rest[0] - 2}" cy="${rest[1] - 2}" r="2.2" fill="#fff"/></g></g>${ball === 'won' ? CONFETTI : ''}`, moving);
 }
 const rallySize = rally => details(rally.id, rally.lines.length - 1).length;
 function rallyScene(r) {
   const rally = scriptOf(r.now.n), count = at => details(rally.id, at).length, n = count(r.at);
-  return court({ who: rally.who, n, full: rallySize(rally), was: r.at && !r.fault ? count(r.at - 1) : n, ball: r.fault ? 'net' : 'coming', moving: justNow(r) && (r.at || r.fault) });
+  return court({ foe: playerOf(rally.id), n, full: rallySize(rally), was: r.at && !r.fault ? count(r.at - 1) : n, ball: r.fault ? 'net' : 'coming', moving: justNow(r) && (r.at || r.fault) });
 }
-const rallyLast = x => { const rally = scriptOf(x.n), full = rallySize(rally); return court({ who: rally.who, n: x.row || 2, full, ball: x.row === full ? 'won' : 'net', moving: true }); };
+const rallyLast = x => { const rally = scriptOf(x.n), full = rallySize(rally); return court({ foe: playerOf(rally.id), n: x.row || 2, full, ball: x.row === full ? 'won' : 'net', moving: true }); };
 
 /* First contact: trust brings the two sides closer to the table, and to you ------------------ */
 
