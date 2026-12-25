@@ -338,7 +338,6 @@ function nextLine() {
 function play() {
   Listen.cancel();
   const r = S.run, i = r.lines[r.at], { who, text: line } = lineOf(r.now.n, i), lang = who === 'Q' ? 'en' : 'es', scene = sceneOf(r), script = scriptOf(r.now.n), [sound, cut] = isSteal(r) ? fightSound(r) : [scene ? SHOWS[scene.kind].tape : script.tapeOf?.(i) || script.tape, script.cuts?.[i] || script.branches?.[i.slice(1)].cut];
-  Mic.ready();
   if (r.heard) { if ((['mock', 'rally', 'steal'].includes(r.now.mode) || r.trial) && r.repeats >= (isSteal(r) ? foeOf(r).repeats : 2)) return; r.repeats++; }
   r.heard = true; keep(); draw();
   const el = $('.play');
@@ -588,6 +587,7 @@ function tap(e) {
 document.addEventListener('click', tap); document.addEventListener('keydown', tap);
 document.addEventListener('keydown', e => { if (e.target.id === 'said' && e.key === 'Enter') { e.preventDefault(); e.target.closest('.form').querySelector('button').click(); } });
 // The keyboard covers the bottom of the page, so the box and its button move up above it.
+document.addEventListener('focusin', () => typing() && Mic.ready()); // your keyboard's microphone gets the sound to itself
 document.addEventListener('focusin', e => { if (e.target.id === 'said') setTimeout(() => { const form = $('.said')?.getBoundingClientRect(), seen = window.visualViewport; if (form && seen) scrollBy(0, Math.max(0, form.bottom + 12 - seen.offsetTop - seen.height)); }, 400); });
 document.addEventListener('input', e => { S.form[e.target.id] = e.target.value; keep(); });
 document.addEventListener('focusout', () => setTimeout(() => S.stale && !typing() && (S.stale = false, draw())));

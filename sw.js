@@ -1,7 +1,7 @@
 // Keeps the app working with no signal. Raise VERSION with every change so phones pick it up.
-const VERSION = 'interpreter-v52', RECORDINGS = 'recordings-3'; // raise RECORDINGS only when say.json changes
+const VERSION = 'interpreter-v53', RECORDINGS = 'recordings-3'; // raise RECORDINGS only when say.json changes
 const FILES = ['./', 'index.html', 'app.css', 'scenery.css', 'plan.js', 'speeches.js', 'contact.js', 'witness.js', 'rallies.js', 'matches.js', 'exchanges.js', 'papers.js', 'exams.js', 'court.js', 'words.js', 'stats.js', 'store.js', 'sound.js', 'english.js', 'synonyms.js', 'misheard.js', 'listen.js', 'meter.js', 'match.js', 'exact.js', 'closer.js', 'faces.js', 'help.js', 'feedback.js', 'lawyer.js', 'scene.js', 'hidden.js', 'tricks.js', 'missed.js', 'cases.js', 'objection.js', 'rally.js', 'pick.js', 'ladder.js', 'steal.js', 'docket.js', 'delivery.js', 'follow.js', 'sight.js', 'sim.js', 'takes.js', 'levels.js', 'exam.js', 'hearing.js', 'scenery.js', 'trust.js', 'games.js', 'course.js', 'records.js', 'backup.js', 'app.js', 'manifest.webmanifest', 'gym-180.png', 'gym-512.png'];
-const STAMP = '?' + VERSION.split('v')[1], number = key => +key.split('v')[1]; // the page asks for its code by version, as in app.js?52, so no phone can hand it an older copy
+const STAMP = '?' + VERSION.split('v')[1], number = key => +key.split('v')[1]; // the page asks for its code by version, as in app.js?53, so no phone can hand it an older copy
 self.addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(/\.(js|css)$/.test(f) ? f + STAMP : f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 // A page can be halfway open when a new version arrives, so the version before it stays, and that page gets the rest of its own files.
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(keys => {

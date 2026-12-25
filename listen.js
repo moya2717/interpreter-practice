@@ -52,7 +52,7 @@ const Listen = {
       setTimeout(() => { try { r.stop(); } catch {} setTimeout(finish, run.settled ? 1500 : this.guesses[0] ? 4000 : 1500); }, 400); }; // the tail of your last word, and then the phone's last look at it all
   },
   halt(r) { if (r.over) return; this.last = r; r.cut = Date.now(); try { r.abort(); } catch { r.over = true; } }, stop() {},
-  cancel() { if (this.run) { this.drop(); setTimeout(() => this.run || Mic.ready(), 300); } }, // once the microphone is off
+  cancel() { if (this.run) { this.drop(); setTimeout(() => this.run || Voice.last || Mic.ready(), 300); } }, // once the microphone is off
   drop() { const run = this.run; this.run = null; this.live = this.ready = this.quiet = false; if (!run) return; clearTimeout(run.next); clearTimeout(run.hush); if (run.rec) this.halt(run.rec); Recorder.free(); },
 };
 
@@ -64,8 +64,11 @@ const HUSHED = 3500; // milliseconds without a word before it offers to start ag
 const Mic = {
   gap: 'audioSession' in navigator ? 150 : 0, // milliseconds between setting the sound up and listening, on phones that need it
   set(type) { if (this.gap) try { navigator.audioSession.type = type; } catch {} },
-  take() { this.set('play-and-record'); }, ready() { this.set('auto'); }, // for listening, and for a line to play
+  take() { this.set('play-and-record'); }, ready() { this.set('auto'); }, // for listening, and for the phone to decide
+  // For a line to play, on silent too. Left to itself, the phone can go back to a setup that the silent switch mutes, for one after the keyboard's microphone was on. A recording needs its own setup, and that one plays on silent as well.
+  loud() { this.set(Recorder.live ? 'auto' : 'playback'); },
 };
+document.addEventListener('play', () => Mic.loud(), true); // your own recordings, with their own play button
 const QUICK = 150; // milliseconds from asking to "on". Faster than this, it's the sound it was still holding
 
 // How many words two texts share, in the same order.

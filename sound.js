@@ -23,7 +23,7 @@ const Voice = {
     this.start(new Blob([Uint8Array.from(atob(clip), c => c.charCodeAt(0))], { type: 'audio/mpeg' }), this.speed, { begun: () => this.light(el), otherwise });
   },
   start(blob, speed, { begun, ended, otherwise, deep }) {
-    this.hush();
+    this.hush(); Mic.loud();
     const p = this.player, mine = this.last = {};
     URL.revokeObjectURL(p.src);
     p.src = URL.createObjectURL(blob);
@@ -35,7 +35,7 @@ const Voice = {
   speak(text, lang, el) {
     if (!this.works) return this.failed();
     const busy = speechSynthesis.speaking || speechSynthesis.pending;
-    this.hush();
+    this.hush(); Mic.ready();
     const speak = (voice, second) => {
       const u = this.last = new SpeechSynthesisUtterance(text), mine = f => () => { if (this.last === u) f(); };
       u.lang = voice?.lang.replace('_', '-') || (lang === 'es' ? 'es-US' : 'en-US'); u.rate = this.speed;
@@ -94,7 +94,7 @@ const Recorder = {
   works: !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder), url: null, blob: null, heard: null, check: null, live: false,
   async start(how) {
     this.clear(); this.how = how;
-    this.stream = await navigator.mediaDevices.getUserMedia({ audio: true }); this.measure(this.stream); this.take(); this.live = true;
+    Mic.ready(); this.stream = await navigator.mediaDevices.getUserMedia({ audio: true }); this.measure(this.stream); this.take(); this.live = true;
   },
   take() { // one recording, on the microphone that's already open
     const rec = this.rec = new MediaRecorder(this.stream, this.how), parts = [];
