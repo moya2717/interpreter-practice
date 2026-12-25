@@ -87,6 +87,7 @@ input,textarea{width:100%;font:inherit;color:var(--ink);background:var(--card);b
 .pair span{display:block;color:var(--coral);font-weight:600}
 .help{margin:14px 0}.help h4{font-size:15px;font-weight:600;color:var(--soft);margin:16px 0 4px}.help li{padding:7px 0;line-height:1.4;font-size:16px}.help li+li{border-top:1px solid var(--line)}.help li b{display:block;font-size:17px}.help [lang=es]{color:var(--coral)}.help summary{padding:12px 0 0}
 .run>.help{background:var(--card);border-radius:20px;padding:4px 18px 14px}.mix{background:var(--tint);border-radius:14px;padding:12px 14px;margin:14px 0 0}
+.help i,.wordbox i{color:var(--soft);font-size:14px}.help .checked{font-size:14px;color:var(--soft);margin:14px 0 4px}
 .wordbox{background:var(--card);border-radius:18px;padding:12px 18px;margin:0 0 10px}.wordbox summary{padding:4px 0;color:inherit}.wordbox [lang=es]{color:var(--coral)}.wordbox>.help{margin:0}.said .wordbox{background:var(--bg);margin-top:8px}
 .six .more{grid-column:1/3;margin:0}.six .more summary{padding:8px 0;font-size:15px}.six .help{margin:0 0 8px}
 
