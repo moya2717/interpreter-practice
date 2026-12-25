@@ -100,12 +100,6 @@ function lawyerView(r) {
   <div class="foot"><p class="count">Counted from your own marks. It isn’t an exam score.</p><div class="two">${button('leave', 'Finish', 'plain')}${button('chase', 'Go again', 'main')}</div></div>`;
 }
 
-function lawyerStats(all) {
-  const rounds = lawyerRounds(all), best = bestRound(all);
-  return rounds.length ? `<h2>Runaway lawyer</h2><p><b class="fig">${best.row}</b> terms in a row is your best, in ${plural(rounds.length, 'round')}.</p>
-  <ul class="rows">${rounds.slice(-7).map(r => `<li><b>${short(r.day)}</b><span>Level ${r.level}</span>${bar([[r.row, 'a']], best.row || 1)}<i>${r.row} in a row</i></li>`).join('')}</ul>` : '';
-}
-
 const lawyerActs = {
   lawyer() { go({ run: { day: iso(), i: null, kind: 'lawyer', phase: 'intro', sec: 0, results: [], marks: {} } }); Lawyer.load(); },
   speeches() { Lawyer.load(); draw(); }, lawyerlevel(n) { S.lawyerLevel = +n; keep(); draw(); },

@@ -14,10 +14,13 @@ function claim() {
   const r = S.run; if (r.guess == null) return say('Tap the words the rival changed first.');
   Voice.hush(); r.points.push({ i: r.at, k: errorAt(r).k, caught: r.guess === errorAt(r).k }); r.phase = 'point'; go({});
 }
+function pointWords(r) { // an error you caught keeps its court term, and one that got past you drops it
+  const terms = r.points.map(p => ({ key: details(r.now.n, p.i)[p.k].term, caught: p.caught })).filter(t => t.key); return { kept: terms.filter(t => t.caught).map(t => t.key), dropped: terms.filter(t => !t.caught).map(t => t.key) };
+}
 function nextPoint() {
   const r = S.run, id = r.now.n;
   if (r.at + 1 < r.lines.length) { go({ run: { ...r, at: r.at + 1, phase: 'hear', heard: false, guess: null } }); return play(); }
-  const terms = r.points.map(p => ({ key: details(id, p.i)[p.k].term, caught: p.caught })).filter(t => t.key), words = { kept: terms.filter(t => t.caught).map(t => t.key), dropped: terms.filter(t => !t.caught).map(t => t.key) };
+  const words = pointWords(r);
   r.marks = lostCards(words); finishTool({ t: 'steal', n: id, points: r.points, repeats: r.repeats, ...words });
 }
 
@@ -47,9 +50,5 @@ function stealEnd(x) {
   return `${duelLast(x)}<h1>${won ? `You beat ${RIVAL}, ${mine} to ${x.points.length - mine}.` : `${RIVAL} wins, ${x.points.length - mine} to ${mine}.`}</h1>${board(x.points)}
   <p>${missed.length ? `What got past you: ${missed.map(k => lower(KINDS[k].name)).join('; ')}. Listen for ${missed.length > 1 ? 'those' : 'that'} when you check yourself too.` : 'Nothing got past you.'}</p>${wonBack(x)}
   <div class="foot"><div class="two">${button('leave', 'Finish', 'plain')}${button('steal', won ? 'Next match' : 'Rematch', 'main')}</div></div>`;
-}
-function stealStats(all) {
-  const plays = stealRuns(all), points = pointsIn(plays), into = who => points.filter(p => lineOf(p.n, p.i)?.who === who), row = (name, list) => list.length ? `<li><b>${name}</b>${bar([[caught(list), 'a']], list.length)}<i>${caught(list)} of ${list.length}</i></li>` : '';
-  return plays.length ? `<h2>Steal the point</h2><p>Errors you caught, in ${plural(plays.length, 'match', 'matches')}.</p><ul class="rows">${row('Into Spanish', into('Q'))}${row('Into English', into('A'))}</ul>` : '';
 }
 const stealActs = { steal: openSteal, claim, nextpoint: nextPoint, guess(k) { S.run.guess = +k; keep(); draw(); } };

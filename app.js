@@ -363,7 +363,7 @@ const bar = (parts, total) => `<div class="bar">${parts.map(([n, cls]) => n ? `<
 function progressView() {
   const all = docs(), h = termHistory(all), terms = allTerms(all), count = { solid: 0, learning: 0, missed: 0, new: 0 }, tip = advice(all);
   terms.forEach(t => count[termState(h[t.key])]++);
-  const missed = terms.filter(t => termState(h[t.key]) === 'missed'), whole = wholeRuns(all), kinds = lostByKind(scriptRuns(all).filter(r => r.mode !== 'sim')).sort((a, b) => b.lost - a.lost), others = runs(all).filter(r => r.t === 'tally' || r.t === 'clips'), stars = ladder(all);
+  const whole = wholeRuns(all), kinds = lostByKind(scriptRuns(all).filter(r => r.mode !== 'sim')).sort((a, b) => b.lost - a.lost), others = runs(all).filter(r => r.t === 'tally' || r.t === 'clips'), stars = ladder(all);
   const past = PLAN.days.filter(d => d.date <= iso()), did = PLAN.days.filter(d => dayState(all, d)).length;
   return `<header class="pad"><h1>${tip ? esc(tip.head) : 'Your progress starts with your first session.'}</h1>
     <p>${tip ? esc(tip.body) : 'Finish an interpreting drill and this page will tell you what you lose most.'}</p></header>
@@ -372,20 +372,15 @@ function progressView() {
     <p><b class="fig">${count.solid}</b> of ${terms.length} solid. A term is solid once you get it right on two different days in a row.</p>
     ${bar([[count.solid, 'a'], [count.learning, 'b'], [count.missed, 'c']], terms.length)}
     <p class="key-line"><span><i class="a"></i>Solid ${count.solid}</span><span><i class="b"></i>Learning ${count.learning}</span><span><i class="c"></i>Missed ${count.missed}</span><span><i></i>Not seen ${count.new}</span></p>
-    ${missed.length ? `${termList(missed.slice(0, 12))}${missed.length > 12 ? `<p>And ${missed.length - 12} more.</p>` : ''}${button('missed', 'Practise the missed ones', 'plain')}` : ''}
+
+    ${missedView(all)}
+    ${recordsView(all)}
 
     <h2>Consecutive</h2>
     ${whole.length ? `<p>Details kept each time you went through a whole script.</p><ul class="rows">${whole.slice(-10).map(r => { const s = scoreRun(r); return `<li><b>${short(r.day)}</b><span>Script ${r.n}</span>${bar([[s.of - s.lost, 'a']], s.of)}<i>${s.of - s.lost} of ${s.of}</i></li>`; }).join('')}</ul>` : '<p>Your first whole script shows up here.</p>'}
     ${kinds.length ? `<h3>What gets lost</h3><ul class="rows wide">${kinds.map(k => `<li><b>${KINDS[k.kind].name}</b>${bar([[k.lost, 'c']], k.of)}<i>${k.lost} of ${k.of}</i></li>`).join('')}</ul>` : ''}
 
-    ${rallyStats(all)}
-    ${docketStats(all)}
-    ${stealStats(all)}
-    ${sceneStats(all)}
-    ${simStats(all)}
-    ${sightStats(all)}
     ${deliveryStats(all)}
-    ${lawyerStats(all)}
 
     <h2>Simultaneous, sight and LadderStar</h2>
     ${stars.length ? `<p>LadderStar: ${plural(stars.length, 'round')}, ${plural(Math.round(stars.reduce((n, r) => n + (r.mins || 0), 0)), 'minute')}.</p>` : ''}
@@ -456,7 +451,7 @@ const take = (...ids) => { const v = ids.map(id => (S.form[id] || '').trim()); i
 const acts = {
   ...lawyerActs, ...sceneActs, ...rallyActs, ...stealActs, ...docketActs, ...sightActs, ...deliveryActs, ...caseActs, ...simActs,
   tab(t) { Listen.cancel(); go({ tab: t, date: null }); }, today: () => go({ tab: 'today', date: null }), days: () => go({ tab: 'days' }), day: d => go({ tab: 'today', date: d === today().date ? null : d }),
-  start: i => start(+i), leave() { if (S.run.kind === 'lawyer' && S.run.row && S.run.phase !== 'end') endRound(); Listen.cancel(); Voice.hush(); Recorder.stop(); Recorder.clear(); keepLost(S.run); go({ run: null, said: '' }); },
+  start: i => start(+i), leave() { if (S.run.kind === 'lawyer' && S.run.row && S.run.phase !== 'end') endRound(); keepPart(S.run); Listen.cancel(); Voice.hush(); Recorder.stop(); Recorder.clear(); go({ run: null, said: '' }); },
   phase: p => { S.run.phase = p; S.run.peek = S.run.consent = S.run.dictate = false; go({}); }, peek() { S.run.peek = !S.run.peek; go({}); },
   say: (text, el) => Voice.say(text, 'es', el),
   quiz() { S.run.phase = 'ask'; go({}); },
@@ -503,7 +498,7 @@ const acts = {
   weaknow(part) { const r = S.run, t = part === 'cons' ? { t: 'script', n: r.day < '2027-02-01' ? 5 : 6, mode: 'interpret', pick: 'all' } : part === 'sim' ? { t: 'ladder', skill: 'sim' } : { t: 'tally', skill: part, link: 'en', title: PARTS[part] }; go({ run: { ...r, ...openTool(t) } }); },
   pickweak: part => finishStep({ weak: { mock: S.run.now.mock, part } }),
   missed() {
-    const h = termHistory(docs()), cards = shuffle(allTerms(docs()).filter(t => termState(h[t.key]) === 'missed')).map((t, i) => ({ ...t, flip: i % 2 }));
+    const cards = shuffle(mostMissed(docs()).list).map(({ key, set, en, es }, i) => ({ key, set, en, es, flip: i % 2 }));
     go({ run: { day: today().date, i: null, kind: 'terms', phase: 'ask', sec: 0, results: [], cards, at: 0, marks: {} } });
   },
   voice(v) { Voice.recorded = v !== 'phone'; Local.set('voice', v); draw(); Voice.say('el juez, la jueza', 'es'); },

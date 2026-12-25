@@ -45,5 +45,4 @@ function sightEnd(x) {
   ${x.delivery ? `<h3>Your delivery</h3><p>${deliveryText(x.delivery)}</p>` : ''}${wonBack(x)}
   <div class="foot"><p class="count">Counted from your own marks. It isn’t an exam score.</p><div class="two">${button('leave', 'Finish', 'plain')}${button('sight', 'Another document', 'main')}</div></div>`;
 }
-const sightStats = all => { const plays = sightRuns(all); return plays.length ? `<h2>Sight translation</h2><p>Details kept in each document.</p><ul class="rows">${plays.slice(-7).map(x => { const s = scoreRun(x); return `<li><b>${short(x.day)}</b><span>Into ${intoOf(scriptOf(x.n))}, ${clock(x.used)}</span>${bar([[s.of - s.lost, 'a']], s.of)}<i>${s.of - s.lost} of ${s.of}</i></li>`; }).join('')}</ul>` : ''; };
 const sightActs = { sight: openSight, sightstart: startSight, sightdone: doneSight, sightfinish: finishSight, stuck, sightrec(v) { Local.set('sight', v); draw(); } };

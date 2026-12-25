@@ -122,10 +122,6 @@ function trialEnd(x) {
   <div class="foot"><p class="count">Counted from your own marks. It isn’t an exam score.</p><div class="two">${button('leave', 'Finish', 'plain')}${button(scene.kind, 'Another trial', 'main')}</div></div>`;
 }
 
-function sceneStats(all) {
-  return Object.entries(SHOWS).map(([kind, show]) => { const plays = scenePlays(all, kind); return plays.length ? `<h2>${show.name}</h2><p>Details carried each time.</p><ul class="rows">${plays.slice(-7).map(x => { const s = scoreRun(x); return `<li><b>${short(x.day)}</b><span>${x.trial ? x.turned == null ? 'Right' : 'Turned' : `${show.meter} ${x.level}`}</span>${bar([[s.of - s.lost, 'a']], s.of)}<i>${s.of - s.lost} of ${s.of}</i></li>`; }).join('')}</ul>${callsIn(plays).length ? `<p>${callsText(callsIn(plays))}</p>` : ''}` : ''; }).join('');
-}
-
 const sceneActs = { contact: () => openScene('contact'), witness: () => openScene('witness'), begin() { conceal(S.run); S.run.phase = 'hear'; go({}); play(); }, takeit: takeIt, sceneon: sceneOn, rule,
   trial(v) { S.trial = S.run.trial = !!v; keep(); draw(); },
   rewind(to) { const [id, at] = to.split(':'); openScene(scriptOf(id).kind, id); S.run.lines = S.run.lines.slice(+at); draw(); } };

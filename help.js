@@ -42,7 +42,7 @@ function wordHelp(key, lang, said) {
   const part = (name, list, l) => list?.length ? `<h4>${name}</h4><ul>${list.map(item(l)).join('')}</ul>` : '', local = spokenFor(key);
   const both = l => part('You can also say', w[HELP[l].also]?.filter(([x]) => !local?.say.some(([s]) => s === x)), l) + (l === 'es' ? spokenList(local) : '') + part('Close, but not the same', w[HELP[l].near], l) + part('Avoid', w[HELP[l].avoid], l);
   const back = both(other);
-  return `<div class="help">${wrong ? `<p class="mix">You said <b lang="${lang}">${esc(wrong[0])}</b>: ${esc(wrong[1])}.</p>` : ''}${both(lang)}${part('The opposite, or the other side', w.o, 'en')}${back ? `<details><summary>${other === 'en' ? 'In English' : 'In Spanish'}</summary>${back}</details>` : ''}${checkedLine(key)}</div>`;
+  return `<div class="help">${wrong ? `<p class="mix">You said <b lang="${lang}">${esc(wrong[0])}</b>: ${esc(wrong[1])}.</p>` : ''}${trickFor(key)}${both(lang)}${part('The opposite, or the other side', w.o, 'en')}${back ? `<details><summary>${other === 'en' ? 'In English' : 'In Spanish'}</summary>${back}</details>` : ''}${checkedLine(key)}</div>`;
 }
 // A list of terms you missed, each one opening its word help.
 const termList = list => `<ul class="six">${list.map(t => t.key ? t : term(t)).map(t => `<li><b>${esc(t.en)}</b><span lang="es">${esc(t.es)}</span>${button('say', 'Hear it', 'small', t.es)}${WORDS[t.key] ? `<details class="more"><summary>Word help</summary>${wordHelp(t.key, 'es')}</details>` : ''}</li>`).join('')}</ul>`;

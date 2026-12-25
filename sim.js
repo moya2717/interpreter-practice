@@ -148,11 +148,6 @@ function simEnd(xs) {
   <div class="foot"><p class="count">Counted from your own marks. It isn’t an exam score.</p>${S.run.i == null ? `<div class="two">${button('leave', 'Finish', 'plain')}${button('simagain', `Again at ${pace}`, 'main', pace)}</div>` : ''}</div>`;
 }
 
-function simStats(all) {
-  const rounds = simRounds(all).slice(-8);
-  return rounds.length ? `<h2>Simultaneous here</h2><p>Details kept each round, and how often your décalage was in range.</p><ul class="rows">${rounds.map(s => `<li><b>${short(s.day)}</b><span>${s.pace} wpm</span>${bar([[s.of - s.lost, 'a']], s.of)}<i>${s.timed ? `${s.count('in')} of ${s.timed}` : 'not timed'}</i></li>`).join('')}</ul>` : '';
-}
-
 const simTool = () => { Court.load(); return { now: { t: 'sim' }, phase: 'setup' }; }, setSim = change => { S.sim = { ...simSet(), ...change }; keep(); draw(); };
 const simActs = {
   sim() { go({ run: { day: iso(), i: null, kind: 'drill', name: 'Simultaneous', sec: 0, results: [], tools: [{ t: 'sim' }], tool: 0, ...simTool() } }); },

@@ -3159,7 +3159,7 @@ const PLAN = {
     ],
     [
      "Q",
-     "Do you see {m:that man} {l:in the courtroom} {n:today}?"
+     "Do you see {m:that man} {l@8-4:in the courtroom} {n:today}?"
     ],
     [
      "A",
@@ -3357,7 +3357,7 @@ const PLAN = {
    "lines": [
     [
      "Q",
-     "{p:Mr. Paredes}, let me take you back to {n:Saturday, October 17th}. Could you {m:describe} {l:for the jury} what you were doing {p:at the restaurant} between {n:nine o’clock} and {n:nine thirty} that night?"
+     "{p:Mr. Paredes}, let me take you back to {n:Saturday, October 17th}. Could you {m:describe} {l@2-2:for the jury} what you were doing {p:at the restaurant} between {n:nine o’clock} and {n:nine thirty} that night?"
     ],
     [
      "A",
@@ -3381,7 +3381,7 @@ const PLAN = {
     ],
     [
      "Q",
-     "Did you see {l:the defendant} {m:pick up the bottle}, or did you {h:only} notice it {m:after} the other man was {m:already on the floor} {m:holding his head}?"
+     "Did you see {l@1-4:the defendant} {m:pick up the bottle}, or did you {h:only} notice it {m:after} the other man was {m:already on the floor} {m:holding his head}?"
     ],
     [
      "A",
@@ -3425,7 +3425,7 @@ const PLAN = {
    "lines": [
     [
      "Q",
-     "{p:Ms. Fuentes}, when {n:the two officers} knocked on your door on the morning of {n:February 2nd}, did they show you {l:a search warrant}, or did they {h:simply} {m:ask whether they could come in} and {m:take a look around}?"
+     "{p:Ms. Fuentes}, when {n:the two officers} knocked on your door on the morning of {n:February 2nd}, did they show you {l@4-1:a search warrant}, or did they {h:simply} {m:ask whether they could come in} and {m:take a look around}?"
     ],
     [
      "A",
@@ -3437,7 +3437,7 @@ const PLAN = {
     ],
     [
      "A",
-     "{h:No, nadie} me lo explicó. {h:Yo pensé que}, {m:si les decía que no}, me iban a {l:llevar detenida}, así que {m:me hice a un lado} y entraron sin que yo les dijera {h:ni sí ni no}."
+     "{h:No, nadie} me lo explicó. {h:Yo pensé que}, {m:si les decía que no}, me iban a {l@4-3:llevar detenida}, así que {m:me hice a un lado} y entraron sin que yo les dijera {h:ni sí ni no}."
     ],
     [
      "Q",
@@ -3465,11 +3465,11 @@ const PLAN = {
     ],
     [
      "Q",
-     "{m:One last question}, {p:Ms. Fuentes}. Has anyone {m:promised you anything}, or {m:threatened you} in any way, {m:in exchange for coming here today} and {m:telling the jury} what you have just told us {l:under oath}?"
+     "{m:One last question}, {p:Ms. Fuentes}. Has anyone {m:promised you anything}, or {m:threatened you} in any way, {m:in exchange for coming here today} and {m:telling the jury} what you have just told us {l@7-3:under oath}?"
     ],
     [
      "A",
-     "{h:No, nadie} me prometió nada {h:ni me amenazó}. Mi hermano {h:ni siquiera sabe} que vine. Estoy aquí porque me llegó {l:el citatorio}, y porque quiero que {m:se sepa} {m:lo que de veras pasó} {n:ese día}."
+     "{h:No, nadie} me prometió nada {h:ni me amenazó}. Mi hermano {h:ni siquiera sabe} que vine. Estoy aquí porque me llegó {l@4-5:el citatorio}, y porque quiero que {m:se sepa} {m:lo que de veras pasó} {n:ese día}."
     ]
    ],
    "answers": [
@@ -3493,7 +3493,7 @@ const PLAN = {
    "lines": [
     [
      "Q",
-     "{p:Mr. Zamora}, you testified on {l:direct examination} that the store closed at {n:eleven o’clock} on {m:the night of the robbery}. {m:How is it possible}, then, that {m:the receipt} marked as {l:Defendant’s Exhibit} {n:2} shows a sale at {n:eleven seventeen}?"
+     "{p:Mr. Zamora}, you testified on {l@21-0:direct examination} that the store closed at {n:eleven o’clock} on {m:the night of the robbery}. {m:How is it possible}, then, that {m:the receipt} marked as {l:Defendant’s Exhibit} {n:2} shows a sale at {n:eleven seventeen}?"
     ],
     [
      "A",
@@ -3517,7 +3517,7 @@ const PLAN = {
     ],
     [
      "Q",
-     "{m:How much money} did you give him, {m:how did you know the amount}, and did you {m:at any point} press {m:the silent alarm} that {m:your manager} {l:testified} is located {p:under the register}?"
+     "{m:How much money} did you give him, {m:how did you know the amount}, and did you {m:at any point} press {m:the silent alarm} that {m:your manager} {l@21-4:testified} is located {p:under the register}?"
     ],
     [
      "A",
@@ -3525,7 +3525,7 @@ const PLAN = {
     ],
     [
      "Q",
-     "{n:Eight days later}, {m:a detective} showed you {n:six photographs}. Before you picked {n:number three}, did she {m:suggest in any way} {m:which one you should choose}, or tell you that they already had {l:somebody in custody}?"
+     "{n:Eight days later}, {m:a detective} showed you {n:six photographs}. Before you picked {n:number three}, did she {m:suggest in any way} {m:which one you should choose}, or tell you that they already had {l@4-3:somebody in custody}?"
     ],
     [
      "A",
@@ -3533,7 +3533,7 @@ const PLAN = {
     ],
     [
      "Q",
-     "And yet, in {l:the statement you signed} on {m:the night of the robbery}, you {h:never mentioned} {m:a scar}. Could you explain to {l:the members of the jury} {m:why you left out} something {m:that important}?"
+     "And yet, in {l:the statement you signed} on {m:the night of the robbery}, you {h:never mentioned} {m:a scar}. Could you explain to {l@2-2:the members of the jury} {m:why you left out} something {m:that important}?"
     ],
     [
      "A",

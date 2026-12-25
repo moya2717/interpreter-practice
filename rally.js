@@ -52,8 +52,4 @@ function rallyEnd(x) {
   ${wonBack(x)}
   <div class="foot"><p class="count">Counted from your own marks. It isn’t an exam score.</p><div class="two">${button('leave', 'Finish', 'plain')}${button('rally', 'Next rally', 'main')}</div></div>`;
 }
-function rallyStats(all) {
-  const plays = rallyRuns(all), best = longest(plays);
-  return plays.length ? `<h2>The rally</h2><p><b class="fig">${best}</b> details in one breath is your longest.</p><ul class="rows">${plays.slice(-7).map(x => `<li><b>${short(x.day)}</b><span>${scriptOf(x.n)?.who === 'Q' ? 'Into Spanish' : 'Into English'}</span>${bar([[x.row, 'a']], best || 1)}<i>${plural(x.row, 'detail')}</i></li>`).join('')}</ul>` : '';
-}
 const rallyActs = { rally: openRally, returned };

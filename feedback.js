@@ -85,11 +85,6 @@ function reportList() {
 }
 // Under a card you got right: what else would have been right.
 function cardMore(c, lang) { const more = (WORDS[c.key]?.[HELP[lang].also] || []).map(([w]) => w).filter(w => w !== c[lang]).slice(0, 4); return `${more.length ? `<p>You could also say ${listOf(more, lang)}.</p>` : ''}<div class="pills">${flagButton()}</div>`; }
-// Leaving a game halfway still keeps the court words you lost in it.
-function keepLost(r) {
-  if (!r?.now || r.phase === 'end' || !(sceneOf(r) || isRally(r) || isDocket(r))) return; const words = courtWords(r.now.n, r.missed || {}), at = Date.now();
-  if (words.dropped.length) Store.save('extra-' + at, { type: 'extra', day: r.day, kind: r.kind, min: Math.round(r.sec / 6) / 10, at, cards: lostCards(words) });
-}
 const redraw = () => { const y = scrollY; draw(); keep(); scrollTo(0, y); };
 const feedbackActs = {
   means(k) { // counts now, and next time too
