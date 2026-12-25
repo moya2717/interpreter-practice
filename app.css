@@ -106,6 +106,8 @@ input,textarea{width:100%;font:inherit;color:var(--ink);background:var(--card);b
 @media(prefers-reduced-motion:reduce){.speaking :is(.talk,.face){animation:none}}
 .meter{display:flex;align-items:center;gap:5px;margin:0 0 10px}.meter b{margin-right:6px;font-size:15px}.meter i{flex:1;max-width:30px;height:12px;border-radius:99px;background:var(--line)}.meter .lit{background:var(--blue)}.meter .new{animation:pop .5s ease-out 2}.meter .new:not(.lit){background:var(--coral)}@keyframes pop{50%{transform:scale(1.35,1.8)}}
 
+.verdict{margin-bottom:18px}.said b.lost{padding:2px 7px;-webkit-box-decoration-break:clone;box-decoration-break:clone}.wide{width:100%;margin-bottom:16px}
+
 /* Simultaneous */
 .podium .skin{fill:var(--mid)}.podium .hair,.podium .coat{fill:var(--ink)}.podium .tie{fill:var(--coral)}.podium .desk{fill:var(--blue)}.podium .wave{fill:none;stroke:var(--blue-ink);stroke-width:6;stroke-linecap:round}
 .cases{margin-top:4px}.cases button{background:var(--card);border:2px solid transparent;font-weight:400;padding:12px 16px}.cases b,.cases span{display:block}.cases span{color:var(--soft);font-size:15px}.cases [aria-pressed=true]{border-color:var(--blue);background:var(--tint)}

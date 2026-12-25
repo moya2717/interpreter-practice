@@ -1,7 +1,8 @@
 // Interpreting both ways in a story: you hear a line, interpret it, mark what you lost, and see how the other side takes it.
+// In a Butterfly trial nobody reacts: the court believes what you said, and the first key detail you lose turns the verdict.
 // First contact works this way. The lines and marks are the same as in the witness scripts, so what you lose counts there too.
 const SHOWS = {
-  contact: { name: 'First contact', ...CONTACT, tape: tape(CONTACT.file), meter: 'Trust', start: 5, full: 10, next: 'Meet others' },
+  contact: { name: 'First contact', ...CONTACT, tape: tape(CONTACT.file), meter: 'Trust', start: 5, full: 10, next: 'Meet others', trial: true },
 };
 const SCENES = Object.values(SHOWS).flatMap(s => s.scenes);
 const sceneOf = r => r.now?.mode === 'scene' && SCENES.find(s => s.id === r.now.n);
@@ -9,14 +10,14 @@ const sideOf = (scene, who) => ({ name: scene.sides[who][0], hides: scene.sides[
 
 // The least played scene comes next, never the same aliens twice in a row, and sooner if its aliens train what you lose most.
 function nextScene(kind) {
-  const plays = scenePlays(docs(), kind), last = SCENES.find(s => s.id === plays.at(-1)?.n), times = s => plays.filter(p => p.n === s.id).length;
+  const plays = scenePlays(docs(), kind), last = SCENES.find(s => s.id === plays.at(-1)?.n), times = s => plays.filter(p => p.n === s.id && !p.trial === !S.trial).length;
   const met = s => last && Object.values(s.sides).some(([a]) => Object.values(last.sides).some(([b]) => a === b)) ? .5 : 0;
   const weak = weakKind(docs())?.kind, helps = s => Object.values(s.sides).some(([a]) => ALIENS[a]?.kind === weak) ? -.75 : 0;
   return shuffle(SHOWS[kind].scenes.filter(s => s.id !== S.run?.now?.n && s !== last)).sort((a, b) => times(a) + met(a) + helps(a) - times(b) - met(b) - helps(b))[0];
 }
-function openScene(kind) {
-  const show = SHOWS[kind], tool = { t: 'script', n: nextScene(kind).id, mode: 'scene', pick: 'scene' };
-  go({ run: { day: iso(), i: null, kind: 'drill', name: show.name, sec: 0, results: [], tools: [tool], tool: 0, ...openTool(tool), phase: 'meet', level: show.start } });
+function openScene(kind, id = nextScene(kind).id) {
+  const show = SHOWS[kind], tool = { t: 'script', n: id, mode: 'scene', pick: 'scene' };
+  go({ run: { day: iso(), i: null, kind: 'drill', name: show.name, sec: 0, results: [], tools: [tool], tool: 0, ...openTool(tool), phase: 'meet', level: show.start, trial: !!show.trial && !!S.trial } });
   show.tape.load();
 }
 
@@ -24,17 +25,25 @@ const termsOf = scene => [...new Set(scene.lines.flatMap((_, i) => details(scene
 const termList = keys => `<ul class="six">${keys.map(term).map(t => `<li><b>${esc(t.en)}</b><span lang="es">${esc(t.es)}</span>${button('say', 'Hear it', 'small', t.es)}</li>`).join('')}</ul>`;
 const lostIn = (r, i) => r.missed[i] || [];
 function takeIt() { // after your marks: the other side reacts, and the meter moves
-  const r = S.run, show = SHOWS[sceneOf(r).kind], lost = lostIn(r, r.lines[r.at]).length + (r.addedHere ? 1 : 0);
+  const r = S.run, show = SHOWS[sceneOf(r).kind];
+  if (r.trial) return onRecord();
+  const lost = lostIn(r, r.lines[r.at]).length + (r.addedHere ? 1 : 0);
   r.missed[r.lines[r.at]] ||= []; r.was = r.level; r.level = Math.max(0, Math.min(show.full, r.level + (!lost ? 1 : lost > 2 ? -2 : -1)));
   r.phase = 'react'; Voice.hush(); go({});
 }
+const turnOf = (scene, i, lost) => (scene.branches || []).findIndex(b => b.at === i && lost.includes(b.k));
+function onRecord() { // the trial goes on from whatever you said, and nobody warns you
+  const r = S.run, i = r.lines[r.at], b = turnOf(sceneOf(r), i, r.missed[i] ||= []);
+  if (r.turned == null && b >= 0) { r.turned = b; r.lines.splice(r.at + 1, 0, 'b' + b); }
+  sceneOn();
+}
 function sceneOn() {
-  const r = S.run; if (r.level && r.at + 1 < r.lines.length) return nextLine();
+  const r = S.run; if ((r.level || r.trial) && r.at + 1 < r.lines.length) return nextLine();
   r.added += r.addedHere ? 1 : 0; Recorder.clear();
   // A court term you lost counts as a missed card, so it comes back in your daily practice.
   const said = r.lines.slice(0, r.at + 1).flatMap(i => details(r.now.n, i).map((d, k) => d.term && [d.term, !lostIn(r, i).includes(k)])).filter(Boolean), dropped = said.filter(([, ok]) => !ok).map(([t]) => t);
   r.marks = Object.fromEntries(dropped.map(t => [t, 0]));
-  finishTool({ t: 'script', n: r.now.n, mode: 'scene', pick: 'scene', lines: r.missed, added: r.added, repeats: r.repeats, level: r.level, kept: [...new Set(said.map(([t]) => t))].filter(t => !dropped.includes(t)), dropped });
+  finishTool({ t: 'script', n: r.now.n, mode: 'scene', pick: 'scene', lines: r.missed, added: r.added, repeats: r.repeats, ...(r.trial ? { trial: true, turned: r.turned ?? undefined } : { level: r.level }), kept: [...new Set(said.map(([t]) => t))].filter(t => !dropped.includes(t)), dropped });
 }
 
 /* Screens ------------------------------------------------------------------ */
@@ -50,13 +59,14 @@ function sceneView(r) {
   if (r.phase === 'meet') {
     const [a, q] = [sideOf(scene, 'A'), sideOf(scene, 'Q')], card = (s, lang) => `<div>${face(s.art)}<b>The ${s.name}</b><span class="${lang}">${lang === 'es' ? 'In Spanish' : 'In English'}</span><p>${s.hint}</p></div>`, ready = show.tape.sound || show.tape.state === 'failed';
     return `<p class="count">${esc(scene.place)}</p><h1>${esc(scene.title)}</h1><div class="space sides">${card(a, 'es')}${card(q, 'en')}</div>
-    <p>You hear both sides through your translator, and they only hear you. Carry a whole line and trust grows. Lose or change something, even an insult, and it drops.</p>
+    ${choices('trial', [['', 'Talks'], ['1', 'Butterfly trial']], r.trial ? '1' : '')}
+    <p>${r.trial ? 'The harder one. The court believes whatever you say, and nobody warns you when something is lost. One word can turn the verdict. As on the exam, you get two repeats in all.' : 'You hear both sides through your translator, and they only hear you. Carry a whole line and trust grows. Lose or change something, even an insult, and it drops.'}</p>
     <p class="note">You’ll practise consecutive, both ways, with ${termsOf(scene).slice(0, 4).map(t => `<b>${esc(t.en)}</b>`).join(', ')} and more.</p>
-    <div class="foot">${show.tape.state === 'failed' ? '<p>The voices didn’t download, so your phone’s own voice will read. It needs silent mode off.</p>' : ''}${ready ? `<div class="two">${button('contact', 'Meet others', 'plain')}${button('begin', 'Let them in', 'main')}</div>` : '<p role="status">Getting their voices. It’s 2 MB, and only this once.</p>'}</div>`;
+    <div class="foot">${show.tape.state === 'failed' ? '<p>The voices didn’t download, so your phone’s own voice will read. It needs silent mode off.</p>' : ''}${ready ? `<div class="two">${button('contact', 'Meet others', 'plain')}${button('begin', r.trial ? 'Open the trial' : 'Let them in', 'main')}</div>` : '<p role="status">Getting their voices. It’s 2 MB, and only this once.</p>'}</div>`;
   }
-  const top = `<p class="count">Line ${r.at + 1} of ${r.lines.length}. The ${side.name}, in ${from === 'en' ? 'English' : 'Spanish'}.</p>`;
-  if (r.phase === 'hear') return `${top}${meter(show, r.level)}<div class="card hear space">
-      ${button('play', `${face(side.art)}<span>${r.heard ? 'Play it again' : 'Play the line'}</span>`, `play who ${from}`)}
+  const top = `<p class="count">Line ${r.at + 1}${r.trial ? '' : ` of ${r.lines.length}`}. The ${side.name}, in ${from === 'en' ? 'English' : 'Spanish'}.</p>`;
+  if (r.phase === 'hear') return `${top}${r.trial ? '' : meter(show, r.level)}<div class="card hear space">
+      ${button('play', `${face(side.art)}<span>${!r.heard ? 'Play the line' : !r.trial ? 'Play it again' : r.repeats < 2 ? `Repeat, ${2 - r.repeats} left` : 'No repeats left'}</span>`, `play who ${from}`, r.heard && r.trial && r.repeats >= 2 ? 'no' : '')}
       <p class="big">Interpret it into ${from === 'en' ? 'Spanish' : 'English'} for the ${other.name}.</p>
       ${r.heard && !Recorder.live ? voiceAnswer(r) : ''}
       ${r.heard && Recorder.works && !S.noMic && !Listen.live && !r.consent && !r.dictate ? button('record', Recorder.live ? 'Stop recording' : 'Record it to listen back', Recorder.live ? 'small live' : 'small') : ''}
@@ -71,8 +81,9 @@ function sceneView(r) {
 
 const ENDINGS = [[1, 'The treaty is signed.'], [.8, 'They shake hands, or whatever those are.'], [.5, 'The peace holds, for now.'], [.05, 'They leave politely. Nobody signs.'], [0, 'The talks broke off.']];
 function sceneEnd(x) {
+  if (x.trial) return trialEnd(x);
   const scene = SCENES.find(s => s.id === x.n), show = SHOWS[scene.kind], s = scoreRun(x), worst = lostByKind([x]).filter(k => k.lost).sort((a, b) => b.lost - a.lost)[0];
-  const best = Math.max(0, ...scenePlays(docs(), scene.kind).slice(0, -1).filter(p => p.n === x.n).map(p => p.level));
+  const best = Math.max(0, ...scenePlays(docs(), scene.kind).slice(0, -1).filter(p => p.n === x.n).map(p => p.level || 0));
   return `<h1>${ENDINGS.find(([at]) => x.level / show.full >= at)[1]}</h1>${meter(show, x.level)}
   <p>You carried ${s.of - s.lost} of ${s.of} details.${best ? ` Your best here was ${best} of ${show.full} for trust.` : ''}${worst ? ` ${KINDS[worst.kind].name} were hardest: ${worst.lost} of ${worst.of} lost. ${KINDS[worst.kind].tip}` : ' Nothing was lost.'}</p>
   ${x.dropped.length ? `<h3>Court words to win back</h3>${termList([...new Set(x.dropped)])}<p class="after">They join your daily cards.</p>` : ''}
@@ -80,8 +91,22 @@ function sceneEnd(x) {
   <div class="foot"><p class="count">Counted from your own marks. It isn’t an exam score.</p><div class="two">${button('leave', 'Finish', 'plain')}${button(scene.kind, show.next, 'main')}</div></div>`;
 }
 
-function sceneStats(all) {
-  return Object.entries(SHOWS).map(([kind, show]) => { const plays = scenePlays(all, kind); return plays.length ? `<h2>${show.name}</h2><p>Details carried each time.</p><ul class="rows">${plays.slice(-7).map(x => { const s = scoreRun(x); return `<li><b>${short(x.day)}</b><span>${show.meter} ${x.level}</span>${bar([[s.of - s.lost, 'a']], s.of)}<i>${s.of - s.lost} of ${s.of}</i></li>`; }).join('')}</ul>` : ''; }).join('');
+const spot = (parts, k) => parts.map(p => p.k === k ? `<b class="lost">${esc(p.text)}</b>` : esc(p.text)).join('');
+function trialEnd(x) {
+  const scene = scriptOf(x.n), s = scoreRun(x), wrong = scene.branches[x.turned], more = scene.branches.filter((b, n) => n !== x.turned && x.lines[b.at]?.includes(b.k)), line = wrong && lineOf(x.n, wrong.at); let k = 0;
+  return `<h1>${wrong ? 'The wrong verdict.' : 'The right verdict.'}</h1><p class="big verdict">${esc(wrong ? wrong.verdict : scene.verdict)}</p>
+  ${wrong ? `<h3>The word that turned it</h3><div class="said"><p lang="${line.who === 'Q' ? 'en' : 'es'}">${spot(segments(line.text).map(p => p.kind ? { ...p, k: k++ } : p), wrong.k)}</p><p lang="${line.who === 'Q' ? 'es' : 'en'}">${spot(answerParts(line.answer), wrong.k)}</p></div>
+    <p>Without it, the court believed that ${esc(wrong.belief)}. ${more.length ? `And ${plural(more.length, 'other loss', 'other losses')} would have turned it too.` : ''} With every word in place: ${lower(esc(scene.verdict))}</p>${button('rewind', 'Go back to that word', 'plain wide', `${x.n}:${wrong.at}`)}`
+    : `<p>You carried every word that could have turned it.${s.lost ? ` ${plural(s.lost, 'smaller detail')} got lost on the way.` : ''}</p>`}
+  <p>In all, you carried ${s.of - s.lost} of ${s.of} details.</p>
+  ${x.dropped.length ? `<h3>Court words to win back</h3>${termList(x.dropped)}<p class="after">They join your daily cards.</p>` : ''}
+  <div class="foot"><p class="count">Counted from your own marks. It isn’t an exam score.</p><div class="two">${button('leave', 'Finish', 'plain')}${button(scene.kind, 'Another trial', 'main')}</div></div>`;
 }
 
-const sceneActs = { contact: () => openScene('contact'), begin() { S.run.phase = 'hear'; go({}); play(); }, takeit: takeIt, sceneon: sceneOn };
+function sceneStats(all) {
+  return Object.entries(SHOWS).map(([kind, show]) => { const plays = scenePlays(all, kind); return plays.length ? `<h2>${show.name}</h2><p>Details carried each time.</p><ul class="rows">${plays.slice(-7).map(x => { const s = scoreRun(x); return `<li><b>${short(x.day)}</b><span>${x.trial ? x.turned == null ? 'Right' : 'Turned' : `${show.meter} ${x.level}`}</span>${bar([[s.of - s.lost, 'a']], s.of)}<i>${s.of - s.lost} of ${s.of}</i></li>`; }).join('')}</ul>` : ''; }).join('');
+}
+
+const sceneActs = { contact: () => openScene('contact'), begin() { S.run.phase = 'hear'; go({}); play(); }, takeit: takeIt, sceneon: sceneOn,
+  trial(v) { S.trial = S.run.trial = !!v; keep(); draw(); },
+  rewind(to) { const [id, at] = to.split(':'); openScene(scriptOf(id).kind, id); S.run.lines = S.run.lines.slice(+at); draw(); } };
