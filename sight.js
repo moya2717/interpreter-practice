@@ -40,7 +40,7 @@ async function doneSight() {
 function speakUp() {
   const r = S.run, before = r.speech, whole = text => `${before} ${text || ''}`.trim(); if (partOf(r) === 'read') { r.aloud = Date.now(); scrollTo(0, 0); }
   const ended = () => { if (S.run !== r) return; keep(); r.leaving ? (r.phase = 'mark', settle(r)) : turnFoot(); };
-  Listen.start(wants(r), { limit: 2 * SIGHT * 1000, changed() { r.fresh = Date.now(); turnFoot(); }, hear(text) { r.speech = whole(text); r.fresh = Date.now(); light(r); }, done([text]) { r.speech = whole(text); ended(); }, fail: ended }); turnFoot(); light(r);
+  Listen.start(wants(r), { limit: 2 * SIGHT * 1000, changed() { r.fresh = Date.now(); turnFoot(); }, hear(text) { r.speech = whole(text); r.fresh = Date.now(); light(r); showLive(r.speech); }, done([text]) { r.speech = whole(text); ended(); }, fail: ended }); turnFoot(); light(r);
 }
 const hushed = r => Listen.quiet || Date.now() - r.fresh > 8000, wordsIn = r => r.speech ? r.speech.split(' ').length : 0;
 function earOf(r) { // what the sign says, and how it looks
@@ -107,7 +107,7 @@ function checkView(r, { rows, lang, lead, finish }) {
 const PART = { read: ['Read it to yourself', 'to read'], aloud: ['Now interpret it aloud', 'left'], over: ['Time’s up. Finish your sentence.', 'left'] };
 function sightFoot(r) {
   const part = partOf(r), [now, left] = PART[part], off = S.noMic || !Recorder.works ? 'Not recording. Your phone didn’t let this app use the microphone. To try again, close the app fully and open it.' : r.way === 'on' || !r.way && Local.get('sight') !== 'quiet' ? 'Not recording, because the app was reopened.' : 'Microphone off, as you chose.';
-  const ear = voiced(r) && earOf(r), sign = ear ? `<div class="mic" data-state="${ear[0]}"><p data-ear>${ear[1]}</p></div>` : part === 'read' ? micSign(off, 'Microphone on. Say a word and watch the bar move.') : micSign(off), finish = kind => button('sightdone', 'I finished', kind);
+  const ear = voiced(r) && earOf(r), sign = ear ? `<div class="mic" data-state="${ear[0]}"><p data-ear>${ear[1]}</p></div>${part === 'read' ? '' : liveBox(wants(r), r.speech)}` : part === 'read' ? micSign(off, 'Microphone on. Say a word and watch the bar move.') : micSign(off), finish = kind => button('sightdone', 'I finished', kind);
   const go = !ear ? part === 'read' ? button('sightaloud', 'Start interpreting now', 'plain') : finish('main') : part === 'read' ? button('sightspeak', 'Start interpreting now', 'plain') : Listen.live ? `${finish('main')}${ear[0] === 'quiet' ? button('sightspeak', 'Start the microphone again', 'quiet') : ''}` : r.speech || part === 'over' ? `<div class="two">${finish('plain')}${button('sightspeak', 'Go on speaking', 'main')}</div>` : button('sightspeak', 'Tap and start speaking', 'main');
   return `<div class="foot held" data-part="${part}" data-now="${footNow(r)}"><p class="stage"><b>${now}</b><span><b data-left>${leftIn(r)}</b> ${left}</span></p>${sign}${r.way === 'test' ? '' : '<p data-stuck>Tap any phrase you’re stuck on.</p>'}${go}</div>`;
 }
@@ -115,7 +115,7 @@ const timesOf = x => clock(x.used) + (x.spoke == null ? '' : `: ${clock(x.used -
 const recordingNote = () => !Recorder.url ? '<p class="note">There’s no recording of this round.</p>' : `<h3>Your recording</h3>${Recorder.sound === 0 ? '<p class="note">No sound came in, so there’s nothing to hear in it.</p>' : ''}`;
 function sightEnd(x) {
   const paper = scriptOf(x.n), s = scoreRun(x);
-  return `${counterLast(x)}${says(S.run, 80)}<h1>You kept ${s.of - s.lost} of ${s.of} details.</h1><p>${esc(paper.title)}, into ${intoOf(paper)}, in ${timesOf(x)}.${x.used > SIGHT ? ' That’s over the six minutes, so let go of a phrase sooner when you’re stuck.' : ''}${x.helped ? ` I gave you ${plural(x.helped, 'phrase')}.` : ''}</p>${workOn(worstOf(x))}
+  return `${counterLast(x)}${says(S.run, 80)}${keptOf(s, S.run.checks)}<p>${esc(paper.title)}, into ${intoOf(paper)}, in ${timesOf(x)}.${x.used > SIGHT ? ' That’s over the six minutes, so let go of a phrase sooner when you’re stuck.' : ''}${x.helped ? ` I gave you ${plural(x.helped, 'phrase')}.` : ''}</p>${workOn(worstOf(x))}
   ${x.delivery ? `<h3>Your delivery</h3><p>${deliveryText(x.delivery)}</p>` : ''}${wonBack(x)}
   ${endFoot(button('sight', 'Another document', 'main'))}`;
 }
