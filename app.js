@@ -198,9 +198,9 @@ function markAnswer() {
   const r = S.run, again = !r.check; r.check = false; r.fixing = null; r.fixes = Misheard.add(r.raw, r.said, Listen.tongue(wants(r)), again ? r.fixes : 0);
   const kept = { said: r.said, raw: r.raw, ear: Listen.tongue(wants(r)), how: Listen.how };
   if (r.kind === 'terms') { const c = r.cards[r.at]; r.match = cardMatchAll(c, r.guesses, wants(r)); r.phase = 'show'; Answers.add({ ...kept, card: `${c.en} / ${c.es}`, match: r.match === false ? 'no match' : r.match === true ? 'match' : r.match }); return go({}); }
-  const i = r.lines[r.at], t = target(r, r.now), { marks, extra, spot, swaps } = judgeAll(r.guesses, t.parts, t.lang, details(r.now.n, i).map(d => d.term), !again || r.sure), before = again && r.marked || {}, missed = new Set(again ? r.missed[i] : []);
+  const i = r.lines[r.at], t = target(r, r.now), { marks, extra, spot, swaps } = judgeAll(r.guesses, t.parts, t.lang, details(r.now.n, i).map(d => d.term), !again || r.sure), close = countClose(r.said, r.now.n, i, t.lang, marks), before = again && r.marked || {}, missed = new Set(again ? r.missed[i] : []);
   for (const k in marks) if (marks[k] !== before[k]) marks[k] === 'lost' ? missed.add(+k) : missed.delete(+k); // a fix changes only the marks it touches, not the ones you set
-  Object.assign(r, { marked: marks, spot, swaps, sure: true, unsure: Object.keys(marks).filter(k => marks[k] === 'unsure').map(Number), extra, phase: 'mark' }); r.missed[i] = [...missed]; (r.wrong ||= {})[i] = wrongFacts(r.said, lineOf(r.now.n, i), t.lang); sayLine(r, r.now.n, i, r.said); if (again && Answers.last()) Answers.list.pop(); Answers.add({ ...kept, n: r.now.n, i, marks: { ...marks } });
+  Object.assign(r, { marked: marks, spot, swaps, close, sure: true, unsure: Object.keys(marks).filter(k => marks[k] === 'unsure').map(Number), extra, phase: 'mark' }); r.missed[i] = [...missed]; (r.wrong ||= {})[i] = wrongFacts(r.said, lineOf(r.now.n, i), t.lang); sayLine(r, r.now.n, i, r.said); if (again && Answers.last()) Answers.list.pop(); Answers.add({ ...kept, n: r.now.n, i, marks: { ...marks } });
   again ? (draw(), keep()) : go({});
 }
 function answer() {

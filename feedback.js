@@ -64,6 +64,7 @@ function feedback(r, parts, lang) {
   const i = r.lines[r.at], own = details(r.now.n, i), all = parts.filter(p => p.versions).map(p => ({ ...p, text: bare(p.text) })), found = exact(r.said, parts, lang), maybe = likely(r.said, parts, lang, r.marked || {}, own.map(d => d.term)), also = [], others = []; let beside = '';
   const rows = all.map(p => {
     const state = stateOf(r, p.k), x = found[p.k], from = own[p.k]?.text, key = own[p.k]?.term, swap = r.swaps?.[p.k], wrong = WORDS[key] && mixUp(key, x.mine, lang), yours = r.marked[p.k] === 'heard', heardAs = !swap && maybe.find(m => m.k === p.k);
+    if (state === 'heard' && r.close?.[p.k]) return detailRow({ p, x, state, lang, key, from, why: countedFor(r.close[p.k], lang), ask: button('lostit', 'I missed it', 'small', p.k) });
     if (state === 'heard') { if (yours && !x.shared) also.push(rightRow(p, x, from, lang)); const ways = waysToSay(p, lang, from); if (ways) others.push(`<p>${quoted(p.text, lang)}</p>${ways}`); return ''; }
     const why = swap && !x.right.some(([, s]) => s === 'off') ? `You said ${quoted(swap[0], lang)}, and the line has ${quoted(swap[1], lang)}.` : wrong ? `${quoted(wrong[0].split(',')[0], lang)}: ${esc(wrong[1])}.` : yours ? 'You marked this one.' : heardAs ? didYouSay(heardAs, lang) : !x.mine ? 'I didn’t hear this one.' : x.shared ? x.mine === beside ? '' : `Around here you said ${quoted(beside = x.mine, lang)}.` : state === 'unsure' ? maybePhone(x, lang) || 'I’m not sure it’s right.' : '';
     const ask = (heardAs ? button('likely', 'Yes, I said that', 'small', p.k) : '') + (state === 'unsure' ? button('means', 'I had it right', 'small', p.k) + button('lostit', 'I missed it', 'small', p.k) : x.mine && !yours && !x.shared && !swap && !wrong && !firm(p, lang) ? button('means', 'Mine means the same', 'small', p.k) : '');
@@ -128,7 +129,7 @@ const feedbackActs = {
     r.said = [...words.slice(0, from), meant + end, ...words.slice(to)].join(' '); r.guesses = [r.said]; const y = scrollY; markAnswer(); scrollTo(0, y);
   },
   factok(at) { const r = S.run; r.wrong[r.lines[r.at]].splice(at, 1); redraw(); },
-  lostit(k) { const r = S.run, i = r.lines[r.at]; r.missed[i] = [...new Set([...r.missed[i] || [], +k])]; r.unsure = r.unsure.filter(x => x !== +k); Answers.mine(r.missed[i]); redraw(); },
+  lostit(k) { const r = S.run, i = r.lines[r.at]; r.missed[i] = [...new Set([...r.missed[i] || [], +k])]; r.unsure = r.unsure.filter(x => x !== +k); if (r.close?.[k]) r.marked[k] = 'lost'; Answers.mine(r.missed[i]); redraw(); },
   wrongmark() { const a = Answers.last(); a.flag = !a.flag; Answers.keep(); redraw(); say(a.flag ? 'Saved with this line. Copy it from Progress when you like.' : 'Taken off.'); },
   reportcopy(_, el) { navigator.clipboard.writeText(Answers.copy()).then(() => el.textContent = 'Copied. Paste it to Claude.', () => el.textContent = 'Copying isn’t allowed here'); },
 };
