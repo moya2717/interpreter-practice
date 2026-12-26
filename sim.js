@@ -27,10 +27,12 @@ async function startSim() {
   const r = S.run, set = simSet(), parts = partsOf(set.case), how = set.easy ? 'easy' : set.how; Sim.byPhone = byPhone(set.case); if (!set.easy && !Sim.byPhone && !Court.sound) return Court.load();
   Awake.hold(); Voice.hush(); Listen.cancel(); if (r.phase === 'talk' || how !== 'recording') Recorder.drop();
   if (['talk', 'ready'].includes(r.phase)) keepPart(r); // starting over keeps what you did first
+  const mini = how === 'recording' && !!Mini.set;
   if (how === 'recording' && !Recorder.live) { // first the microphone, while any sound is yours, and the speech at your next tap
     try { await Recorder.startBest(set.mic); } catch { S.sim = { ...set, how: 'taps' }; say('Your phone didn’t let this app use the microphone, so I went back to taps.'); }
     r.phase = 'setup'; return go({});
   }
+  if (mini) { const round = Mini.begin(); r.mini = round.name; Recorder.how = { audioBitsPerSecond: 64000 }; Recorder.piece = data => Mini.piece(round, data); Recorder.turn(); } else delete r.mini; // a fresh recording from here on, so the try before the speech isn't in it
   Object.assign(r, { ids: (parts[set.part] ? [parts[set.part]] : parts).map(p => p.id), pace: set.pace, how, words: set.easy || set.words, lag: {}, missed: {}, felt: '', cue: 0, upto: null, checks: null, heard: null, speech: '', when: [], t: 0, fresh: Date.now() }); delete r.wrong; delete r.log;
   r.hidden = r.ids.flatMap(id => hiding()(id));
   Object.assign(Sim, { score: score(r), over: 0, offset: null, begun: 0 });
@@ -44,6 +46,7 @@ async function startSim() {
 async function simDone() {
   const r = S.run; Sim.over = 0; r.phase = 'wait'; draw(); if (Listen.live) { Listen.stop(); await Sim.written; if (S.run !== r) return; } Voice.hush(); Awake.let(); await Recorder.stop(); draw();
   r.phase = r.how === 'off' ? 'felt' : 'mark'; if (r.how === 'easy') compare(r);
+  if (Mini.find(r.mini)) { handOver(r); return S.run === r && go({}); }
   if (r.how === 'recording') try { // read it at once, so any second of it can be played back exactly
     await Recorder.read(); r.phase = 'listen'; r.at = 0;
   } catch { say('I couldn’t read the recording, so there’s no décalage this time.'); }
@@ -61,6 +64,7 @@ function simLeaves(r) { // closing it in the middle first shows the part you did
 }
 function simSoFar(r) { // what a round left in the middle leaves behind, one entry for each speech
   if (!r.ids || !['talk', 'ready', 'felt', 'mark'].includes(r.phase)) return [];
+  const round = Mini.find(r.mini); if (round) { if (round.whole) return []; r.t = (r.t || 0) - PIECE / 1000 * Sim.score.rate; r.upto = reached(r); if (r.upto) handOver(r); else Mini.forget(round); return []; } // the last piece may not be in yet. Your mini PC writes the rest, so there's nothing to mark now
   if (['talk', 'ready'].includes(r.phase)) { Sim.score = score({ ...r, upto: null }); r.upto = reached(r); Sim.score = score(r); if (r.how === 'easy') compare(r); }
   const s = Sim.score ||= score(r); return r.ids.flatMap(id => { const rows = s.lines.map((l, row) => ({ id: l.id, i: l.i, row })).filter(x => x.id === id), own = linesHeard(r, rows), lag = lagIn(r, id); return Object.keys(own.lines).length || lag.some(([, x]) => x != null) ? [{ t: 'script', n: id, mode: 'sim', pick: 'sim', ...own, pace: r.pace, how: r.how, lag }] : []; });
 }
@@ -88,6 +92,36 @@ function compare(r) { // at the end: your words against the speech, and how long
   cues.forEach((c, n) => { const at = r.when[place.findIndex(p => p >= heard[list.findIndex(p => p.row === c.n && p.k === c.k)])], back = (at - c.at) / rate; if (back >= 0 && back < SLOW) r.lag[n] = half(back); });
   const all = sorted(r.speech, lines.map((l, row) => ({ n: l.id, i: l.i, row })), list, 'es'); all.forEach(h => sayLine(r, h.n, h.i, h.kept)); r.heard = all.slice(0, done.length); r.checks = unheard(r.heard);
 }
+
+/* Hard mode: your mini PC writes down your words --------------------------- */
+
+// The round goes to your mini PC with all it needs to be checked later, so you can go on to the next one.
+function handOver(r) {
+  const round = Mini.find(r.mini), run = JSON.parse(JSON.stringify({ ...r, phase: 'mark' })); delete run.mini; r.sec = 0; r.phase = 'sent'; keep();
+  return Mini.end(round, { run, offset: Sim.offset || 0, at: Date.now() });
+}
+function openWords({ name, about: { run, offset }, words }) { // the seconds in the recording become seconds of the speech, as when you tap
+  const round = Mini.find(name), r = { ...run, by: 'mini', speech: words.map(w => w[0]).join(' '), when: [] }; Sim.score = score(r); r.when = words.flatMap(([text, end]) => text.split(' ').map(() => (end - offset) * Sim.score.rate));
+  compare(r); Mini.forget(round); go({ run: r });
+}
+Mini.written = round => {
+  const r = S.run; if (r && isSim(r) && r.phase === 'sent' && r.mini === round.name) return openWords(round);
+  if (r && isSim(r) && ['setup', 'ready'].includes(r.phase) && !typing()) draw(); if (r?.phase !== 'talk') say(`Your words from ${caseOf(round)} are in. You’ll find them in Simultaneous.`);
+};
+Mini.changed = () => { if (S.run && isSim(S.run) && S.run.phase === 'sent') draw(); };
+const caseOf = ({ about: { run } }) => scriptOf(run.ids[0])?.case || 'your round';
+const FAR = { off: 'I can’t reach your mini PC right now. Your round is safe on this phone and goes there by itself once it answers. Check that the listener is running there, and that Tailscale is on and Mullvad off on this phone.', code: 'Your mini PC didn’t accept the code, so your round waits on this phone. Connect it again with the code it shows.' };
+function sentView(r) {
+  const round = Mini.find(r.mini); if (!round) return `<h1>This round isn’t waiting any more.</h1><p>You can mark it yourself.</p><div class="foot">${button('simself', 'Mark it myself', 'main')}</div>`;
+  const all = Math.round(Sim.score ? round.about.offset + Sim.score.length / Sim.score.rate : 0), got = round.upto ? `${clock(Math.min(round.upto, all || round.upto))}${all ? ` of ${clock(all)}` : ''} written so far.` : '';
+  return `<h1>${round.trouble ? 'That one didn’t work.' : 'Your mini PC is writing down your words.'}</h1><p>${round.trouble ? 'Your mini PC couldn’t write this round out. You can try again, or mark it yourself.' : Mini.away ? FAR[Mini.away] : `They’re checked here as soon as they’re in. ${got} You don’t have to wait: start your next round, and this one will be ready in Simultaneous.`}</p>${waitingRounds(r.mini)}
+    <div class="foot">${round.trouble ? button('simretry', 'Try again', 'main', round.name) : button('simnext', 'Next round', 'main')}${button('simself', 'Mark it myself', 'quiet')}</div>`;
+}
+// The rounds you went on from: ready to see, still being written, or gone wrong.
+const waitingRounds = except => { const all = Mini.rounds.filter(r => r.whole && r.name !== except); return all.length ? `<h3>Your other rounds</h3><ul class="log">${all.map(r => `<li><b>${clockAt(r.about.at)}</b><span>${esc(caseOf(r))}</span><i>${r.words ? button('simsee', 'See your words', 'small', r.name) : r.trouble ? button('simretry', 'Try again', 'small', r.name) : 'Being written'}</i></li>`).join('')}</ul>` : ''; };
+const clockAt = at => new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+const NOT_IN = { name: 'Type the computer’s name the way the listener shows it, with its dots.', code: 'That computer answered, but the code isn’t right.' };
+const miniForm = () => Mini.set ? `<p>${button('minileave', 'Disconnect my mini PC', 'quiet')}</p>` : `<details class="form" ${S.form['mini-name'] ? 'open' : ''}><summary>Let my mini PC write down my words</summary><p>Then hard rounds get the same feedback as easy ones. Type what the listener’s window shows. It stays on this phone.</p>${field('mini-name', 'Computer', 'autocapitalize="off" autocorrect="off" spellcheck="false"')}${field('mini-code', 'Code', 'autocapitalize="off" autocorrect="off" spellcheck="false"')}${button('miniconnect', 'Connect', 'plain')}</details>`;
 
 function simBeat() { // while the speech runs, only these pieces of the screen change
   const r = S.run; if (!r || !isSim(r) || r.phase !== 'talk' || !Sim.score) return;
@@ -147,7 +181,7 @@ function simNext(s) {
   if (share > .25 && at > 0) return [PACES[at - 1], 'You lost more than a quarter, so take the same case a little slower.'];
   if (often('behind')) return [s.pace, 'Stay at this speed, and let go of a word sooner when you’re stuck. Falling behind costs you the next sentence.'];
   if (often('close')) return [s.pace, 'Stay at this speed, and wait for the verb before you start. Too close, and English word order leaks into your Spanish.'];
-  if (share <= .1 && at < PACES.length - 1) return [PACES[at + 1], `By your marks you kept nine out of ten or more, so go up to ${PACES[at + 1]}.`];
+  if (share <= .1 && at < PACES.length - 1) return [PACES[at + 1], `${s.checked ? 'You' : 'By your marks you'} kept nine out of ten or more, so go up to ${PACES[at + 1]}.`];
   return [s.pace, 'Do the same case once more. The second time, the terms are ready before you need them.'];
 }
 
@@ -167,20 +201,21 @@ const HOW = {
   recording: ['My recording', 'Records you, after a quick check where you hear yourself back. Put headphones on first if you have them, because they keep the speaker’s voice out of it. Afterwards you tap where you hear yourself say each phrase. The recording stays on this phone and is gone when you close the round. The app doesn’t write down or check your words, so you mark it yourself.'],
   off: ['Off', 'Just interpret. At the end you say how it felt, and that isn’t a measurement. The microphone stays off.'],
 };
+const BY_MINI = 'Records you, after a quick check where you hear yourself back. Put headphones on first if you have them, because they keep the speaker’s voice out of it. The recording goes to your own mini PC while you speak, and nowhere else. It writes down your words, and then the recording is gone from both.';
 function simView(r) {
   const set = simSet(), parts = partsOf(set.case), chosen = parts[set.part] ? [parts[set.part]] : parts;
   if (r.phase === 'setup' && Recorder.live) return `<h1>Does it hear you?</h1><p>The speech hasn’t started, so any sound now is yours. Say a few words and watch the bar.</p>
     ${micSign('', 'Microphone on. Say a few words and watch the bar move.')}${button('simecho', 'Hear yourself back', 'small')}${micChoice()}
-    <p>Keep the phone within arm’s reach. Without headphones, some of the speech can get into the recording.</p><p>The app doesn’t check your words here. You listen back, and you mark what you lost.</p>
+    <p>Keep the phone within arm’s reach. Without headphones, some of the speech can get into the recording.</p><p>${Mini.set ? 'Your mini PC writes down your words during the speech, and they’re checked here at the end.' : 'The app doesn’t check your words here. You listen back, and you mark what you lost.'}</p>
     <div class="foot">${button('simstart', 'Start the speech', 'main')}${button('simback', 'Back', 'quiet')}</div>`;
   if (r.phase === 'setup' || r.phase === 'ready') {
     const mins = chosen.reduce((n, p) => n + p.cuts.reduce((m, c) => m + secs(c), 0) * p.wpm, 0) / set.pace / 60, past = simRounds(docs());
-    return `${boothScene(r)}<h1>Pick your case</h1>${r.phase === 'ready' ? '<p class="note">The speech stopped, so this round starts over.</p>' : ''}
-    <div class="stack cases">${caseNames().map(c => { const last = past.filter(p => p.case === c).pop(); return `<button data-do="simcase" data-arg="${esc(c)}" aria-pressed="${c === set.case}"><b>${esc(c)}</b><span>${last ? `Last time you kept ${last.of - last.lost} of ${last.of} by your marks, at ${last.pace}.` : partsOf(c).map((p, i) => i ? lower(p.part) : p.part).join(', then ')}</span></button>`; }).join('')}</div>
-    ${Listen.Api ? `<h3>Mode</h3>${choices('simeasy', [['1', 'Easy, read the speaker'], ['', 'Hard, hear the speaker']], set.easy ? '1' : '')}<p>${set.easy ? 'The speaker’s words run across the screen at the speed you pick, without sound, and yours show up below as you speak. At the end I check them against the speech. An iPhone may send the sound to Apple to turn it into words.' : 'You hear the speaker, as on the exam. The app can record you, but it doesn’t write down or check your words here, because an iPhone stops hearing them once the speaker’s voice plays. You listen back, and you mark it.'}</p>` : ''}
+    return `${boothScene(r)}<h1>Pick your case</h1>${r.phase === 'ready' ? '<p class="note">The speech stopped, so this round starts over.</p>' : ''}${waitingRounds()}
+    <div class="stack cases">${caseNames().map(c => { const last = past.filter(p => p.case === c).pop(); return `<button data-do="simcase" data-arg="${esc(c)}" aria-pressed="${c === set.case}"><b>${esc(c)}</b><span>${last ? `Last time you kept ${last.of - last.lost} of ${last.of}${last.checked ? '' : ' by your marks'}, at ${last.pace}.` : partsOf(c).map((p, i) => i ? lower(p.part) : p.part).join(', then ')}</span></button>`; }).join('')}</div>
+    ${Listen.Api ? `<h3>Mode</h3>${choices('simeasy', [['1', 'Easy, read the speaker'], ['', 'Hard, hear the speaker']], set.easy ? '1' : '')}<p>${set.easy ? 'The speaker’s words run across the screen at the speed you pick, without sound, and yours show up below as you speak. At the end I check them against the speech. An iPhone may send the sound to Apple to turn it into words.' : Mini.set ? 'You hear the speaker, as on the exam. Pick My recording, and your mini PC writes down your words, so I can check them at the end.' : 'You hear the speaker, as on the exam. The app can record you, but it doesn’t write down or check your words here, because an iPhone stops hearing them once the speaker’s voice plays. You listen back, and you mark it.'}</p>` : ''}
     ${byPhone(set.case) ? `<p class="note">${caseNote(parts[0])}</p>` : `<h3>Speech</h3>${choices('simpart', [...parts.map((p, i) => [i, p.part]), [2, 'Both, exam length']], set.part)}`}
     <h3>Speed, in words a minute</h3>${choices('simpace', PACES.map(p => [p, p]), set.pace)}<p>${mins < 1.6 ? 'About a minute and a half' : `About ${half(mins)} minutes`}. Your plan aims for about 120, the exam’s speed.</p>
-    ${set.easy ? '' : `<h3>Microphone and décalage</h3>${choices('simhow', Object.entries(HOW).filter(([k]) => k !== 'recording' || Recorder.works && !byPhone(set.case)).map(([k, [name]]) => [k, name]), set.how)}<p>${HOW[set.how][1]}</p>
+    ${set.easy ? '' : `<h3>Microphone and décalage</h3>${choices('simhow', Object.entries(HOW).filter(([k]) => k !== 'recording' || Recorder.works && !byPhone(set.case)).map(([k, [name]]) => [k, name]), set.how)}<p>${set.how === 'recording' && Mini.set ? BY_MINI : HOW[set.how][1]}</p>${Recorder.works && !byPhone(set.case) ? miniForm() : ''}
     <h3>Show the words</h3>${choices('simwords', [['', 'No, like the exam'], ['1', 'Yes, to learn']], set.words ? '1' : '')}<p>${set.words ? 'You’ll see the speech as it’s spoken. The bold words were said 2 to 6 seconds ago, so your voice should be right there.' : 'You only listen, as on the exam.'}</p>`}
     <div class="foot">${set.easy ? button('simstart', 'Turn on the microphone and start', 'main') : byPhone(set.case) ? `<p>Your phone’s own voice reads this one, so turn silent mode off. Its speed is close to what you pick, not exact.</p>${button('simstart', 'Start', 'main')}` : Court.sound ? `<p>${set.how === 'recording' ? 'First we check that it hears you. Then the speech starts.' : 'The microphone stays off this round.'}</p>${button('simstart', set.how === 'recording' ? 'Turn on the microphone' : 'Start', 'main')}` : Court.state === 'failed' ? `<p>The speeches didn’t download. Check your signal.</p>${button('simload', 'Try again', 'main')}` : '<p role="status">Getting the speeches. It’s 6 MB, and only this once.</p>'}</div>`;
   }
@@ -188,6 +223,7 @@ function simView(r) {
   if (r.phase === 'talk') return `${top}<div class="bar"><i class="a" data-bar style="width:0"></i></div><p class="count" data-left></p>
     <div class="card court">${r.words ? '' : boothScene(r)}<p class="big">Interpret into Spanish, right behind.</p>${r.words ? '<p class="caption" data-words></p>' : ''}${r.how === 'easy' ? `<div class="mic" data-state="${earOfSim(r)[0]}"><p data-ear>${earOfSim(r)[1]}</p></div>${liveBox('es', r.speech)}<button class="small" data-do="simlisten" hidden>Start the microphone again</button>` : micSign('Microphone off. Nothing is recorded this round.')}</div>
     <div class="foot held">${r.how === 'taps' ? '<button class="cue" data-do="simsaid" data-cue data-arg="">Next phrase coming</button>' : ''}<div class="two">${button('simstart', 'Start over', 'quiet')}${button('simstop', 'End here and save', 'quiet')}</div></div>`;
+  if (r.phase === 'sent') return `${top}${sentView(r)}`;
   if (r.phase === 'wait') return `${top}<div class="card"><p class="big">${r.how === 'easy' ? 'Getting your last words.' : 'Getting your recording ready.'}</p></div>`;
   if (r.phase === 'listen') { const c = Sim.score.cues[r.at]; return `<p class="count">Your décalage, phrase ${r.at + 1} of ${Sim.score.cues.length}</p><div class="card"><p class="big">Tap when you hear yourself finish saying it.</p><p><b>${esc(c.en)}</b><br><span lang="es" class="es">${esc(c.es)}</span></p>${button('simhear', 'Play from there', 'small')}</div>
     <div class="foot">${button('simthere', 'There', 'main tall', 1)}<div class="two">${button('simthere', 'I didn’t say it', 'plain', '')}${button('simskip', 'Skip the rest', 'plain')}</div></div>`; }
@@ -203,18 +239,19 @@ function simView(r) {
 const micChoice = () => { const now = Recorder.mic.label, more = Recorder.mics.length > 1; return now ? `<h3>Microphone</h3>${more ? `${choices('simmic', Recorder.mics.map(m => [m.label, m.label]), now)}<p>Your phone’s own usually sounds clearer than the one in Bluetooth headphones. Hear yourself with each, and keep the better one.</p>` : `<p>${esc(now)}</p>`}` : ''; };
 
 function followLead(r) { // how much of it your phone really caught
-  const { lines, rate } = Sim.score, end = lines.at(-1).at + secs(lines.at(-1).cut), last = r.when.at(-1); return `Your phone wrote ${plural(r.when.length, 'word')}.${end - last > SLOW * rate ? ` The last one came ${clock(last / rate)} into the speech, so it didn’t hear the rest, or you’d stopped.` : ''}`;
+  const { lines, rate } = Sim.score, end = lines.at(-1).at + secs(lines.at(-1).cut), last = r.when.at(-1); return `Your ${r.by === 'mini' ? 'mini PC' : 'phone'} wrote ${plural(r.when.length, 'word')}.${end - last > SLOW * rate ? ` The last one came ${clock(last / rate)} into the speech, so it didn’t hear the rest, or you’d stopped.` : ''}`;
 }
 
 function simEnd(xs) {
   const s = simSum(xs), [pace, why] = simNext(s), behind = s.near('behind'), fine = s.near('in'), pair = behind[1] >= 4 && fine[1] >= 4 ? ` Around the phrases where you fell behind, you lost ${behind[0]} of ${behind[1]} details. Where you were in range, ${fine[0]} of ${fine[1]}.` : '';
   return `${boothLast(s)}${keptOf(s, s.checked)}<p>${esc(s.case)}, at ${s.pace} words a minute${s.early ? ', up to where you stopped' : ''}.${s.checked || s.how === 'easy' ? '' : s.how === 'recording' ? ' The app recorded you and didn’t check your words, so this comes from your own marks.' : ' The app didn’t listen to you, so this comes from your own marks.'}</p>
   ${s.timed ? `<h3>Your décalage</h3><p>In range ${s.count('in')} of ${plural(s.timed, 'time')}${s.count('close') ? `, too close ${s.count('close')}` : ''}${s.count('behind') ? `, falling behind ${s.count('behind')}` : ''}${s.count('none') ? `. ${plural(s.count('none'), 'phrase')} not timed` : ''}.${pair}</p>${lagChart(s.lag)}
-    <details><summary>See each phrase</summary><ul class="log">${s.lag.map(l => `<li><b>${l.s == null ? '–' : `${l.s} s`}</b><span>${esc(l.en)}</span><i>${LAG[l.state]}</i></li>`).join('')}</ul></details><p class="count">${s.how === 'easy' ? 'Timed by when your phone wrote each phrase, so you were really a little closer.' : 'Timed by your taps, so read it to about half a second.'}</p>`
-  : s.felt ? `<p>It felt ${{ close: 'too close', in: 'comfortable', behind: 'like falling behind' }[s.felt]}. That’s your impression, not a measurement.</p>` : ['off', 'easy'].includes(s.how) ? '' : '<p>There were no taps, so there’s no décalage for this round.</p>'}
+    <details><summary>See each phrase</summary><ul class="log">${s.lag.map(l => `<li><b>${l.s == null ? '–' : `${l.s} s`}</b><span>${esc(l.en)}</span><i>${LAG[l.state]}</i></li>`).join('')}</ul></details><p class="count">${s.how === 'easy' ? 'Timed by when your phone wrote each phrase, so you were really a little closer.' : s.checked ? 'Timed by when you finished each phrase in your recording.' : 'Timed by your taps, so read it to about half a second.'}</p>`
+  : s.felt ? `<p>It felt ${{ close: 'too close', in: 'comfortable', behind: 'like falling behind' }[s.felt]}. That’s your impression, not a measurement.</p>` : ['off', 'easy'].includes(s.how) ? '' : `<p>${s.checked ? 'None of the timed phrases came through' : 'There were no taps'}, so there’s no décalage for this round.</p>`}
   <h3>Next</h3><p>${why}</p>
   ${s.how === 'easy' ? '<p class="count">Easy rounds stay out of your simultaneous records.</p>' : ''}
   ${wonBack(s)}
+  ${waitingRounds()}
   ${S.run.i == null ? endFoot(button('simagain', `Again at ${pace}`, 'main', pace)) : `<div class="foot">${OWN_MARKS}</div>`}`;
 }
 
@@ -227,6 +264,10 @@ const simActs = {
   simcase: c => setSim({ case: c }), simpart: n => setSim({ part: +n }), simpace: n => setSim({ pace: +n }), simhow: how => setSim({ how }), simwords: v => setSim({ words: !!v }),
   simsaid(n, el) { if (el.classList.contains('on')) { said(+n); el.classList.remove('on'); el.innerHTML = 'Got it'; } },
   simhear: hearCue, simthere: there, simskip() { Voice.hush(); S.run.phase = 'mark'; go({}); }, simfelt(k) { S.run.felt = k; S.run.phase = 'mark'; go({}); },
+  simnext() { simActs.sim(); }, simsee(name) { openWords(Mini.find(name)); }, simretry(name) { Mini.again(Mini.find(name)); draw(); },
+  simself() { const r = S.run, round = Mini.find(r.mini); if (round) { r.sec = round.about.run.sec; Mini.forget(round); } delete r.mini; r.phase = 'mark'; if (!Recorder.blob) return go({}); r.phase = 'wait'; draw(); Recorder.read().then(() => { r.phase = 'listen'; r.at = 0; }, () => { r.phase = 'mark'; }).then(() => S.run === r && go({})); },
+  async miniconnect() { say('Trying your mini PC…'); try { await Mini.connect(S.form['mini-name'] || '', S.form['mini-code'] || ''); delete S.form['mini-name']; delete S.form['mini-code']; go({}); say('Your mini PC is connected.'); } catch (e) { say(NOT_IN[e.message] || 'No answer from your mini PC. Check that the listener is running there, and that Tailscale is on and Mullvad off on this phone.'); } },
+  minileave() { Mini.leave(); draw(); say('Your mini PC is disconnected. Rounds that were waiting stay on this phone.'); },
   simline(n, el) { const l = Sim.score.lines[n], at = inRecording(l.at); Recorder.hear(at + 1, at + secs(l.cut) / Sim.score.rate + 5, { begun: () => Voice.light(el) }); },
   simfinish: simFinish, simagain(pace) { S.sim = { ...simSet(), pace: +pace }; simActs.sim(); },
 };

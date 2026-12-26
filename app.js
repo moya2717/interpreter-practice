@@ -649,6 +649,7 @@ if (S.run?.phase === 'listen') S.run.phase = 'mark'; // the recording is gone af
 S.run?.checks?.forEach(c => { c.n ??= S.run.now.n; c.row ??= c.i; }); // a paper left open in version 57 or before
 if (S.run?.how === 'follow') Object.assign(S.run, simTool()); // a round left open in the trial below
 if (S.run && isSim(S.run)) Court.load();
+Mini.open(); // rounds that were still waiting for your mini PC
 if (S.run?.kind === 'exam') reopenExam(S.run);
 if (S.run?.kind === 'lawyer') Lawyer.load();
 if (S.run && sceneOf(S.run)) tapeOf(sceneOf(S.run)).load();

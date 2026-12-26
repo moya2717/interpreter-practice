@@ -94,9 +94,9 @@ function wav(part, rate) {
 }
 
 const Recorder = {
-  works: !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder), url: null, blob: null, heard: null, check: null, live: false,
+  works: !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder), url: null, blob: null, heard: null, check: null, live: false, piece: null, // piece: who else gets the sound, a few seconds at a time
   async start(how, id) {
-    this.clear(); this.how = how;
+    this.clear(); this.how = how; this.piece = null;
     Mic.ready(); this.stream = await navigator.mediaDevices.getUserMedia({ audio: id ? { deviceId: { exact: id } } : true }); this.measure(this.stream); this.take(); this.live = true;
   },
   // Left to itself, an iPhone records with the microphone of your Bluetooth headphones, which sounds like a phone call and makes the speaker sound like one too. So this takes the phone's own,
@@ -108,11 +108,11 @@ const Recorder = {
     this.free(); try { await this.start(undefined, best.deviceId); } catch { await this.start(); }
   },
   take() { // one recording, on the microphone that's already open
-    const rec = this.rec = new MediaRecorder(this.stream, this.how), parts = [];
-    rec.ondataavailable = e => parts.push(e.data);
+    const rec = this.rec = new MediaRecorder(this.stream, this.how), parts = [], { piece } = this;
+    rec.ondataavailable = e => { parts.push(e.data); piece?.(e.data); };
     this.finished = new Promise(ok => rec.onstop = () => ok(new Blob(parts, { type: rec.mimeType })));
     rec.onstart = () => this.began = performance.now();
-    rec.start(); this.began = performance.now();
+    rec.start(...(piece ? [PIECE] : [])); this.began = performance.now();
   },
   end() { if (this.rec.state !== 'inactive') this.rec.stop(); return this.finished; }, // a call can have ended it already
   async stop() {
