@@ -95,9 +95,17 @@ function wav(part, rate) {
 
 const Recorder = {
   works: !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder), url: null, blob: null, heard: null, check: null, live: false,
-  async start(how) {
+  async start(how, id) {
     this.clear(); this.how = how;
-    Mic.ready(); this.stream = await navigator.mediaDevices.getUserMedia({ audio: true }); this.measure(this.stream); this.take(); this.live = true;
+    Mic.ready(); this.stream = await navigator.mediaDevices.getUserMedia({ audio: id ? { deviceId: { exact: id } } : true }); this.measure(this.stream); this.take(); this.live = true;
+  },
+  // Left to itself, an iPhone records with the microphone of your Bluetooth headphones, which sounds like a phone call and makes the speaker sound like one too. So this takes the phone's own,
+  // or the one you picked. The phone names its microphones only once one is open. If the other one won't open, the first one stays.
+  mics: [],
+  async startBest(name) {
+    await this.start(); try { this.mics = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput' && d.label); } catch { this.mics = []; }
+    const best = this.mics.find(m => m.label === name) || this.mics.find(m => /iphone|ipad/i.test(m.label)); if (!best || best.label === this.mic.label) return;
+    this.free(); try { await this.start(undefined, best.deviceId); } catch { await this.start(); }
   },
   take() { // one recording, on the microphone that's already open
     const rec = this.rec = new MediaRecorder(this.stream, this.how), parts = [];

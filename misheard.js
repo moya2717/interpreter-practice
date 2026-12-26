@@ -12,6 +12,8 @@ const Misheard = {
     this.pairs ||= new Set(this.list.flatMap(m => { const l = m.lang.slice(0, 2); return tokens(m.heard, l).length === 1 ? tokens(m.meant, l).map(w => `${l} ${tokens(m.heard, l)[0]} ${w}`) : []; }));
     return this.pairs.has(`${lang} ${heard} ${meant}`);
   },
+  // The same words with the swaps you've fixed before put right.
+  fixed(text, lang) { const mine = this.list.filter(m => m.meant && m.lang.startsWith(lang)); return text.split(' ').map(w => mine.findLast(m => m.heard.toLowerCase() === w.toLowerCase())?.meant || w).join(' '); },
   text() { return this.list.map(m => `${m.day}, ${EARS[m.lang] || 'English'}: heard “${m.heard}”, I said “${m.meant || '(nothing)'}”, in “${m.line}”`).join('\n'); },
 };
 // The stretches where two texts differ, with the words they share left out.

@@ -518,7 +518,7 @@ const acts = {
   },
   lost(arg, el) {
     const [n, k, id, i] = arg.split(':'), m = S.run.missed[n] ||= [], { who, answer } = lineOf(id, i); toggle(m, +k, el);
-    el.closest('.said').querySelector('[data-help]').innerHTML = lineHelp(id, i, answerParts(answer), m, who === 'Q' ? 'es' : 'en'); if (S.run.kind !== 'exam') $('.foot .main').textContent = isSight(S.run) ? sightNext(S.run) : 'See how it went';
+    el.closest('.said').querySelector('[data-help]').innerHTML = lineHelp(id, i, answerParts(answer), m, who === 'Q' ? 'es' : 'en'); if (S.run.kind !== 'exam') $('.foot .main').textContent = isSight(S.run) || S.run.checks ? sightNext(S.run) : 'See how it went';
   },
   added() { S.run.addedHere = !S.run.addedHere; keep(); draw(); }, nextline: nextLine,
   clips: n => finishTool({ t: 'clips', title: S.run.now.title, right: +n, of: S.run.now.of }),
@@ -610,7 +610,7 @@ for (const [beat, ms] of [[clockBeat, 1000], [micBeat, 100], [simBeat, 120], [sh
 // Practising on another site counts too: the clock runs from the tap on its link until you're back, up to 40 minutes.
 document.addEventListener('click', e => { if (S.run && e.target.closest('[data-away]')) { S.run.out = Date.now(); keep(); } });
 const back = () => { const r = S.run; if (document.hidden || !r?.out || Date.now() - r.out < 5000) return; r.away = (r.away || 0) + Math.min(2400, (Date.now() - r.out) / 1000); r.out = 0; keep(); };
-document.addEventListener('visibilitychange', () => { if (S.run?.phase === 'talk') { Voice.hush(); Recorder.drop(); S.run.phase = 'ready'; go({}); } }); // a call or another app cut the lawyer off
+document.addEventListener('visibilitychange', () => { if (S.run?.phase === 'talk') { Listen.cancel(); Voice.hush(); Recorder.drop(); S.run.phase = 'ready'; go({}); } }); // a call or another app cut the lawyer off
 document.addEventListener('visibilitychange', back); addEventListener('pageshow', back);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.opened !== iso()) { S.opened = iso(); if (!S.run) go({ date: null }); } });
 
@@ -622,6 +622,7 @@ Voice.loaded = () => document.querySelectorAll('[data-sound]').forEach(el => el.
 Voice.failed = () => say('Your phone’s voice didn’t start. Close the app fully, open it again and try once more.');
 if (['talk', 'wait'].includes(S.run?.phase)) S.run.phase = 'ready';
 if (S.run?.phase === 'listen') S.run.phase = 'mark'; // the recording is gone after a restart
+S.run?.checks?.forEach(c => { c.n ??= S.run.now.n; c.row ??= c.i; }); // a paper left open in version 57 or before
 if (S.run && isSim(S.run)) Court.load();
 if (S.run?.kind === 'exam') reopenExam(S.run);
 if (S.run?.kind === 'lawyer') Lawyer.load();

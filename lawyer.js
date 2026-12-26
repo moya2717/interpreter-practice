@@ -75,13 +75,14 @@ function lawyerView(r) {
     const back = owed(docs(), midnight()).map(term), more = back.length - 4, level = Math.min(S.lawyerLevel || 1, best.level);
     return `${runner()}<h1>Runaway lawyer</h1><p>The lawyer talks and won’t wait for you. Interpret into Spanish aloud, right behind, then tap any term you dropped. The first one you drop ends the round.</p>
     <p class="note">${best.row ? `Your best is ${best.row} in a row. ${best.level > 1 ? `You’ve reached level ${best.level}.` : `Level 2 starts after ${plural(STRETCHES, 'stretch', 'stretches')}.`}` : 'It starts slow, with easy terms. Then it gets faster, and the terms get harder and closer together.'}</p>
+    <p>It doesn’t record you, so the marks are yours. To be recorded, play Simultaneous.</p>
     ${back.length ? `<p>Coming back for you: ${back.slice(0, 4).map(t => `<b>${esc(t.en)}</b>`).join(', ')}${more > 0 ? ` and ${more} more` : ''}.</p>` : ''}
     ${best.level > 1 ? `<h3>Start at level</h3>${choices('lawyerlevel', Array.from({ length: Math.min(best.level, LEVELS.length) }, (_, i) => [i + 1, i + 1]), level)}` : ''}
     <div class="foot"><p>Headphones make it easier to hear the lawyer over yourself.</p>${Lawyer.sound ? button('chase', 'Start the round', 'main') : Lawyer.state === 'failed' ? `<p>The speeches didn’t download. Check your signal.</p>${button('speeches', 'Try again', 'main')}` : '<p role="status">Getting the speeches. It’s 6 MB, and only this once.</p>'}</div>`;
   }
   const level = levelOf(r.at), pace = paceOf(r.at);
   const top = `<p class="count">Level ${level}, ${levelName(level)}. About ${pace} words a minute.</p>`;
-  if (r.phase === 'talk') return `${top}<div class="card">${chaseScene(r)}<p class="big">Interpret into Spanish, right behind.</p></div>
+  if (r.phase === 'talk') return `${top}<div class="card">${chaseScene(r)}<p class="big">Interpret into Spanish, right behind.</p>${micSign('Microphone off. This game never records you.')}</div>
     <div class="foot"><p>${r.row ? `${r.row} in a row so far${best.row >= r.row ? `, and your best is ${best.row}` : ', your best yet'}.` : 'Keep talking until the lawyer stops.'}</p>${button('talk', 'No sound? Play it again', 'quiet')}</div>`;
   if (r.phase === 'ready') return `${top}<div class="card">${chaseScene(r)}<p class="big">The lawyer stopped to breathe.</p></div>
     <div class="foot">${button('talk', Lawyer.state === 'loading' ? 'Getting the speeches…' : 'Play this stretch', 'main')}</div>`;

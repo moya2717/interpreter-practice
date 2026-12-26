@@ -33,12 +33,13 @@ function follow(said, list, lang) {
 }
 
 // At the end: your words cut into the sentences of the document, each judged as strictly as any voice answer. "Own" says whether the sentence had a phrase of its own, or only borrowed a word from the next.
-function sentences(speech, n, lines, lang) {
-  const words = speech.split(' '), place = wordPlaces(words, lang), list = phrases(n, lines, lang), { heard } = follow(tokens(speech, lang), list, lang), hits = Object.entries(heard).map(([d, end]) => ({ ...list[d], end, start: end - list[d].size + 1 }));
-  return lines.map(i => {
-    const own = hits.filter(h => h.i === i), from = Math.min(1 + Math.max(-1, ...hits.filter(h => h.i < i).map(h => h.end)), ...own.map(h => h.start)), to = Math.max(Math.min(words.length * 9, ...hits.filter(h => h.i > i).map(h => h.start)), ...own.map(h => h.end + 1));
-    const said = words.filter((_, w) => place[w] >= from && place[w] < to).join(' '); return { i, said, own: own.length > 0, marks: judgeAll([said], answerParts(lineOf(n, i).answer), lang, details(n, i).map(d => d.term)).marks };
+const sentences = (speech, n, lines, lang) => sorted(speech, lines.map(i => ({ n, i, row: i })), phrases(n, lines, lang).map(p => ({ ...p, row: p.i })), lang);
+function sorted(speech, rows, list, lang) { // a row is one sentence, by its place in the round
+  const words = speech.split(' '), place = wordPlaces(words, lang), { heard } = follow(tokens(speech, lang), list, lang), hits = Object.entries(heard).map(([d, end]) => ({ ...list[d], end, start: end - list[d].size + 1 }));
+  return rows.map(({ n, i, row }) => {
+    const own = hits.filter(h => h.row === row), from = Math.min(1 + Math.max(-1, ...hits.filter(h => h.row < row).map(h => h.end)), ...own.map(h => h.start)), to = Math.max(Math.min(words.length * 9, ...hits.filter(h => h.row > row).map(h => h.start)), ...own.map(h => h.end + 1));
+    const said = words.filter((_, w) => place[w] >= from && place[w] < to).join(' '); return { n, i, row, said, own: own.length > 0, marks: judgeAll([said], answerParts(lineOf(n, i).answer), lang, details(n, i).map(d => d.term)).marks };
   });
 }
 // The phrases it can't vouch for, each with your words for its sentence.
-const unheard = all => all.flatMap(({ i, said, own, marks }) => Object.keys(marks).filter(k => marks[k] !== 'heard' || !own).map(k => ({ i, k: +k, words: said })));
+const unheard = all => all.flatMap(({ n, i, row, said, own, marks }) => Object.keys(marks).filter(k => marks[k] !== 'heard' || !own).map(k => ({ n, i, row, k: +k, words: said })));

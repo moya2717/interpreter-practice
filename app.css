@@ -133,6 +133,7 @@ input,textarea{width:100%;font:inherit;color:var(--ink);background:var(--card);b
 .stage{display:flex;justify-content:space-between;gap:12px;font-size:19px}.stage span{white-space:nowrap;font-variant-numeric:tabular-nums}[data-part=aloud] .stage,[data-part=over] .stage{background:var(--blue);color:#fff;border-radius:14px;padding:10px 14px}[data-part=over] .stage{background:var(--coral);color:var(--on-coral)}
 /* Whether your voice is coming in. The bar's width is the sound itself. */
 .mic{align-self:stretch;text-align:start;margin:0 0 10px;font-size:16px;--light:var(--good)}.mic p{margin:0 0 6px}.mic p::before{content:'';display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;background:var(--light)}.mic i{display:block;height:10px;border-radius:99px;background:var(--line);overflow:hidden}.mic b{display:block;height:100%;border-radius:99px;background:var(--light)}
+.mic small{display:block;min-height:2.8em;color:var(--soft);font-weight:400}
 .mic[data-state=off]{color:var(--soft)}.mic[data-state=off] p::before{background:none;box-shadow:inset 0 0 0 2px var(--soft)}.mic:is([data-state=off],[data-state=lost],[data-state=blind]) i{display:none}
 .mic[data-state=lost],:is([data-part=aloud],[data-part=over],.court) .mic[data-state=quiet]{--light:var(--bad);color:var(--bad);font-weight:600}
 .delivery{display:block;text-align:left;margin-bottom:16px}.delivery audio{width:100%}.tallies{display:flex;align-items:center;gap:14px;margin-top:8px}.tallies output{font-weight:700;margin-left:6px}

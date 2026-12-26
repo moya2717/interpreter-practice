@@ -61,12 +61,12 @@ function rightRow(p, x, source, lang) {
   return why ? `<p>${quoted(x.mine, lang)} is right. ${quoted(bare(closest(p, source, lang)), lang)} is closer: ${esc(why)}.</p>` : `<p>${quoted(x.mine, lang)} also works for ${quoted(p.text, lang)}.</p>`;
 }
 function feedback(r, parts, lang) {
-  const i = r.lines[r.at], own = details(r.now.n, i), all = parts.filter(p => p.versions).map(p => ({ ...p, text: bare(p.text) })), found = exact(r.said, parts, lang), also = [], others = []; let beside = '';
+  const i = r.lines[r.at], own = details(r.now.n, i), all = parts.filter(p => p.versions).map(p => ({ ...p, text: bare(p.text) })), found = exact(r.said, parts, lang), maybe = likely(r.said, parts, lang, r.marked || {}, own.map(d => d.term)), also = [], others = []; let beside = '';
   const rows = all.map(p => {
-    const state = stateOf(r, p.k), x = found[p.k], from = own[p.k]?.text, key = own[p.k]?.term, swap = r.swaps?.[p.k], wrong = WORDS[key] && mixUp(key, x.mine, lang), yours = r.marked[p.k] === 'heard';
+    const state = stateOf(r, p.k), x = found[p.k], from = own[p.k]?.text, key = own[p.k]?.term, swap = r.swaps?.[p.k], wrong = WORDS[key] && mixUp(key, x.mine, lang), yours = r.marked[p.k] === 'heard', heardAs = !swap && maybe.find(m => m.k === p.k);
     if (state === 'heard') { if (yours && !x.shared) also.push(rightRow(p, x, from, lang)); const ways = waysToSay(p, lang, from); if (ways) others.push(`<p>${quoted(p.text, lang)}</p>${ways}`); return ''; }
-    const why = swap && !x.right.some(([, s]) => s === 'off') ? `You said ${quoted(swap[0], lang)}, and the line has ${quoted(swap[1], lang)}.` : wrong ? `${quoted(wrong[0].split(',')[0], lang)}: ${esc(wrong[1])}.` : yours ? 'You marked this one.' : !x.mine ? 'I didn’t hear this one.' : x.shared ? x.mine === beside ? '' : `Around here you said ${quoted(beside = x.mine, lang)}.` : state === 'unsure' ? maybePhone(x, lang) || 'I’m not sure it’s right.' : '';
-    const ask = state === 'unsure' ? button('means', 'I had it right', 'small', p.k) + button('lostit', 'I missed it', 'small', p.k) : x.mine && !yours && !x.shared && !swap && !wrong && !firm(p, lang) ? button('means', 'Mine means the same', 'small', p.k) : '';
+    const why = swap && !x.right.some(([, s]) => s === 'off') ? `You said ${quoted(swap[0], lang)}, and the line has ${quoted(swap[1], lang)}.` : wrong ? `${quoted(wrong[0].split(',')[0], lang)}: ${esc(wrong[1])}.` : yours ? 'You marked this one.' : heardAs ? didYouSay(heardAs, lang) : !x.mine ? 'I didn’t hear this one.' : x.shared ? x.mine === beside ? '' : `Around here you said ${quoted(beside = x.mine, lang)}.` : state === 'unsure' ? maybePhone(x, lang) || 'I’m not sure it’s right.' : '';
+    const ask = (heardAs ? button('likely', 'Yes, I said that', 'small', p.k) : '') + (state === 'unsure' ? button('means', 'I had it right', 'small', p.k) + button('lostit', 'I missed it', 'small', p.k) : x.mine && !yours && !x.shared && !swap && !wrong && !firm(p, lang) ? button('means', 'Mine means the same', 'small', p.k) : '');
     return detailRow({ p, x: x.shared || yours ? undefined : x, state, lang, key, why, ask, from });
   }).join('');
   const right = also.join('') + fold(`Other ways to say ${rows ? 'the rest' : 'it'}`, others.join(''));
@@ -121,6 +121,10 @@ const feedbackActs = {
   means(k) { // counts now, and next time too
     const r = S.run, i = r.lines[r.at], { parts, lang } = target(r, r.now), { mine, shared } = exact(r.said, parts, lang)[k]; if (mine && r.marked[k] === 'lost' && !shared) Mine.add(mine, parts.find(p => p.k === +k).versions[0], lang);
     r.missed[i] = (r.missed[i] || []).filter(x => x !== +k); r.unsure = r.unsure.filter(x => x !== +k); r.marked[k] = 'heard'; if (r.swaps) delete r.swaps[k]; Answers.mine(r.missed[i]); redraw();
+  },
+  likely(k) { // your word for it that the phone got it wrong, so your answer is put right and marked again
+    const r = S.run, { parts, lang } = target(r, r.now), { from, to, meant } = likely(r.said, parts, lang, r.marked, details(r.now.n, r.lines[r.at]).map(d => d.term)).find(m => m.k === +k), words = r.said.split(' '), end = words[to - 1].match(/[.,;:?!”"]*$/)[0];
+    r.said = [...words.slice(0, from), meant + end, ...words.slice(to)].join(' '); r.guesses = [r.said]; const y = scrollY; markAnswer(); scrollTo(0, y);
   },
   lostit(k) { const r = S.run, i = r.lines[r.at]; r.missed[i] = [...new Set([...r.missed[i] || [], +k])]; r.unsure = r.unsure.filter(x => x !== +k); Answers.mine(r.missed[i]); redraw(); },
   wrongmark() { const a = Answers.last(); a.flag = !a.flag; Answers.keep(); redraw(); say(a.flag ? 'Saved with this line. Copy it from Progress when you like.' : 'Taken off.'); },

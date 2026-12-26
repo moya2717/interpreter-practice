@@ -23,7 +23,7 @@ const Listen = {
       run.rec = null;
       run.stops = run.on && Date.now() - run.at > 2000 ? 0 : run.stops + 1; run.kept.push(run.now); run.now = [];
       if (/not-allowed|language|service/.test(problem) || run.stops > 3) return finish(problem || 'silent');
-      this.how.pauses++; run.next = setTimeout(prepare, run.stops > 1 ? 500 : 50);
+      this.how.pauses++; run.next = setTimeout(prepare, run.stops > 1 ? 500 : 50, !!Voice.last); // while a speech plays, the silence below would cut it off
     };
     const prepare = free => { // never while the last one is still ending, or it can come up without sound
       if (!mine() || run.ending) return; if (this.last && !this.last.over && Date.now() - this.last.cut < 1000) return run.next = setTimeout(prepare, 50, free);
@@ -35,7 +35,7 @@ const Listen = {
       run.on = false; run.at = Date.now(); this.how.starts++; note('start'); hush();
       const letGoAgain = () => { run.twice = true; note('too quick'); Mic.ready(); this.halt(r); run.rec = null; run.next = setTimeout(prepare, 50, true); }; // the sound is set back while it's still listening, which is another way to make it let go
       Object.assign(r, { lang: as, continuous: true, interimResults: true, maxAlternatives: 5 });
-      r.onaudiostart = current(() => { note('on'); Mic.gap && Date.now() - run.at < QUICK && !run.twice ? letGoAgain() : open(); }); r.onspeechstart = current(open);
+      r.onaudiostart = current(() => { note('on'); Mic.gap && Date.now() - run.at < QUICK && !run.twice && !Voice.last ? letGoAgain() : open(); }); r.onspeechstart = current(open);
       r.onresult = current(e => {
         open(); const heard = [...e.results].map(x => tidy([...x].map(a => a.transcript), lang)), now = [0, 1, 2, 3, 4].map(n => heard.map(x => x[n] ?? x[0]).join(' ').replace(/\s+/g, ' ').trim());
         if (dropped(run.now[0], now[0], Date.now() - run.seen)) { run.kept.push(run.now); this.how.pauses++; } else if (run.kept.at(-1)?.[0] && holdsAll(run.kept.at(-1)[0], now[0])) run.kept.pop();
@@ -65,8 +65,8 @@ const Mic = {
   gap: 'audioSession' in navigator ? 150 : 0, // milliseconds between setting the sound up and listening, on phones that need it
   set(type) { if (this.gap) try { navigator.audioSession.type = type; } catch {} },
   take() { this.set('play-and-record'); }, ready() { this.set('auto'); }, // for listening, and for the phone to decide
-  // For a line to play, on silent too. Left to itself, the phone can go back to a setup that the silent switch mutes, for one after the keyboard's microphone was on. A recording needs its own setup, and that one plays on silent as well.
-  loud() { this.set(Recorder.live ? 'auto' : 'playback'); },
+  // For a line to play, on silent too. Left to itself, the phone can go back to a setup that the silent switch mutes, for one after the keyboard's microphone was on. A recording needs its own setup, and so does listening while a speech plays. Those play on silent as well.
+  loud() { this.set(Recorder.live ? 'auto' : Listen.live ? 'play-and-record' : 'playback'); },
 };
 document.addEventListener('play', () => Mic.loud(), true); // your own recordings, with their own play button
 const QUICK = 150; // milliseconds from asking to "on". Faster than this, it's the sound it was still holding
