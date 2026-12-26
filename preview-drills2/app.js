@@ -396,12 +396,12 @@ function progressView() {
   return `<header class="pad"><h1>${tip ? esc(tip.head) : 'Your progress starts with your first session.'}</h1>
     <p>${tip ? esc(tip.body) : 'Finish an interpreting drill and this page will tell you what you lose most.'}</p></header>
   <section>
+    ${button('report', 'Your weekly slip report', 'plain')}
     <h2>Terms</h2>
     <p><b class="fig">${count.solid}</b> of ${terms.length} solid. A term is solid once you get it right on two different days in a row.</p>
     ${bar([[count.solid, 'a'], [count.learning, 'b'], [count.missed, 'c']], terms.length)}
     <p class="key-line"><span><i class="a"></i>Solid ${count.solid}</span><span><i class="b"></i>Learning ${count.learning}</span><span><i class="c"></i>Missed ${count.missed}</span><span><i></i>Not seen ${count.new}</span></p>
 
-    ${button('report', 'Your weekly slip report', 'plain')}
     ${missedView(all)}
     ${recordsView(all)}
 

@@ -2,8 +2,8 @@
 // Nobody times or hears you here, because the phone can't follow someone who talks over a recording. You say how it went, and the app never calls that a measurement.
 const JOBS = [
   { kinds: '', name: 'Only repeat', how: 'Say every word you hear, in the same language, a second or two behind. Don’t wait for the end of the sentence.' },
-  { kinds: 'n', name: 'Write the numbers', how: 'Keep repeating, and write down every number, date and time you hear. You need paper and a pen.', what: 'number, date and time' },
-  { kinds: 'np', name: 'Numbers and names', how: 'Keep repeating, and write down every number, date, time, name and place. You need paper and a pen.', what: 'number, date, time, name and place' },
+  { kinds: 'n', name: 'Write the numbers', add: 'add a second job, writing down the numbers', how: 'Keep repeating, and write down every number, date and time you hear. You need paper and a pen.', what: 'number, date and time' },
+  { kinds: 'np', name: 'Numbers and names', add: 'write down the names too', how: 'Keep repeating, and write down every number, date, time, name and place. You need paper and a pen.', what: 'number, date, time, name and place' },
 ];
 const TONGUES = { en: 'English', es: 'Spanish' }, CLOSE = [1, 2], WORTH = 3; // how far behind to stay, in seconds, and the fewest things to write that make a second job
 const isShadow = r => r.now?.t === 'shadow', shadowRuns = all => runs(all).filter(r => r.t === 'shadow');
@@ -13,7 +13,12 @@ for (const s of Object.values(SPANISH)) s.tape = tape(s.file);
 const HALVES = COURT.parts.flatMap(p => { const middle = Math.ceil(p.lines.length / 2), all = p.lines.map((_, i) => i); return [all.slice(0, middle), all.slice(middle)].map((lines, half) => ({ id: `${p.id}/${half}`, part: p, lines })); });
 const halfOf = id => HALVES.find(h => h.id === id);
 const echo = (half, i, lang) => lang === 'en' ? numbered(half.part.lines[i][1]) : answerParts(half.part.answers[i]).map(p => ({ ...p, kind: p.versions && details(half.part.id, i)[p.k].kind }));
-const toWrite = ({ half: id, lang, job }) => { const half = halfOf(id); return half.lines.flatMap(i => echo(half, i, lang).filter(p => p.kind && JOBS[job].kinds.includes(p.kind)).map(p => p.text)); };
+// What belongs on your paper, each with the words around it. “Today” or a “first” that only opens a list isn't a number worth writing.
+const DATED = /^(january|february|march|april|may|june|july|august|september|october|november|december|(mon|tues|wednes|thurs|fri|satur|sun)days?|enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre|lunes|martes|miercoles|jueves|viernes|sabado|domingo|midnight|noon|medianoche|mediodia)$/, LISTING = /^(first|second|third)$/i;
+const writable = (p, lang) => p.kind !== 'n' || !LISTING.test(p.text) && tokens(p.text, lang).some(t => /\d/.test(t) || DATED.test(t));
+const NEAR = 2; // words on each side
+const toWrite = ({ half: id, lang, job }) => { const half = halfOf(id); return half.lines.flatMap(i => { const parts = echo(half, i, lang), join = ps => ps.map(p => p.text).join('');
+  return parts.map((p, n) => p.kind && JOBS[job].kinds.includes(p.kind) && writable(p, lang) && { text: p.text, before: join(parts.slice(0, n)).split(/(?<=\s)/).slice(-NEAR).join(''), after: join(parts.slice(n + 1)).split(/(?=\s)/).slice(0, NEAR).join('') }).filter(Boolean); }); };
 const shadowTape = r => r.lang === 'en' ? Court : SPANISH[halfOf(r.half).part.id].tape;
 
 // The half you've shadowed least in this language comes next, with enough to write when there's a second job.
@@ -55,7 +60,7 @@ function shadowNext(x) {
   const at = PACES.indexOf(x.pace), wrote = !x.of || x.wrote / x.of >= .8, slower = { pace: PACES[Math.max(0, at - 1)], half: x.half, lang: x.lang };
   if (x.felt === 'lost') return at ? [slower, `Try the same one at ${slower.pace}. Slower and complete beats fast with holes.`] : x.job ? [{ ...slower, job: 0 }, 'Do the same one again, and only repeat. Put the pen down for now.'] : [slower, 'Do the same one once more. It gets easier the second time.'];
   if (x.felt === 'some' || !wrote) return [{}, wrote ? 'Same speed and same job, in the other language.' : 'Same job once more, in the other language. A digit and one letter are enough on paper, so your voice never stops.'];
-  if (x.job + 1 < JOBS.length) return [{ job: x.job + 1 }, `That’s steady, so add a second job: ${lower(JOBS[x.job + 1].name)}.`];
+  if (x.job + 1 < JOBS.length) return [{ job: x.job + 1 }, `That’s steady, so ${JOBS[x.job + 1].add}.`];
   return at + 1 < PACES.length ? [{ pace: PACES[at + 1] }, `Both jobs hold, so go up to ${PACES[at + 1]} words a minute.`] : [{}, 'That’s the fastest one with both jobs. Go to Simultaneous while you’re warm.'];
 }
 
@@ -66,17 +71,17 @@ const shadowScene = (r, moving) => booth({ pace: r.pace, lag: 1.5, range: CLOSE,
 function shadowView(r) {
   const half = halfOf(r.half), job = JOBS[r.job], sound = shadowTape(r), top = `<p class="count">${esc(half.part.case)}, ${esc(lower(half.part.part))}. In ${TONGUES[r.lang]}, ${r.pace} words a minute.</p>`;
   if (r.phase === 'talk') return `${top}<div class="bar"><i class="a" data-bar style="width:0"></i></div><p class="count" data-left></p>
-    <div class="card court">${shadowScene(r)}<p class="big">Repeat it in ${TONGUES[r.lang]}, right behind.</p>${job.what ? `<p>And write down every ${job.what}.</p>` : ''}</div>
+    <div class="card court">${shadowScene(r)}<div><p class="big">Repeat it in ${TONGUES[r.lang]}, right behind.</p>${job.what ? `<p>And write down every ${job.what}.</p>` : ''}</div></div>
     <div class="foot">${button('shadowstart', 'Start over', 'quiet')}</div>`;
   if (r.phase === 'check') { const list = toWrite(r);
-    return `${list.length ? `<h1>Look at your paper.</h1><p>Tap each one that’s missing or wrong.</p><div class="jots">${list.map((t, k) => `<button lang="${r.lang}" data-do="shadowmiss" data-arg="${k}" aria-pressed="${r.missed.includes(k)}">${esc(t)}</button>`).join('')}</div><h2>And the repeating?</h2>` : '<h1>How did the repeating go?</h1>'}
+    return `${list.length ? `<h1>Look at your paper.</h1><p>Tap each one that’s missing or wrong.</p><div class="jots">${list.map((t, k) => `<button lang="${r.lang}" data-do="shadowmiss" data-arg="${k}" aria-pressed="${r.missed.includes(k)}">${esc(t.before)}<b>${esc(t.text)}</b>${esc(t.after)}</button>`).join('')}</div><h2>And the repeating?</h2>` : '<h1>How did the repeating go?</h1>'}
     <details><summary>Read what was said</summary>${half.lines.map(i => `<p lang="${r.lang}">${esc(echo(half, i, r.lang).map(p => p.text).join(''))}</p>`).join('')}</details>
     <div class="stack">${Object.entries(FELT).map(([k, l]) => button('shadowdone', l, 'plain', k)).join('')}</div>`; }
   return `${top}<h1>Shadowing</h1>${shadowScene(r)}${r.phase === 'ready' ? '<p class="note">The speech stopped, so this round starts over.</p>' : ''}
     <p>${job.how}</p><h3>Your job</h3>${choices('shadowjob', JOBS.map((j, n) => [n, j.name]), r.job)}
     <h3>Language</h3>${choices('shadowlang', Object.entries(TONGUES), r.lang)}
     <h3>Speed, in words a minute</h3>${choices('shadowpace', PACES.map(p => [p, p]), r.pace)}
-    <div class="foot"><p>${sound.state === 'failed' ? 'The voice didn’t download. Check your signal.' : 'About a minute. The microphone stays off, so headphones work well here.'}</p>${sound.sound ? button('shadowstart', 'Start', 'main') : sound.state === 'failed' ? button('shadowload', 'Try again', 'main') : '<p role="status">Getting the voice…</p>'}</div>`;
+    <div class="foot"><p>${sound.state === 'failed' ? 'The voice didn’t download. Check your signal.' : `${clock(shadowScore(r).length / shadowScore(r).rate)} long. The microphone stays off, so headphones work well here.`}</p>${sound.sound ? button('shadowstart', 'Start', 'main') : sound.state === 'failed' ? button('shadowload', 'Try again', 'main') : '<p role="status">Getting the voice…</p>'}</div>`;
 }
 function shadowEnd(x) {
   const [change, why] = shadowNext(x), half = halfOf(x.half);

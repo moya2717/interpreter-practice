@@ -150,10 +150,10 @@ function booth({ pace, lag = null, kept = null, range = RANGE, moving }) {
 const boothScene = r => booth({ pace: r.pace || simSet().pace });
 function boothLast(s) { const timed = s.lag.map(l => l.s).filter(t => t != null).sort((a, b) => a - b); return booth({ pace: s.pace, lag: timed.length ? timed[timed.length >> 1] : null, kept: (s.of - s.lost) / s.of, moving: true }); }
 
-/* The note-taking gym: you at a desk by lamplight, and a pad with the first things worth writing ------------------ */
+/* The note-taking gym: you at a desk by lamplight, and a pad of notes ------------------ */
 
-const pad = sheet => scenery('pad', `${PANEL}${lamp(70, AMBER)}${lamp(300, CYAN)}${bust(you(), 74, 160, .95)}${as('speaks', bust(facing(cast(sheet.lines[0][0] === 'Q' ? 'Ms. Hart' : 'Doña Chela', 'calm')), 306, 160, .9))}${desk(-6, 146, 372, 40, '#5c1f58', PINK)}
-    <g transform="translate(140 60) rotate(-4)"><path d="M0 0h104v104H0z" fill="#fff"/><path d="M10 0v104" stroke="${CORAL}" stroke-width="2"/>${each(9, i => `<circle cx="${10 + i * 10.5}" cy="0" r="3" fill="${NIGHT}"/>`)}${sheet.jots[0].split(' · ').slice(0, 3).map((t, i) => `<text x="18" y="${28 + i * 24}" font-size="15" font-weight="700" fill="#2743e6">${esc(t.slice(0, 11))}</text>`).join('')}</g><path d="M214 146l34-40 7 6-34 40-11 5z" fill="${GOLD}"/>`);
+const notepad = sheet => scenery('notepad', `${PANEL}${lamp(70, AMBER)}${lamp(300, CYAN)}${bust(you(), 74, 160, .95)}${as('speaks', bust(facing(cast(sheet.lines[0][0] === 'Q' ? 'Ms. Hart' : 'Doña Chela', 'calm')), 306, 160, .9))}${desk(-6, 146, 372, 40, '#5c1f58', PINK)}
+    <g transform="translate(140 60) rotate(-4)"><path d="M0 0h104v104H0z" fill="#fff"/><path d="M10 0v104" stroke="${CORAL}" stroke-width="2"/>${each(9, i => `<circle cx="${10 + i * 10.5}" cy="0" r="3" fill="${NIGHT}"/>`)}${['3:15 → $', '✗ no', '≈ 2 d <'].map((t, i) => `<text x="20" y="${30 + i * 26}" font-size="17" font-weight="700" fill="#2743e6">${esc(t)}</text>`).join('')}</g><path d="M214 146l34-40 7 6-34 40-11 5z" fill="${GOLD}"/>`);
 
 /* Sight translation: a clerk's window at night, a listener, and the clock ------------------ */
 

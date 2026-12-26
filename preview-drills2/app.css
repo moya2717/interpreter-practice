@@ -183,7 +183,8 @@ nav [aria-current]{color:var(--blue-ink);font-weight:600}
 [data-do=examhear]{margin-bottom:12px;width:100%}.foot .stack:has([data-wait]) button{text-align:center}
 
 /* Shadowing, the note-taking gym and the slip report */
-.jots{display:flex;flex-wrap:wrap;gap:8px}.jots button{background:var(--hit);min-height:44px;padding:8px 14px;font-weight:500;text-align:left}.jots [aria-pressed=true]{background:var(--miss);text-decoration:line-through}
+.foot>.main+.two{margin-top:10px}
+.jots{display:flex;flex-wrap:wrap;gap:8px}.jots button{background:var(--hit);min-height:44px;padding:8px 14px;font-weight:400;color:var(--soft);text-align:left}.jots b{color:var(--ink)}.jots [aria-pressed=true]{background:var(--miss)}.jots [aria-pressed=true] b{text-decoration:line-through}
 .jot{background:var(--tint);border-radius:16px;padding:12px 16px;margin:0 0 14px}.jot p{margin:0}.jot b{font-size:15px}
 .symbols li{display:grid;grid-template-columns:4em minmax(0,1fr);padding:6px 0}.symbols b{color:var(--blue-ink)}
 .slips{background:var(--card);border-radius:20px;padding:4px 18px}.slips li{display:grid;padding:12px 0}.slips li+li{border-top:1px solid var(--line)}.slips [lang=en]{color:var(--blue-ink)}.slips [lang=es]{color:var(--coral)}.slips i{color:var(--soft);font-size:15px}
