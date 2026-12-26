@@ -29,6 +29,6 @@ function reportView() {
   if (!w.known.length) return page('It’s early to call it.', `You marked ${plural(w.of, 'detail')} this week. I need at least ${ENOUGH} of one kind before I say it’s a habit.`, rows);
   if (!top) return page('Hardly anything got lost.', `You kept ${w.of - w.lost} of ${w.of} details, and nothing stands out.`, rows);
   return page(`You lost ${name} most.`, `${top.lost} of ${top.of} got away, about ${inHundred(top)}.${before ? ` The week before it was ${inHundred(before)}.` : ''}`,
-    `<p class="note">${KINDS[top.kind].tip}</p><h2>The ones that got away</h2><ul class="slips">${w.examples.map(d => { const { who, answer } = lineOf(d.n, d.i), [from, to] = who === 'Q' ? ['en', 'es'] : ['es', 'en']; return `<li><b lang="${from}">${esc(d.text)}</b><span lang="${to}">${esc(answerParts(answer).find(p => p.k === d.k).text)}</span><i>${short(d.r.day)}, ${d.r.mode === 'exam' ? 'mock exam' : lower(GAMES[gameOf(d.r)] || 'a script')}</i></li>`; }).join('')}</ul>${rows}`);
+    `<p class="note">${KINDS[top.kind].tip}</p><h2>A few that got away</h2><ul class="slips">${w.examples.map(d => { const { who, answer } = lineOf(d.n, d.i), [from, to] = who === 'Q' ? ['en', 'es'] : ['es', 'en']; return `<li><b lang="${from}">${esc(d.text)}</b><span lang="${to}">${esc(answerParts(answer).find(p => p.k === d.k).text)}</span><i>${short(d.r.day)}, ${d.r.mode === 'exam' ? 'mock exam' : lower(GAMES[gameOf(d.r)] || 'a script')}</i></li>`; }).join('')}</ul>${rows}`);
 }
 const reportActs = { report: () => go({ tab: 'report', run: null }), slips: slipRound };

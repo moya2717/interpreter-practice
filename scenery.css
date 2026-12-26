@@ -90,3 +90,4 @@ h3+[data-verdict] h1{font-size:22px}
 .foe i.easy{background:#5dffa8}.foe i.medium{background:#ffc83d}.foe i.hard{background:#ff8fa3}.foe i.boss{background:#ff2d46;color:#fff}
 .foe.next{box-shadow:0 0 0 3px var(--foe)}.foe:disabled{opacity:1}.foe:disabled>svg{filter:grayscale(1) brightness(.5)}.foe:disabled b{color:var(--soft)}
 header .toall{display:block;width:auto;min-height:0;margin:0 0 10px;padding:4px 0;border:0;background:none;color:#fff;font-size:16px;font-weight:600}
+.game>svg .solid,.records summary>svg .solid{stroke-dasharray:none;stroke-width:6}.game>svg .late,.records summary>svg .late{stroke:#ff3d9a}

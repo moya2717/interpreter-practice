@@ -41,7 +41,7 @@ function courseRow(all) {
 
 /* The one game that goes with today ------------------------------------------ */
 
-const SKILL_GAMES = { cons: ['rally', 'witness', 'contact', 'docket', 'steal'], sim: ['sim', 'lawyer'], sight: ['sight'] };
+const SKILL_GAMES = { cons: ['rally', 'witness', 'contact', 'docket', 'steal', 'notes'], sim: ['sim', 'lawyer', 'shadow'], sight: ['sight'] };
 const gameRuns = (all, act) => runs(all).filter(r => gameOf(r) === act);
 function skillOf(day) { // the exam skill in a day's interpreting block. Mock exams and rest days have none.
   const tools = day.steps.flatMap(s => s.tools || []), [t] = tools;

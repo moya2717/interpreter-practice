@@ -1,5 +1,5 @@
 // The words you miss most, in every game, script and card, worked out from the saved rounds like everything else on the Progress page.
-const GAMES = { contact: 'First contact', witness: 'Mock witness', book: 'From your books', rally: 'The rally', steal: 'Steal the point', docket: 'The docket', sim: 'Simultaneous', sight: 'Sight translation', lawyer: 'Runaway lawyer' };
+const GAMES = { contact: 'First contact', witness: 'Mock witness', book: 'From your books', rally: 'The rally', steal: 'Steal the point', docket: 'The docket', notes: 'Note-taking gym', shadow: 'Shadowing', sim: 'Simultaneous', sight: 'Sight translation', lawyer: 'Runaway lawyer' };
 const gameOf = r => r.mode === 'scene' ? scriptOf(r.n)?.kind || 'book' : GAMES[r.mode || r.t] ? r.mode || r.t : ''; // a case you removed was one from your books
 const whereIn = d => d.part || GAMES[gameOf(d.results?.[0] || {})] || (d.kind === 'terms' ? 'your cards' : d.results ? 'a script' : 'a game you closed early');
 

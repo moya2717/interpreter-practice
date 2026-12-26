@@ -181,3 +181,10 @@ nav [aria-current]{color:var(--blue-ink);font-weight:600}
 .levels li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:baseline;gap:0 8px}.levels>li>i{color:var(--soft);font-size:16px}.levels .bar{grid-column:1/-1;position:relative;overflow:visible;background:none;isolation:isolate}.levels .bar::before{content:'';position:absolute;inset:0;border-radius:99px;background:var(--line);z-index:-1}.levels .bar .a{border-radius:99px}.levels .bar::after{content:'';position:absolute;inset:-4px 20% -4px 70%;border-inline:2px solid var(--ink)}
 .trend{display:block;width:100%;height:auto;background:var(--card);border-radius:20px;padding:8px 6px}.trend text{font-size:12px;fill:var(--soft)}.trend .goal{stroke:var(--soft);stroke-width:1}.trend .run{fill:none;stroke-width:3;stroke-linejoin:round}.trend .run.a{stroke:var(--blue-ink)}.trend .run.c{stroke:var(--coral)}.trend .run.g{stroke:var(--good)}.trend circle.a{fill:var(--blue-ink)}.trend circle.c{fill:var(--coral)}.trend circle.g{fill:var(--good)}.key-line i.g{background:var(--good)}.trend~.key-line i.a{background:var(--blue-ink)}
 [data-do=examhear]{margin-bottom:12px;width:100%}.foot .stack:has([data-wait]) button{text-align:center}
+
+/* Shadowing, the note-taking gym and the slip report */
+.foot>.main+.two{margin-top:10px}
+.jots{display:flex;flex-wrap:wrap;gap:8px}.jots button{background:var(--hit);min-height:44px;padding:8px 14px;font-weight:400;color:var(--soft);text-align:left}.jots b{color:var(--ink)}.jots [aria-pressed=true]{background:var(--miss)}.jots [aria-pressed=true] b{text-decoration:line-through}
+.jot{background:var(--tint);border-radius:16px;padding:12px 16px;margin:0 0 14px}.jot p{margin:0}.jot b{font-size:15px}
+.symbols li{display:grid;grid-template-columns:4em minmax(0,1fr);padding:6px 0}.symbols b{color:var(--blue-ink)}
+.slips{background:var(--card);border-radius:20px;padding:4px 18px}.slips li{display:grid;padding:12px 0}.slips li+li{border-top:1px solid var(--line)}.slips [lang=en]{color:var(--blue-ink)}.slips [lang=es]{color:var(--coral)}.slips i{color:var(--soft);font-size:15px}

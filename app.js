@@ -58,6 +58,7 @@ function todayView() {
     ${day.course ? classDayView(all, day, stepRow) : `<ol class="steps">${day.steps.map((_, i) => stepRow(i)).join('')}</ol>
     ${classDoc(all) && !finished(all) ? hoursRow(all) : ''}
     ${game ? `<p class="note"><b>${game.head}: ${GAMES[game.act]}.</b> ${play ? game.line : 'Done for today.'}</p>` : ''}`}
+    ${isSunday() && !S.date ? reportRow(all) : ''}
     ${button('ladderlog', 'Log a LadderStar round', 'plain')}
     <p>${button('days', 'See every day', 'quiet')}</p>
   </section>`;
@@ -238,6 +239,7 @@ function drillView(r, step) {
   if (r.phase === 'ask') return `<h1>Which part was hardest in the mock exam?</h1><p>You haven’t marked it yet, so pick one to practise now.</p>${partButtons('weaknow')}`;
   if (t.t === 'script') return scriptView(r, t);
   if (t.t === 'sim') return simView(r);
+  if (t.t === 'shadow') return shadowView(r);
   if (t.t === 'clips') return `<h1>${esc(t.title)}</h1><p>Play each clip once, interpret it aloud, then check it. How many did you get fully right?</p>${link(t.link)}
     <div class="pick">${Array.from({ length: t.of + 1 }, (_, n) => button('clips', n, 'plain', n)).join('')}</div>${words}`;
   if (t.t === 'ladder') return ladderView(r) + words;
@@ -286,14 +288,15 @@ function scriptView(r, t) {
   if (isSteal(r) && !(r.phase === 'mark' && r.stood != null)) return stealView(r);
   if (isSight(r)) return sightView(r);
   if (isDocket(r) && r.phase === 'meet') return docketMeet(r);
+  if (isNotes(r) && r.phase === 'meet') return notesMeet(r);
   const script = scriptOf(t.n), { who, text: line } = lineOf(t.n, r.lines[r.at]), from = who === 'Q' ? 'en' : 'es', scene = sceneOf(r);
   const same = t.mode === 'same', to = target(r, t), into = to.lang === 'es' ? 'Spanish' : 'English', last = r.at + 1 === r.lines.length;
   const top = isSteal(r) ? fightTop(r) + rulingOn(r) : isRally(r) ? rallyTop(r) : isDocket(r) ? docketTop(r) : `<p class="count">${esc(script.title[0].toUpperCase() + script.title.slice(1))}, line ${r.at + 1}${r.trial ? '' : ` of ${r.lines.length}`}. ${scene ? esc(sideOf(scene, who).them) : who === 'Q' ? 'The lawyer' : 'The witness'}, in ${from === 'en' ? 'English' : 'Spanish'}.</p>`;
   if (r.phase === 'hear') {
-    const mock = t.mode === 'mock', spent = mock && r.repeats >= 2;
+    const mock = t.mode === 'mock', twice = mock || isNotes(r), spent = twice && r.repeats >= 2;
     return `${top}<div class="card hear">${isDocket(r) ? benchScene(r) + says(r, 74) : ''}
-      ${button('play', r.heard ? (mock ? `Repeat, ${2 - r.repeats} left` : 'Play it again') : 'Play the line', `play ${from}`, r.heard && spent ? 'no' : '')}
-      <p class="big">${same ? `Retell it in ${into}, without notes.` : t.mode === 'other' ? `Retell it in ${into}, without notes.` : `Interpret it into ${into}.`}</p>
+      ${button('play', r.heard ? (twice ? `Repeat, ${2 - r.repeats} left` : 'Play it again') : 'Play the line', `play ${from}`, r.heard && spent ? 'no' : '')}
+      <p class="big">${same ? `Retell it in ${into}, without notes.` : t.mode === 'other' ? `Retell it in ${into}, without notes.` : isNotes(r) ? `Jot it down, then interpret it into ${into}.` : `Interpret it into ${into}.`}</p>
       ${Voice.missing(from) && !Voice.recorded ? `<p class="note">This device has no ${from === 'en' ? 'English' : 'Spanish'} voice. Record the script with your phone’s recorder, or read the line once and cover it.</p>` : ''}
       ${answerTools(r)}
     </div>
@@ -302,7 +305,7 @@ function scriptView(r, t) {
   }
   const missed = r.missed[r.lines[r.at]] || [];
   return `${top}<div data-verdict>${verdict(r, to.parts)}</div>
-  <div class="said">${same ? '' : `<p lang="${from}">${esc(plain(line))}</p>`}<p class="answer" lang="${to.lang}">${keyed(to.parts, missed, 'miss', k => k, k => r.said && r.unsure?.includes(k))}</p></div>
+  <div class="said">${same ? '' : `<p lang="${from}">${esc(plain(line))}</p>`}<p class="answer" lang="${to.lang}">${keyed(to.parts, missed, 'miss', k => k, k => r.said && r.unsure?.includes(k))}</p></div>${isNotes(r) ? jotOf(r) : ''}
   <div data-help>${markHelp(r, to)}</div>${r.extra ? `<ul class="compare"><li class="doubt">${sign('unsure')}<p>I heard a “no” or “not” that isn’t in the line. Did it change the meaning?</p>${r.addedHere ? '' : `<div class="pills">${addedButton(r)}</div>`}</li></ul>` : ''}
   ${listenBack(r)}${r.said ? setRight(r, to.lang) : `<div class="pills">${addedButton(r)}</div>`}
   <div class="foot">
@@ -330,8 +333,8 @@ function nextLine() {
   const r = S.run, t = r.now, i = r.lines[r.at], wasHeard = r.phase === 'hear' || t.mode !== 'score';
   if (t.mode !== 'mock') r.missed[i] ||= [];
   if (isDocket(r)) noted(r); r.added += r.addedHere ? 1 : 0; Recorder.clear();
-  const words = isDocket(r) && courtWords(t.n, r.missed); if (words) r.marks = lostCards(words);
-  if (r.at + 1 === r.lines.length) { finishTool({ t: 'script', n: t.n, mode: t.mode, pick: t.pick, lines: r.missed, added: r.added, repeats: r.repeats, ...words }); return isDocket(r) && lastWord('Judge', 'done'); }
+  const words = (isDocket(r) || isNotes(r)) && courtWords(t.n, r.missed); if (words) r.marks = lostCards(words);
+  if (r.at + 1 === r.lines.length) { finishTool({ t: 'script', n: t.n, mode: t.mode, pick: t.pick, lines: r.missed, added: r.added, repeats: r.repeats, ...r.slip && { slip: r.slip }, ...words }); return isDocket(r) && lastWord('Judge', 'done'); }
   go({ run: { ...r, at: r.at + 1, ...UNANSWERED, ...isRally(r) || isDocket(r) ? carried(r) : {}, phase: t.mode === 'score' ? 'mark' : 'hear' } });
   if (wasHeard && t.mode !== 'score') play();
 }
@@ -339,7 +342,7 @@ function nextLine() {
 function play() {
   Listen.cancel();
   const r = S.run, i = r.lines[r.at], { who, text: line } = lineOf(r.now.n, i), lang = who === 'Q' ? 'en' : 'es', scene = sceneOf(r), script = scriptOf(r.now.n), [sound, cut] = isSteal(r) ? fightSound(r) : [scene ? SHOWS[scene.kind].tape : script.tapeOf?.(i) || script.tape, script.cuts?.[i] || script.branches?.[i.slice(1)].cut];
-  const first = r.heard ? [] : before(r); if (r.heard) { if ((['mock', 'rally', 'steal'].includes(r.now.mode) || r.trial) && r.repeats >= (isSteal(r) ? foeOf(r).repeats : 2)) return; r.repeats++; }
+  const first = r.heard ? [] : before(r); if (r.heard) { if ((['mock', 'rally', 'steal', 'notes'].includes(r.now.mode) || r.trial) && r.repeats >= (isSteal(r) ? foeOf(r).repeats : 2)) return; r.repeats++; }
   r.heard = true; keep(); draw();
   const el = $('.play');
   if (!sound?.sound || !Voice.recorded) return Voice.say(plain(line), lang, el);
@@ -352,7 +355,7 @@ function endView(r, day) {
   const next = r.i == null ? -1 : day.steps.findIndex((s, i) => i > r.i && !docs()[stepId(day.date, i)]), rest = day?.course && next > 0;
   const say = r.kind === 'terms' ? termsResult(r) : r.results.some(x => x.mode === 'sim') ? simEnd(r.results.filter(x => x.mode === 'sim')) : r.results.length ? r.results.map(resultText).join('') : r.kind === 'procedure'
     ? `<h1>${{ clear: 'You know this one.', peek: 'Almost there.', notyet: 'It will come back.' }[r.recall]}</h1><p>Try it once more in your own words before bed. It takes a minute.</p>` : '<h1>Done.</h1>';
-  if (['scene', 'rally', 'docket', 'sight'].includes(r.results[0]?.mode) || r.results[0]?.t === 'steal' || r.i == null && r.results[0]?.mode === 'sim') return say;
+  if (['scene', 'rally', 'docket', 'notes', 'sight'].includes(r.results[0]?.mode) || r.results[0]?.t === 'shadow' || r.results[0]?.t === 'steal' || r.i == null && r.results[0]?.mode === 'sim') return say;
   return `${say}<div class="foot">${next < 0 ? button('leave', 'Finish', 'main') : rest
     ? `<p>Now your class. Log your hours after it, and one game that goes with it will be waiting.</p>${button('leave', 'Finish', 'main')}`
     : button('start', `Next: ${lower(stepName(day.steps[next]))}, ${day.steps[next].min} min`, 'main', next)}</div>`;
@@ -372,6 +375,8 @@ function resultText(x) {
   if (x.mode === 'rally') return rallyEnd(x);
   if (x.t === 'steal') return stealEnd(x);
   if (x.mode === 'docket') return docketEnd(x);
+  if (x.mode === 'notes') return notesEnd(x);
+  if (x.t === 'shadow') return shadowEnd(x);
   if (x.mode === 'sight') return sightEnd(x);
   if (x.mode === 'mock') return '<h1>The scripted part is done.</h1><p>You’ll mark it on scoring day.</p>';
   const s = scoreRun(x), heavy = Object.values(x.lines).some(m => m.length > 3);
@@ -391,6 +396,7 @@ function progressView() {
   return `<header class="pad"><h1>${tip ? esc(tip.head) : 'Your progress starts with your first session.'}</h1>
     <p>${tip ? esc(tip.body) : 'Finish an interpreting drill and this page will tell you what you lose most.'}</p></header>
   <section>
+    ${button('report', 'Your weekly slip report', 'plain')}
     <h2>Terms</h2>
     <p><b class="fig">${count.solid}</b> of ${terms.length} solid. A term is solid once you get it right on two different days in a row.</p>
     ${bar([[count.solid, 'a'], [count.learning, 'b'], [count.missed, 'c']], terms.length)}
@@ -477,7 +483,7 @@ function classView() {
 const saidInBox = () => { const text = take('said')[0].replace(/\s+/g, ' '); if (!text) say('Say or type your answer first.'); else $('#said').blur(); Listen.how = { by: 'keyboard' }; return text; };
 const take = (...ids) => { const v = ids.map(id => (S.form[id] || '').trim()); ids.forEach(id => delete S.form[id]); return v; };
 const acts = {
-  ...lawyerActs, ...sceneActs, ...rallyActs, ...stealActs, ...pickActs, ...docketActs, ...sightActs, ...deliveryActs, ...caseActs, ...simActs, ...examActs, ...courseActs,
+  ...lawyerActs, ...sceneActs, ...rallyActs, ...stealActs, ...pickActs, ...docketActs, ...notesActs, ...shadowActs, ...reportActs, ...sightActs, ...deliveryActs, ...caseActs, ...simActs, ...examActs, ...courseActs,
   tab(t) { Listen.cancel(); go({ tab: t, date: null, pick: null }); }, today: () => go({ tab: 'today', date: null }), days: () => go({ tab: 'days' }), day: d => go({ tab: 'today', date: d === today().date ? null : d }),
   start: i => start(+i), leave() { if (Listen.quiet && !isSight(S.run) && S.tab !== 'hearing') Answers.unheard('closed', Listen.tongue(wants(S.run))); if (S.run.kind === 'lawyer' && S.run.row && S.run.phase !== 'end') endRound(); keepPart(S.run); Listen.cancel(); Voice.hush(); Recorder.drop(); Awake.let(); go({ run: null, said: '', exam: unfinished(S.run) || S.exam }); },
   phase: p => { S.run.phase = p; S.run.peek = S.run.consent = false; delete S.form.said; go({}); }, peek() { S.run.peek = !S.run.peek; go({}); },
@@ -574,9 +580,9 @@ const ICONS = { exam: 'M12 3.5l8.5 4v1.5h-17V7.5zM5.5 9v8M10 9v8M14 9v8M18.5 9v8
 const SAVING = { stuck: 'Not saved to your account yet. It’s kept on this device and will be sent when you’re back online.', late: 'Your earlier entries are taking a while to load.', off: HOME ? '' : 'Saving to your account isn’t available here, so entries stay in this browser.' };
 
 function draw() {
-  const view = S.run ? runView() : ({ today: todayView, games: gamesView, exam: examTab, days: daysView, hearing: hearingView, progress: progressView, class: classView }[S.tab] || todayView)();
+  const view = S.run ? runView() : ({ today: todayView, games: gamesView, exam: examTab, days: daysView, hearing: hearingView, report: reportView, progress: progressView, class: classView }[S.tab] || todayView)();
   $('#app').innerHTML = view; document.body.classList.toggle('running', !!S.run);
-  $('nav').innerHTML = Object.entries(TABS).map(([k, v]) => `<button data-do="tab" data-arg="${k}" ${S.tab === k || { days: 'today', hearing: 'progress' }[S.tab] === k ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[k]}"/></svg>${v}</button>`).join('');
+  $('nav').innerHTML = Object.entries(TABS).map(([k, v]) => `<button data-do="tab" data-arg="${k}" ${S.tab === k || { days: 'today', hearing: 'progress', report: 'progress' }[S.tab] === k ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[k]}"/></svg>${v}</button>`).join('');
   $('#saving').textContent = SAVING[Store.state] || '';
 }
 
@@ -600,7 +606,7 @@ function clockBeat() {
   if (c) c.textContent = clock(r.sec); if (t) t.textContent = clock(remaining(r)); if (r.sec % 5 === 0) keep();
 }
 // What moves by itself on a screen starts here, once every part of the app is in.
-for (const [beat, ms] of [[clockBeat, 1000], [micBeat, 100], [simBeat, 120], [sightBeat, 200], [examBeat, 200], [() => Patience.watch(), 250]]) setInterval(beat, ms);
+for (const [beat, ms] of [[clockBeat, 1000], [micBeat, 100], [simBeat, 120], [shadowBeat, 200], [sightBeat, 200], [examBeat, 200], [() => Patience.watch(), 250]]) setInterval(beat, ms);
 // Practising on another site counts too: the clock runs from the tap on its link until you're back, up to 40 minutes.
 document.addEventListener('click', e => { if (S.run && e.target.closest('[data-away]')) { S.run.out = Date.now(); keep(); } });
 const back = () => { const r = S.run; if (document.hidden || !r?.out || Date.now() - r.out < 5000) return; r.away = (r.away || 0) + Math.min(2400, (Date.now() - r.out) / 1000); r.out = 0; keep(); };
@@ -621,7 +627,8 @@ if (S.run?.kind === 'exam') reopenExam(S.run);
 if (S.run?.kind === 'lawyer') Lawyer.load();
 if (S.run && sceneOf(S.run)) SHOWS[sceneOf(S.run).kind].tape.load();
 if (S.run && isSteal(S.run) && !S.run.fight && S.run.phase !== 'end') S.run = null; // a match left open from before the fights
-if (S.run && isRally(S.run)) scriptOf(S.run.now.n).tape.load();
+if (S.run && (isRally(S.run) || isNotes(S.run))) scriptOf(S.run.now.n).tape.load();
+if (S.run && isShadow(S.run)) shadowTape(S.run).load();
 if (S.run?.fight) loadRound(S.run);
 if (S.run && isDocket(S.run)) loadDocket(S.run);
 if (S.run) loadTalk(S.run);

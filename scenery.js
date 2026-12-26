@@ -129,7 +129,7 @@ function duelScene(r) {
 
 const WAITING = ['Nayeli', 'Don Beto', 'Karla', 'Memo', 'Doña Chela', 'Señor Tovar'];
 function bench({ matters, now, lost = [], asking = true, moving, heat }) { // lost: whether something slipped in each matter that's done
-  const folder = (color, loose) => `<path d="M0 0h16l4-5h20v28H0z" fill="${color}"/>${loose ? '<path d="M24-9l16 5-6 18-16-5z" fill="#fff"/>' : ''}`, all = matters.length, who = (i, mood) => cast(WAITING[(all ? setOf(matters[i]) + i : i) % WAITING.length], mood), hour = Math.min(now, 4);
+  const folder = (color, loose) => `<path d="M0 0h16l4-5h20v28H0z" fill="${color}"/>${loose ? '<path d="M24-9l16 5-6 18-16-5z" fill="#fff"/>' : ''}`, all = matters.length, who = (i, mood) => cast(WAITING[(all ? setOf(matters[0]) + i : i) % WAITING.length], mood), hour = Math.min(now, 4);
   return scenery('bench', `${PANEL}${lamp(262, VIOLET)}${lamp(110, AMBER)}<rect x="24" y="20" width="52" height="46" rx="4" fill="${['#ff9a6b', '#7a8bff', '#6b5bff', '#e0489f', '#2a1488'][hour]}"/><circle cx="${32 + hour * 9}" cy="${50 - [0, 10, 16, 10, 0][hour]}" r="6" fill="${GOLD}"/><path d="M50 20v46M24 43h52M24 20h52v46H24z" fill="none" stroke="#120833" stroke-width="3"/>
     <circle cx="172" cy="26" r="15" fill="${NIGHT}" stroke="${CYAN}" stroke-width="2.6"/><path d="M172 26v-9M172 26l${[-7, -4, 0, 5, 7][hour]} ${[1, -5, -7, -5, 0][hour]}" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>${as(asking ? 'speaks' : 'heeds', bust(facing(cast('Judge')), 268, 122, .74))}${desk(204, 110, 162, 74, '#2a1358', VIOLET)}
     ${each(all - now - (now < all), i => put(folder('#ffb84d'), 208, 86 - i * 6, .9))}${each(Math.min(now, all), i => { const art = folder(lost[i] ? '#ff7d8a' : MINT, lost[i]); return i === now - 1 && moving ? slide(art, [236, 62], [316, 86 - i * 6]) : put(art, 316, 86 - i * 6, .98); })}
@@ -141,14 +141,19 @@ const benchLast = x => { const ids = Object.keys(x.lines); return bench({ matter
 
 /* Simultaneous: the speaker's words run across the room, and your place in them is your décalage ------------------ */
 
-function booth({ pace, lag = null, kept = null, moving }) {
+function booth({ pace, lag = null, kept = null, range = RANGE, moving }) {
   const quick = PACES.indexOf(pace) + 1 || 2, x = s => 112 + Math.min(s, 9) * 23, at = lag ?? 4;
   return scenery('booth', `${PANEL}${lamp(54, PINK)}${lamp(x(4), CYAN)}${as('speaks', bust(cast('Mr. Okafor', 'ready'), 54, 160, .92))}${desk(-6, 150, 104, 36, '#5c1f58', PINK)}${each(quick, i => `<path d="M${104 + i * 9} ${74 - i * 5}q${6 + i * 2} ${8 + i * 5} 0 ${16 + i * 10}" fill="none" stroke="${PINK}" stroke-width="4" stroke-linecap="round" opacity="${1 - i * .13}"/>`)}
     ${kept == null ? '' : bubble(x(at) > 230 ? x(at) - 84 : x(at) + 84, 52, kept, x(at) > 230 ? 1 : -1)}${slide(bust(you(kept == null || kept > .7 ? 'ready' : 'worried'), 0, 0, .78), [x(4), 150], [x(at), 150])}
-    <path d="M104 150H360V180H104Z" fill="${NIGHT}"/><rect x="${x(RANGE[0])}" y="152" width="${x(RANGE[1]) - x(RANGE[0])}" height="24" rx="8" fill="${MINT}" opacity=".4"/><path d="M${x(0)} 164H352" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-dasharray="${26 - quick * 2} 13" opacity=".85"/>`, moving);
+    <path d="M104 150H360V180H104Z" fill="${NIGHT}"/><rect x="${x(range[0])}" y="152" width="${x(range[1]) - x(range[0])}" height="24" rx="8" fill="${MINT}" opacity=".4"/><path d="M${x(0)} 164H352" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-dasharray="${26 - quick * 2} 13" opacity=".85"/>`, moving);
 }
 const boothScene = r => booth({ pace: r.pace || simSet().pace });
 function boothLast(s) { const timed = s.lag.map(l => l.s).filter(t => t != null).sort((a, b) => a - b); return booth({ pace: s.pace, lag: timed.length ? timed[timed.length >> 1] : null, kept: (s.of - s.lost) / s.of, moving: true }); }
+
+/* The note-taking gym: you at a desk by lamplight, and a pad of notes ------------------ */
+
+const notepad = sheet => scenery('notepad', `${PANEL}${lamp(70, AMBER)}${lamp(300, CYAN)}${bust(you(), 74, 160, .95)}${as('speaks', bust(facing(cast(sheet.lines[0][0] === 'Q' ? 'Ms. Hart' : 'Doña Chela', 'calm')), 306, 160, .9))}${desk(-6, 146, 372, 40, '#5c1f58', PINK)}
+    <g transform="translate(140 60) rotate(-4)"><path d="M0 0h104v104H0z" fill="#fff"/><path d="M10 0v104" stroke="${CORAL}" stroke-width="2"/>${each(9, i => `<circle cx="${10 + i * 10.5}" cy="0" r="3" fill="${NIGHT}"/>`)}${['3:15 → $', '✗ no', '≈ 2 d <'].map((t, i) => `<text x="20" y="${30 + i * 26}" font-size="17" font-weight="700" fill="#2743e6">${esc(t)}</text>`).join('')}</g><path d="M214 146l34-40 7 6-34 40-11 5z" fill="${GOLD}"/>`);
 
 /* Sight translation: a clerk's window at night, a listener, and the clock ------------------ */
 
