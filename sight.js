@@ -69,7 +69,7 @@ function stuck(arg) { // your partner helps, and it counts as lost
 function finishSight() {
   const r = S.run; openIn(r).forEach(c => (r.missed[c.i] ||= []).push(c.k));
   const lines = Object.fromEntries(r.lines.map(i => [i, r.missed[i] || []])), words = courtWords(r.now.n, lines); r.marks = lostCards(words);
-  finishTool({ t: 'script', n: r.now.n, mode: 'sight', pick: 'sight', lines, added: 0, repeats: 0, used: r.used, spoke: r.spoke, helped: r.helped, way: r.way, ...words });
+  finishTool({ t: 'script', n: r.now.n, mode: 'sight', pick: 'sight', lines, added: 0, repeats: 0, used: r.used, spoke: r.spoke, helped: r.helped, way: r.way, ...words }); const aloud = scriptOf(r.now.n).who === 'Q'; lastWord(aloud ? 'Doña Chela' : 'Ms. Hart', mostly(scoreRun({ n: r.now.n, lines })), aloud ? 'es' : 'en');
 }
 
 /* Screens ------------------------------------------------------------------ */
@@ -114,7 +114,7 @@ const timesOf = x => clock(x.used) + (x.spoke == null ? '' : `: ${clock(x.used -
 const recordingNote = () => !Recorder.url ? '<p class="note">There’s no recording of this round.</p>' : `<h3>Your recording</h3>${Recorder.sound === 0 ? '<p class="note">No sound came in, so there’s nothing to hear in it.</p>' : ''}`;
 function sightEnd(x) {
   const paper = scriptOf(x.n), s = scoreRun(x);
-  return `${counterLast(x)}<h1>You kept ${s.of - s.lost} of ${s.of} details.</h1><p>${esc(paper.title)}, into ${intoOf(paper)}, in ${timesOf(x)}.${x.used > SIGHT ? ' That’s over the six minutes, so let go of a phrase sooner when you’re stuck.' : ''}${x.helped ? ` I gave you ${plural(x.helped, 'phrase')}.` : ''}</p>${workOn(worstOf(x))}
+  return `${counterLast(x)}${says(S.run, 80)}<h1>You kept ${s.of - s.lost} of ${s.of} details.</h1><p>${esc(paper.title)}, into ${intoOf(paper)}, in ${timesOf(x)}.${x.used > SIGHT ? ' That’s over the six minutes, so let go of a phrase sooner when you’re stuck.' : ''}${x.helped ? ` I gave you ${plural(x.helped, 'phrase')}.` : ''}</p>${workOn(worstOf(x))}
   ${x.delivery ? `<h3>Your delivery</h3><p>${deliveryText(x.delivery)}</p>` : ''}${wonBack(x)}
   ${endFoot(button('sight', 'Another document', 'main'))}`;
 }

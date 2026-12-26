@@ -16,8 +16,12 @@ function openDocket() {
   openGame('The docket', tool, { now: tool, phase: 'meet', lines, at: 0, missed: {}, added: 0, repeats: 0 });
   loadDocket(S.run);
 }
+function noted(r) { // after your marks: the judge has a word once a matter is over
+  const now = r.missed[r.lines[r.at]], clean = !now.length && !r.addedHere, mood = marked(r, clean ? (r.streak || 0) + 1 : 0, now.length); r.clean = (r.clean || 0) + clean;
+  r.reply = null; if (r.at % 2) answerBack(r, 'Judge', !clean || r.missed[r.lines[r.at - 1]]?.length ? 'miss' : mood);
+}
 const loadDocket = r => r.lines.forEach(id => DOCKET.tapeOf(id).load());
-const docketTop = r => `<p class="count">Matter ${Math.floor(r.at / 2) + 1} of ${r.lines.length / 2}. ${r.at % 2 ? 'The answer, in Spanish' : 'The court, in English'}.</p>`;
+const docketTop = r => `<p class="count">Matter ${Math.floor(r.at / 2) + 1} of ${r.lines.length / 2}. ${r.at % 2 ? 'The answer, in Spanish' : 'The court, in English'}.</p>${onPage(r)}`;
 
 function docketMeet(r) {
   const tapes = r.lines.map(DOCKET.tapeOf), failed = tapes.some(t => t.state === 'failed'), ready = failed || tapes.every(t => t.sound), best = docketRuns(docs()).at(-1), s = best && scoreRun(best);
@@ -27,6 +31,6 @@ function docketMeet(r) {
     <div class="foot">${failed ? '<p>The voices didn’t download, so your phone’s own voice will read. It needs silent mode off.</p>' : ''}${ready ? `<div class="two">${button('docket', 'Another list', 'plain')}${button('begin', 'Call the first', 'main')}</div>` : '<p role="status">Getting the voices…</p>'}</div>`;
 }
 const GAVEL = '<svg viewBox="0 0 120 120" aria-hidden="true"><g transform="rotate(-32 60 50)"><rect class="wood" x="38" y="22" width="44" height="26" rx="5"/><rect class="band" x="33" y="20" width="8" height="30" rx="4"/><rect class="band" x="79" y="20" width="8" height="30" rx="4"/><rect class="wood" x="56" y="48" width="8" height="52" rx="4"/></g><rect class="band" x="14" y="98" width="56" height="10" rx="5"/></svg>';
-const docketEnd = x => { const s = scoreRun(x); return `${benchLast(x)}<h1>Court is adjourned.</h1>${outcome(s)}<p>And ${x.kept.length} of ${x.kept.length + x.dropped.length} court terms.</p>${workOn(worstOf(x))}${wonBack(x)}
+const docketEnd = x => { const s = scoreRun(x); return `${benchLast(x)}${says(S.run, 74)}<h1>Court is adjourned.</h1>${outcome(s)}<p>And ${x.kept.length} of ${x.kept.length + x.dropped.length} court terms.</p>${workOn(worstOf(x))}${wonBack(x)}
   ${endFoot(button('docket', 'A new list', 'main'))}`; };
 const docketActs = { docket: openDocket };

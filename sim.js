@@ -75,7 +75,7 @@ function simFinish() {
     out.push({ t: 'script', n: id, mode: 'sim', pick: 'sim', added: 0, repeats: 0, lines, pace: r.pace, how: r.how, felt: r.felt,
       lag: r.how === 'off' ? [] : s.cues.map((c, i) => [c, i]).filter(([c]) => s.lines[c.n].id === id).map(([c, i]) => [s.lines[c.n].i, r.lag[i] ?? null]), ...words });
   }
-  r.marks = marks; r.results.push(...out); finishTool();
+  r.marks = marks; r.results.push(...out); finishTool(); lastWord('Mr. Okafor', mostly(simSum(out)));
 }
 
 /* Reading a round ---------------------------------------------------------- */

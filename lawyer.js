@@ -32,7 +32,7 @@ function beginRound() {
   S.run = { day: iso(), i: null, kind: 'lawyer', sec: 0, results: [], marks: {}, from, at: from, row: 0, kept: [], before: bestRound(docs()).row };
   nextStretch();
 }
-function nextStretch() { S.run.lines = deal(S.run); talk(); }
+function nextStretch() { const r = S.run; marked(r, r.at - r.from); r.lines = deal(r); talk(); }
 function talk() {
   const r = S.run; if (!Lawyer.sound) { r.phase = 'ready'; go({}); return Lawyer.load(); }
   r.phase = 'talk'; go({});
@@ -50,7 +50,7 @@ const term = key => { const [n, i] = key.split('-'), [en, es] = n === 'trap' ? T
 function keepUp() {
   const r = S.run, keys = termsSaid(r), kept = keys.filter(k => !(k in r.marks));
   r.kept = [...new Set([...r.kept, ...kept])].filter(k => !(k in r.marks)); r.row += kept.length;
-  if (kept.length < keys.length) return endRound();
+  if (kept.length < keys.length) { endRound(); return lastWord('lawyer', r.before && r.row > r.before ? 'best' : 'out'); }
   r.at++; nextStretch();
 }
 function endRound() {
@@ -92,7 +92,7 @@ function lawyerView(r) {
     <div class="foot">${button('keepup', lost ? `I dropped ${lost === 1 ? 'one' : lost}, end the round` : next > level ? `Kept them all, on to level ${next}` : 'Kept them all, keep going', lost ? 'plain main lost' : 'main')}</div>`;
   }
   const dropped = Object.keys(r.marks).map(term), line = stretch(r).find(l => l.keys.some(k => k in r.marks));
-  return `${chaseScene(r)}<h1>${r.row > r.before ? `New best: ${r.row} in a row.` : r.row ? `You kept ${r.row} in a row.` : 'The lawyer got a head start.'}</h1>
+  return `${chaseScene(r)}${says(r, 50)}<h1>${r.row > r.before ? `New best: ${r.row} in a row.` : r.row ? `You kept ${r.row} in a row.` : 'The lawyer got a head start.'}</h1>
   <p>You were at level ${level}, ${levelName(level)}, at about ${pace} words a minute.${r.row > r.before ? r.before ? ` Your best was ${r.before}.` : '' : r.before ? ` Your best is ${r.before}.` : ' The first stretch is the easiest place to try again.'}</p>
   ${dropped.length ? `${termList(Object.keys(r.marks))}
   <p class="after">From tomorrow the lawyer brings ${dropped.length === 1 ? 'it' : 'them'} back, and so do your cards.</p>` : ''}
@@ -101,7 +101,7 @@ function lawyerView(r) {
 }
 
 const lawyerActs = {
-  lawyer() { go({ run: { day: iso(), i: null, kind: 'lawyer', phase: 'intro', sec: 0, results: [], marks: {} } }); Lawyer.load(); },
+  lawyer() { go({ run: { day: iso(), i: null, kind: 'lawyer', phase: 'intro', sec: 0, results: [], marks: {} } }); Lawyer.load(); loadTalk(S.run); },
   speeches() { Lawyer.load(); draw(); }, lawyerlevel(n) { S.lawyerLevel = +n; keep(); draw(); },
   chase: beginRound, talk, keepup: keepUp,
   dropped(key) { const m = S.run.marks; key in m ? delete m[key] : m[key] = 0; keep(); draw(); },

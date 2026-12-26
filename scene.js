@@ -12,6 +12,7 @@ const SHOWS = {
 // A case from your books plays as a mock witness, with the phone's own voice.
 SHOWS.book = { ...SHOWS.witness, name: 'From your books', get scenes() { return Cases.scenes; }, tape: { load() {} }, next: 'Next case', how: 'The jury hears only you. Carry a whole line and one more juror follows the story. Lose or change something, and jurors drift away.' };
 const SCENES = [...SHOWS.contact.scenes, ...SHOWS.witness.scenes], inCourt = scene => scene.kind !== 'contact', stage = scene => inCourt(scene) ? 'witness' : 'contact';
+const hearer = r => lineOf(r.now.n, r.lines[r.at]).who === 'Q' ? 'A' : 'Q'; // the side that you're interpreting for
 const sceneOf = r => r.now?.mode === 'scene' && [...SCENES, ...Cases.scenes].find(s => s.id === r.now.n);
 function sideOf(scene, who) {
   const [name, hides, hint, pitch] = scene.sides[who], them = `${inCourt(scene) ? '' : 'The '}${name}`;
@@ -56,9 +57,14 @@ const lostIn = (r, i) => r.missed[i] || [];
 function takeIt() { // after your marks: the other side reacts, and the meter moves
   const r = S.run, show = SHOWS[sceneOf(r).kind];
   if (r.trial) return onRecord();
-  const lost = lostIn(r, r.lines[r.at]).length + (r.addedHere ? 1 : 0);
+  const gone = lostIn(r, r.lines[r.at]).length, lost = gone + (r.addedHere ? 1 : 0), mood = marked(r, lost ? 0 : (r.streak || 0) + 1, gone);
   r.missed[r.lines[r.at]] ||= []; r.was = r.level; r.sawTrust = trustOf(r); if (!lost) r.waited = 0; r.level = Math.max(0, Math.min(show.full, r.level + (!lost ? 1 : -fall(r, lost))));
-  r.phase = 'react'; Voice.hush(); go({});
+  r.phase = 'react'; const pitch = reaction(r, mood); Voice.hush(); go({}); talkBack(pitch);
+}
+const JURORS = { 'Juror 1': 0, 'Juror 3': 2, 'Juror 4': 3, 'Juror 8': 7 }; // the ones who speak, and their seats
+function reaction(r, mood) { // says who speaks and what, and gives back how deep their voice is
+  const scene = sceneOf(r), side = hearer(r); if (!inCourt(scene)) { answerBack(r, scene.sides[side][0], mood, side === 'A' ? 'es' : 'en'); return sideOf(scene, side).pitch; }
+  answerBack(r, shuffle(Object.keys(JURORS)).sort((a, b) => /miss|bad/.test(mood) ? 0 : (JURORS[a] >= r.level) - (JURORS[b] >= r.level))[0], mood); return 1; // a good word comes from someone who follows you
 }
 const turnOf = (scene, i, lost) => (scene.branches || []).findIndex(b => b.at === i && lost.includes(b.k));
 function onRecord() { // the trial goes on from whatever you said, and nobody warns you
@@ -67,7 +73,7 @@ function onRecord() { // the trial goes on from whatever you said, and nobody wa
   sceneOn();
 }
 function sceneOn() {
-  const r = S.run; if (r.level && doubtNow(r)) { r.phase = 'objection'; return go({}); }
+  const r = S.run; if (r.level && doubtNow(r)) { r.phase = 'objection'; r.fx = ''; answerBack(r, rivalCounsel(sceneOf(r)), 'objection'); go({}); return talkBack(); }
   if ((r.level || r.trial) && r.at + 1 < r.lines.length) return nextLine();
   r.added += r.addedHere ? 1 : 0; Recorder.clear();
   const words = courtWords(r.now.n, r.missed); r.marks = lostCards(words);
@@ -76,14 +82,14 @@ function sceneOn() {
 
 /* Screens ------------------------------------------------------------------ */
 
-const meter = (show, level, was = level) => `<div class="meter" role="img" aria-label="${show.meter}: ${level} of ${show.full}"><b>${show.meter}</b>${Array.from({ length: show.full }, (_, i) => `<i class="${i < level ? 'lit' : ''} ${(i < level) !== (i < was) ? 'new' : ''}"></i>`).join('')}</div>`;
+const meter = (show, level, was = level) => `<div class="meter" role="img" aria-label="${show.meter}: ${level} of ${show.full}"><b>${show.meter}</b>${Array.from({ length: show.full }, (_, i) => `<i class="${i < level ? 'lit' : ''} ${(i < level) !== (i < was) ? 'new' : ''}" style="--i:${i}"></i>`).join('')}</div>`;
 const MISHEARD = {
   n: who => `${who} heard a different number, date or time.`, p: who => `${who} didn’t catch who or where.`, h: who => `It reached ${lower(who)} more certain, or less, than it was said.`,
   l: who => `A legal word went missing, and ${lower(who)} didn’t notice.`, m: who => `A piece of the story never reached ${lower(who)}.`, t: who => `${who} got the words, but not the tone.`,
 };
 
 function sceneView(r) {
-  const scene = sceneOf(r), show = SHOWS[scene.kind], i = r.lines[r.at], { who } = lineOf(scene.id, i), from = who === 'Q' ? 'en' : 'es', side = sideOf(scene, who), other = sideOf(scene, who === 'Q' ? 'A' : 'Q');
+  const scene = sceneOf(r), show = SHOWS[scene.kind], i = r.lines[r.at], { who } = lineOf(scene.id, i), from = who === 'Q' ? 'en' : 'es', side = sideOf(scene, who), other = sideOf(scene, hearer(r));
   if (r.phase === 'meet') {
     const [a, q] = [sideOf(scene, 'A'), sideOf(scene, 'Q')], card = (s, lang) => `<div>${face(lang === 'es' ? s.draw() : facing(s.draw()))}<b>${esc(s.them)}</b><span class="${lang}">${lang === 'es' ? 'In Spanish' : 'In English'}</span><p>${esc(s.hint)}</p></div>`, ready = show.tape.sound || show.tape.state === 'failed' || scene.kind === 'book';
     return `<p class="count">${esc(scene.place)}</p><h1>${esc(scene.title)}</h1><div class="space sides ${stage(scene)}">${card(a, 'es')}${card(q, 'en')}</div>
@@ -94,19 +100,19 @@ function sceneView(r) {
     <div class="foot">${show.tape.state === 'failed' ? '<p>The voices didn’t download, so your phone’s own voice will read. It needs silent mode off.</p>' : ''}${ready ? `<div class="two">${button(scene.kind, show.next, 'plain')}${button('begin', r.trial ? 'Open the trial' : show.open, 'main')}</div>` : `<p role="status">Getting their voices. It’s ${show.size}, and only this once.</p>`}</div>`;
   }
   const top = `<p class="count">Line ${r.at + 1}${r.trial ? '' : ` of ${r.lines.length}`}. ${esc(side.them)}, in ${from === 'en' ? 'English' : 'Spanish'}.</p>`;
-  if (r.phase === 'hear') return `${top}${inCourt(scene) ? meter(show, r.level) : ''}<div class="card hear space ${stage(scene)}">
+  if (r.phase === 'hear') return `${top}${inCourt(scene) ? onPage(r) : ''}<div class="card hear space ${stage(scene)}">
       ${button('play', `${meetingScene(r)}<span>${!r.heard ? 'Play the line' : !r.trial ? 'Play it again' : r.repeats < 2 ? `Repeat, ${2 - r.repeats} left` : 'No repeats left'}</span>`, `play who ${from}`, r.heard && r.trial && r.repeats >= 2 ? 'no' : '')}
       <p class="big">Interpret it into ${from === 'en' ? 'Spanish' : 'English'} for ${other.listener.replace(/^The /, 'the ')}.</p>
       ${answerTools(r)}
-    </div><div class="foot">${hearing(r) ? '' : button('reveal', 'Show the answer', r.heard && !byVoice() ? 'main' : 'plain')}</div>${trustBar(r)}`;
+    </div><div class="foot">${hearing(r) ? '' : button('reveal', 'Show the answer', r.heard && !byVoice() ? 'main' : 'plain')}</div>${inCourt(scene) ? '' : onPage(r)}`;
   if (r.phase === 'objection') return objectionView(r, show);
   if (r.phase === 'ruling') return rulingView(r, show);
   // How it went over
   const lost = lostIn(r, i), turns = scene.turns[i] || {}, kinds = details(scene.id, i), told = lost.filter(k => turns[k]), them = other.listener;
   const news = lost.length ? (told.length ? told.map(k => turns[k]) : [MISHEARD[kinds[lost[0]].kind](them)]).slice(0, 2) : r.addedHere ? [`${them} answer${inCourt(scene) ? 's' : ''} something nobody said.`] : [other.glad[r.at % other.glad.length]];
   const last = r.level ? r.at + 1 === r.lines.length && !doubtNow(r) : true, up = r.level - r.was;
-  return `${top}${inCourt(scene) ? meter(show, r.level, r.was) : ''}<div class="card space ${stage(scene)}">${reactionScene(r)}<p class="big">${news.map(esc).join('<br>')}</p></div>
-  <div class="foot"><p>${lost.length || r.addedHere ? `${lost.length ? `You lost ${plural(lost.length, 'detail')}` : 'You added something'}${up ? `, so ${show.meter === 'Trust' ? 'trust drops' : 'the jury shrinks'} by ${-up}` : ''}.` : r.level === show.full ? `Every detail got through. ${show.meter === 'Trust' ? 'Trust can’t get any higher.' : 'All twelve are with you.'}` : `Every detail got through, so ${show.meter === 'Trust' ? 'trust grows' : 'one more juror follows'}.`}</p>${button('sceneon', last ? 'See how it ends' : 'Next line', 'main')}</div>${trustBar(r)}`;
+  return `${top}${inCourt(scene) ? pulse(r) : ''}<div class="card space ${stage(scene)}">${reactionScene(r)}${says(r, inCourt(scene) ? seatAt(JURORS[r.reply?.who])[0] / 3.6 : hearer(r) === 'A' ? 20 : 80)}<p class="big">${news.map(esc).join('<br>')}</p></div>
+  <div class="foot"><p>${lost.length || r.addedHere ? `${lost.length ? `You lost ${plural(lost.length, 'detail')}` : 'You added something'}${up ? `, so ${show.meter === 'Trust' ? 'trust drops' : 'the jury shrinks'} by ${-up}` : ''}.` : r.level === show.full ? `Every detail got through. ${show.meter === 'Trust' ? 'Trust can’t get any higher.' : 'All twelve are with you.'}` : `Every detail got through, so ${show.meter === 'Trust' ? 'trust grows' : 'one more juror follows'}.`}</p>${button('sceneon', last ? 'See how it ends' : 'Next line', 'main')}</div>${inCourt(scene) ? '' : pulse(r)}`;
 }
 
 function sceneEnd(x) {
@@ -134,6 +140,6 @@ function trialEnd(x) {
   ${endFoot(button(scene.kind, 'Another trial', 'main'))}`;
 }
 
-const sceneActs = { contact: () => go({ run: null, tab: 'games', pick: 'contact' }), race: name => openScene('contact', nextScene('contact', name).id, name), witness: () => openScene('witness'), begin() { conceal(S.run); S.run.phase = 'hear'; go({}); play(); }, takeit: takeIt, sceneon: sceneOn, rule,
+const sceneActs = { contact: () => go({ run: null, tab: 'games', pick: 'contact' }), race: name => openScene('contact', nextScene('contact', name).id, name), witness: () => openScene('witness'), begin() { conceal(S.run); S.run.phase = 'hear'; S.run.reply = null; go({}); play(); }, takeit: takeIt, sceneon: sceneOn, rule,
   trial(v) { S.trial = S.run.trial = !!v; keep(); draw(); },
   rewind(to) { const [id, at] = to.split(':'); openScene(scriptOf(id).kind, id); S.run.lines = S.run.lines.slice(+at); draw(); } };

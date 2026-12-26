@@ -13,7 +13,7 @@ const doubtNow = r => (r.doubts || []).find(d => d.at === r.lines[r.at] && !r.ca
 function rule(stood) { // the judge decides, and the jury notices
   const r = S.run, { at, k } = doubtNow(r), real = isError(r.now.n, doubtNow(r)), right = real !== !!+stood;
   r.ruled = doubtNow(r); r.calls.push({ at, k, real, right }); r.was = r.level; r.level = Math.max(0, Math.min(SHOWS[sceneOf(r).kind].full, r.level + (right ? 1 : -1)));
-  r.phase = 'ruling'; go({});
+  r.phase = 'ruling'; answerBack(r, 'Judge', real ? 'sustained' : 'overruled'); go({}); talkBack();
 }
 
 /* Screens ------------------------------------------------------------------ */
@@ -24,7 +24,7 @@ const objectionView = (r, show, d = doubtNow(r)) => `${objectionScene(r)}<p clas
   <div class="foot"><div class="two">${button('rule', 'Correct it', 'main', 0)}${button('rule', 'Stand by it', 'main', 1)}</div></div>`;
 function rulingView(r, show) {
   const d = r.ruled, { real, right } = r.calls.at(-1), part = answerParts(lineOf(r.now.n, d.at).answer).find(p => p.k === d.k), up = r.level - r.was;
-  return `${rulingScene(r)}<p class="count">The judge has decided.</p>${meter(show, r.level, r.was)}<h1>${real ? right ? 'Sustained, and you caught it.' : 'Sustained. That error was real.' : right ? 'Overruled. It was a bluff.' : 'It was a bluff, and you gave in.'}</h1>
+  return `${rulingScene(r)}<p class="count">The judge has decided.</p>${pulse(r)}<h1>${real ? right ? 'Sustained, and you caught it.' : 'Sustained. That error was real.' : right ? 'Overruled. It was a bluff.' : 'It was a bluff, and you gave in.'}</h1>
   <p>${esc(d.why)}</p>${real ? bothSides(r.now.n, d.at, [d.k]) : recordBox(r, d)}
   <p class="note">Say it aloud: “Your Honor, ${real ? `the interpreter would like to correct the record. The correct rendition is <b>${esc(part.text)}</b>.` : 'the interpreter stands by the rendition.'}” You’re always “the interpreter”, so the record shows who is speaking.</p>
   <div class="foot">${up ? `<p>${up > 0 ? 'One more juror trusts you.' : 'One juror isn’t so sure about you now.'}</p>` : ''}${button('sceneon', r.at + 1 === r.lines.length || !r.level ? 'See how it ends' : 'Next line', 'main')}</div>`;

@@ -81,7 +81,7 @@ const tape = file => ({
     try { const got = await fetch(file); if (!got.ok) throw got.status; this.sound = await got.arrayBuffer(); this.state = 'ready'; } catch { this.state = 'failed'; }
     if (['intro', 'meet', 'ready', 'setup', 'marks', 'card', 'part'].includes(S.run?.phase)) draw();
   },
-  play(cuts, speed, more) { Voice.start(new Blob(cuts.map(([from, to]) => this.sound.slice(from, to)), { type: 'audio/mpeg' }), speed, more); },
+  play(cuts, speed, more, before = []) { Voice.start(new Blob([...before, ...cuts.map(([from, to]) => this.sound.slice(from, to))], { type: 'audio/mpeg' }), speed, more); },
 });
 if (Voice.works) speechSynthesis.getVoices(); // iPhones load the list only once asked
 

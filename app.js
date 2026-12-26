@@ -106,7 +106,7 @@ function deck({ sets, review = [], flagged }) {
 }
 
 // A round of its own, outside the day's steps.
-const openGame = (name, tool, more) => go({ run: { day: iso(), i: null, kind: 'drill', name, sec: 0, results: [], tools: [tool], tool: 0, ...more } });
+const openGame = (name, tool, more) => { go({ run: { day: iso(), i: null, kind: 'drill', name, sec: 0, results: [], tools: [tool], tool: 0, ...more } }); loadTalk(S.run); };
 
 function openTool(tool) {
   if (tool.t === 'sim') return simTool();
@@ -278,7 +278,7 @@ function mockSummary(mock) {
 /* Witness scripts: hear a line, interpret it, then mark what got lost ------ */
 
 // Once you've heard a line: answer by voice, or record yourself.
-const answerTools = r => !r.heard ? '' : (Recorder.live || r.now.mode === 'mock' ? '' : voiceAnswer(r)) + (Recorder.works && !S.noMic && !hearing(r) && !r.consent && !byKeys() ? button('record', Recorder.live ? 'Stop recording' : 'Record it to listen back', Recorder.live ? 'small live' : 'small') : '');
+const answerTools = r => !r.heard ? '' : (inBox(r) ? pulse(r) : '') + (Recorder.live || r.now.mode === 'mock' ? '' : voiceAnswer(r)) + (Recorder.works && !S.noMic && !hearing(r) && !r.consent && !byKeys() ? button('record', Recorder.live ? 'Stop recording' : 'Record it to listen back', Recorder.live ? 'small live' : 'small') : '');
 
 function scriptView(r, t) {
   if (r.phase !== 'mark' && sceneOf(r)) return sceneView(r);
@@ -291,7 +291,7 @@ function scriptView(r, t) {
   const top = isSteal(r) ? fightTop(r) + rulingOn(r) : isRally(r) ? rallyTop(r) : isDocket(r) ? docketTop(r) : `<p class="count">${esc(script.title[0].toUpperCase() + script.title.slice(1))}, line ${r.at + 1}${r.trial ? '' : ` of ${r.lines.length}`}. ${scene ? esc(sideOf(scene, who).them) : who === 'Q' ? 'The lawyer' : 'The witness'}, in ${from === 'en' ? 'English' : 'Spanish'}.</p>`;
   if (r.phase === 'hear') {
     const mock = t.mode === 'mock', spent = mock && r.repeats >= 2;
-    return `${top}<div class="card hear">${isDocket(r) ? benchScene(r) : ''}
+    return `${top}<div class="card hear">${isDocket(r) ? benchScene(r) + says(r, 74) : ''}
       ${button('play', r.heard ? (mock ? `Repeat, ${2 - r.repeats} left` : 'Play it again') : 'Play the line', `play ${from}`, r.heard && spent ? 'no' : '')}
       <p class="big">${same ? `Retell it in ${into}, without notes.` : t.mode === 'other' ? `Retell it in ${into}, without notes.` : `Interpret it into ${into}.`}</p>
       ${Voice.missing(from) && !Voice.recorded ? `<p class="note">This device has no ${from === 'en' ? 'English' : 'Spanish'} voice. Record the script with your phone’s recorder, or read the line once and cover it.</p>` : ''}
@@ -306,7 +306,7 @@ function scriptView(r, t) {
   <div data-help>${markHelp(r, to)}</div>${r.extra ? `<ul class="compare"><li class="doubt">${sign('unsure')}<p>I heard a “no” or “not” that isn’t in the line. Did it change the meaning?</p>${r.addedHere ? '' : `<div class="pills">${addedButton(r)}</div>`}</li></ul>` : ''}
   ${listenBack(r)}${r.said ? setRight(r, to.lang) : `<div class="pills">${addedButton(r)}</div>`}
   <div class="foot">
-  ${scene ? button('takeit', r.trial ? 'Put it on the record' : SHOWS[scene.kind].act, 'main') : isSteal(r) ? nextButton(r) : isRally(r) ? button('returned', returnLabel(r), 'main') : button('nextline', last ? 'Finish' : 'Next line', 'main')}</div>${trustBar(r)}`;
+  ${scene ? button('takeit', r.trial ? 'Put it on the record' : SHOWS[scene.kind].act, 'main') : isSteal(r) ? nextButton(r) : isRally(r) ? button('returned', returnLabel(r), 'main') : button('nextline', last ? 'Finish' : 'Next line', 'main')}</div>${hasTrust(r) ? pulse(r) : ''}`;
 }
 
 // What you should end up saying: our version in the other language, or the same line when you're only retelling it.
@@ -324,25 +324,26 @@ const lineToMark = (id, i, n, missed, more = '') => { const { who, text, answer 
   return `<div class="said"><p lang="${from}">${esc(plain(text))}</p><p class="answer" lang="${to}">${keyed(parts, lost, 'lost', k => `${n}:${k}:${id}:${i}`)}</p><div data-help>${lineHelp(id, i, parts, lost, to)}</div>${more}</div>`; };
 function toggle(lost, k, el) { const at = lost.indexOf(k); at < 0 ? lost.push(k) : lost.splice(at, 1); el.setAttribute('aria-pressed', at < 0); keep(); }
 
-const UNANSWERED = { heard: false, addedHere: false, said: '', silent: '', sure: false, marked: null, check: false, consent: false }; // a line before you've said anything
+const UNANSWERED = { reply: null, fx: '', heard: false, addedHere: false, said: '', silent: '', sure: false, marked: null, check: false, consent: false }; // a line before you've said anything
+const carried = ({ reply, fx }) => ({ reply, fx }); // what you just did shows, and is spoken of, as the next line starts
 function nextLine() {
   const r = S.run, t = r.now, i = r.lines[r.at], wasHeard = r.phase === 'hear' || t.mode !== 'score';
   if (t.mode !== 'mock') r.missed[i] ||= [];
-  r.added += r.addedHere ? 1 : 0; Recorder.clear();
+  if (isDocket(r)) noted(r); r.added += r.addedHere ? 1 : 0; Recorder.clear();
   const words = isDocket(r) && courtWords(t.n, r.missed); if (words) r.marks = lostCards(words);
-  if (r.at + 1 === r.lines.length) return finishTool({ t: 'script', n: t.n, mode: t.mode, pick: t.pick, lines: r.missed, added: r.added, repeats: r.repeats, ...words });
-  go({ run: { ...r, at: r.at + 1, ...UNANSWERED, phase: t.mode === 'score' ? 'mark' : 'hear' } });
+  if (r.at + 1 === r.lines.length) { finishTool({ t: 'script', n: t.n, mode: t.mode, pick: t.pick, lines: r.missed, added: r.added, repeats: r.repeats, ...words }); return isDocket(r) && lastWord('Judge', 'done'); }
+  go({ run: { ...r, at: r.at + 1, ...UNANSWERED, ...isRally(r) || isDocket(r) ? carried(r) : {}, phase: t.mode === 'score' ? 'mark' : 'hear' } });
   if (wasHeard && t.mode !== 'score') play();
 }
 
 function play() {
   Listen.cancel();
   const r = S.run, i = r.lines[r.at], { who, text: line } = lineOf(r.now.n, i), lang = who === 'Q' ? 'en' : 'es', scene = sceneOf(r), script = scriptOf(r.now.n), [sound, cut] = isSteal(r) ? fightSound(r) : [scene ? SHOWS[scene.kind].tape : script.tapeOf?.(i) || script.tape, script.cuts?.[i] || script.branches?.[i.slice(1)].cut];
-  if (r.heard) { if ((['mock', 'rally', 'steal'].includes(r.now.mode) || r.trial) && r.repeats >= (isSteal(r) ? foeOf(r).repeats : 2)) return; r.repeats++; }
+  const first = r.heard ? [] : before(r); if (r.heard) { if ((['mock', 'rally', 'steal'].includes(r.now.mode) || r.trial) && r.repeats >= (isSteal(r) ? foeOf(r).repeats : 2)) return; r.repeats++; }
   r.heard = true; keep(); draw();
   const el = $('.play');
   if (!sound?.sound || !Voice.recorded) return Voice.say(plain(line), lang, el);
-  sound.play([cut], (scene ? sideOf(scene, who).pitch : isRally(r) && playerOf(r.now.n).speed || 1) * Voice.speed, { deep: !!scene, begun: () => Voice.light(el), otherwise: () => Voice.instead(plain(line), lang, el) });
+  sound.play([cut], (scene ? sideOf(scene, who).pitch : isRally(r) && playerOf(r.now.n).speed || 1) * Voice.speed, { deep: !!scene, begun: () => Voice.light(el), otherwise: () => Voice.instead(plain(line), lang, el) }, first);
 }
 
 /* After each step ---------------------------------------------------------- */
@@ -493,7 +494,7 @@ const acts = {
     const r = S.run; Local.set('listen', v || null); if (Listen.live) { Answers.unheard('changed to the keyboard', Listen.tongue(wants(r))); Listen.cancel(); } if (r) { r.consent = false; r.silent = ''; }
     if (listening() && r && !isSight(r)) return answer(); draw(); $('#said')?.focus();
   },
-  typed() { const text = saidInBox(); if (text) { heardAnswer([text]); markAnswer(); } },
+  typed() { const text = saidInBox(); if (text) { Patience.checked(); heardAnswer([text]); markAnswer(); } },
   marks: markAnswer, again() { const r = S.run; Misheard.add(r.raw, r.said, Listen.tongue(wants(r))); r.check = false; answer(); }, relisten() { Answers.unheard('started again', Listen.tongue(wants(S.run))); Listen.cancel(); answer(); },
   ...misheardActs, ...feedbackActs, ...hearingActs,
   recall: how => finishStep({ recall: how }), finish: () => finishStep(), next: () => finishTool(),
@@ -623,6 +624,7 @@ if (S.run && isSteal(S.run) && !S.run.fight && S.run.phase !== 'end') S.run = nu
 if (S.run && isRally(S.run)) scriptOf(S.run.now.n).tape.load();
 if (S.run?.fight) loadRound(S.run);
 if (S.run && isDocket(S.run)) loadDocket(S.run);
+if (S.run) loadTalk(S.run);
 draw(); Store.open(); if (S.told) { say(S.told); delete S.told; keep(); }
 if (HOME && location.protocol === 'https:' && navigator.serviceWorker) {
   const updating = navigator.serviceWorker.controller; // a newer version shows at once and keeps your place, unless you're typing or recording

@@ -36,25 +36,27 @@ const returnLabel = r => r.missed[r.lines[r.at]]?.length || r.addedHere ? r.faul
 function returned() { // after your marks: a longer sentence, a second serve, or the end
   const r = S.run, i = r.lines[r.at], lost = r.missed[i] ||= [], clean = !lost.length && !r.addedHere;
   r.slips = [...new Set([...r.slips, ...lost])];
-  if (clean && r.at + 1 < r.lines.length) { r.fault = false; return nextLine(); }
-  if (!clean && !r.fault) { r.added += r.addedHere ? 1 : 0; Recorder.clear(); go({ run: { ...r, fault: true, phase: 'hear', ...UNANSWERED, missed: {} } }); return play(); }
+  const more = clean ? r.at + 1 < r.lines.length : !r.fault, foe = playerOf(r.now.n).id, mood = marked(r, clean ? (r.streak || 0) + 1 : 0, lost.length); if (more) answerBack(r, foe, mood === 'bad' ? 'miss' : mood);
+  if (clean && more) { r.fault = false; return nextLine(); }
+  if (more) { r.added += r.addedHere ? 1 : 0; Recorder.clear(); go({ run: { ...r, fault: true, phase: 'hear', ...UNANSWERED, ...carried(r), missed: {} } }); return play(); }
   const lines = { [i]: r.slips }, words = courtWords(r.now.n, lines); r.marks = lostCards(words);
-  finishTool({ t: 'script', n: r.now.n, mode: 'rally', pick: 'all', lines, row: clean ? details(r.now.n, i).length : r.at && details(r.now.n, i - 1).length, added: r.added + (r.addedHere ? 1 : 0), repeats: r.repeats, ...words });
+  finishTool({ t: 'script', n: r.now.n, mode: 'rally', pick: 'all', lines, row: clean ? details(r.now.n, i).length : r.at && details(r.now.n, i - 1).length, added: r.added + (r.addedHere ? 1 : 0), repeats: r.repeats, ...words }); lastWord(foe, clean ? 'won' : 'out');
 }
 
 /* Screens ------------------------------------------------------------------ */
 
 const NET = '<svg viewBox="0 0 120 120" aria-hidden="true"><path class="net" d="M14 96H106M60 96V58M60 58H60"/><path class="mesh" d="M54 60h12v34H54zM54 68h12M54 76h12M54 85h12M60 60v34"/><path class="arc" d="M18 84Q38 8 60 40T104 62"/><circle class="ball" cx="104" cy="62" r="9"/></svg>';
+const portrait = foe => face(cast(foe.face)).replace('class="face', 'class="speaks face');
 const rallyTop = r => `<p class="count">${esc(scriptOf(r.now.n).title)}. ${plural(details(r.now.n, r.lines[r.at]).length, 'detail')}${r.fault ? ', second try' : ''}.</p>`;
-const beads = (n, of) => `<div class="meter" role="img" aria-label="${n} of ${of} details"><b>Details</b>${Array.from({ length: of }, (_, i) => `<i class="${i < n ? 'lit' : ''}"></i>`).join('')}</div>`;
+const beads = (n, of) => `<div class="meter" role="img" aria-label="${n} of ${of} details"><b>Details</b>${Array.from({ length: of }, (_, i) => `<i class="${i < n ? 'lit' : ''}" style="--i:${i}"></i>`).join('')}</div>`;
 
 function rallyView(r) {
-  const rally = scriptOf(r.now.n), foe = playerOf(rally.id), into = rally.who === 'Q' ? 'Spanish' : 'English', full = details(rally.id, rally.lines.length - 1).length;
+  const rally = scriptOf(r.now.n), foe = playerOf(rally.id), into = rally.who === 'Q' ? 'Spanish' : 'English', full = rallySize(rally);
   if (r.phase === 'meet') return `<p class="count">${foe.name} serves. ${esc(rally.name)}, in ${rally.who === 'Q' ? 'English' : 'Spanish'}</p><h1>${esc(rally.title)}</h1>${rallyScene(r)}
     <p>Interpret the sentence into ${into}, without notes. Every time you keep it all, it comes back with one more detail. Lose something and you get one more try at that sentence.</p>
     <p class="note">${r.before ? `Your longest is ${plural(r.before, 'detail')} in one breath.` : `It starts with two details and can grow to ${full}.`} As on the exam, you get two repeats in all.</p>
     <div class="foot">${rally.tape.state === 'failed' ? '<p>The voice didn’t download, so your phone’s own voice will read. It needs silent mode off.</p>' : ''}${rally.tape.sound || rally.tape.state === 'failed' ? `<div class="two">${button('player', 'Another one', 'plain', foe.id)}${button('begin', 'Serve', 'main')}</div>` : '<p role="status">Getting the voice…</p>'}</div>`;
-  return `${rallyTop(r)}${beads(details(rally.id, r.lines[r.at]).length, full)}<div class="card hear">${rallyScene(r)}
+  return `${rallyTop(r)}${onPage(r)}<div class="card hear">${rallyScene(r)}${says(r, 0, portrait(foe))}
       ${button('play', !r.heard ? 'Play the sentence' : r.repeats < 2 ? `Repeat, ${2 - r.repeats} left` : 'No repeats left', `play ${rally.who === 'Q' ? 'en' : 'es'}`)}
       <p class="big">${r.fault ? `Once more, the same sentence. All of it, into ${into}.` : `Interpret it into ${into}, without notes.`}</p>
       ${answerTools(r)}
@@ -62,7 +64,7 @@ function rallyView(r) {
 }
 function rallyEnd(x) {
   const rally = scriptOf(x.n), [[i, lost]] = Object.entries(x.lines), whole = x.row === details(x.n, rally.lines.length - 1).length, before = longest(rallyRuns(docs()).slice(0, -1)), kind = lost.length && details(x.n, i)[lost.at(-1)].kind;
-  return `${rallyLast(x)}<h1>${whole ? 'You kept the whole sentence.' : x.row ? `${plural(x.row, 'detail')} in one breath.` : 'Out on the serve.'}</h1><p>${x.row > before ? before ? `A new best. It was ${before}.` : 'That’s the one to beat.' : `Your best is ${before}.`}${kind ? ` ${KINDS[kind].name} got away this time. Picture the scene while you listen, then tell what you see.` : ''}</p>
+  return `${rallyLast(x)}${says(S.run, 0, portrait(playerOf(x.n)))}<h1>${whole ? 'You kept the whole sentence.' : x.row ? `${plural(x.row, 'detail')} in one breath.` : 'Out on the serve.'}</h1><p>${x.row > before ? before ? `A new best. It was ${before}.` : 'That’s the one to beat.' : `Your best is ${before}.`}${kind ? ` ${KINDS[kind].name} got away this time. Picture the scene while you listen, then tell what you see.` : ''}</p>
   ${bothSides(x.n, i, lost)}
   ${wonBack(x)}
   ${endFoot(button('player', 'Next rally', 'main', playerOf(x.n).id))}`;

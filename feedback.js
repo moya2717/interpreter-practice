@@ -116,7 +116,7 @@ function reportList() {
 }
 // Under a card you got right: what else would have been right.
 function cardMore(c, lang) { const more = (WORDS[c.key]?.[HELP[lang].also] || []).map(([w]) => w).filter(w => w !== c[lang] && w !== S.run.match).slice(0, 4); return `${more.length ? `<p>You could also say ${listOf(more, lang)}.</p>` : ''}<div class="pills">${flagButton()}</div>`; }
-const redraw = () => { const y = scrollY; draw(); keep(); scrollTo(0, y); };
+const redraw = () => { rethink(S.run); const y = scrollY; draw(); keep(); scrollTo(0, y); };
 const feedbackActs = {
   means(k) { // counts now, and next time too
     const r = S.run, i = r.lines[r.at], { parts, lang } = target(r, r.now), { mine, shared } = exact(r.said, parts, lang)[k]; if (mine && r.marked[k] === 'lost' && !shared) Mine.add(mine, parts.find(p => p.k === +k).versions[0], lang);
