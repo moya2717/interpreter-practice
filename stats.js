@@ -14,11 +14,13 @@ const segments = line => line.split(/(\{\w[^}]*\})/).filter(Boolean).map(s => {
   return m ? { kind: m[1], term: m[2], text: m[3] } : { text: s };
 });
 const plain = line => segments(line).map(s => s.text).join('');
-// A line of a witness script or of a game's story, by its place in it.
-const scriptOf = n => PLAN.scripts[n - 1] || [...SCENES, ...RALLIES, ...MATCHES, ...SHEETS, ...COURT.parts, ...PAPERS, ...EXAMS.flatMap(e => e.parts), DOCKET, ...Cases.scenes, ...Cases.speeches].find(s => s.id === n);
+// A line of a witness script or of a game's story, by its place in it. A letter in front says that it only comes up because of what you did:
+// b where a lost word turned the talk, c the line itself again to correct the record, e how a later case opens, w what a race says while it's wary of you,
+// d what they say about the document you read before it, and its sentence once more.
+const scriptOf = n => PLAN.scripts[n - 1] || [...SCENES, ...RALLIES, ...MATCHES, ...SHEETS, ...COURT.parts, ...PAPERS, ...SEQUELS.papers, ...EXAMS.flatMap(e => e.parts), DOCKET, ...Cases.scenes, ...Cases.speeches].find(s => s.id === n);
 function lineOf(n, i) {
-  const s = scriptOf(n), b = /^b/.test(i) && s?.branches[i.slice(1)]; // a line that only comes up because something got lost
-  return b ? { who: b.line[0], text: b.line[1], answer: b.answer } : s?.lines[i] && { who: s.lines[i][0], text: s.lines[i][1], answer: s.answers[i] };
+  const s = scriptOf(n), [, how, at] = /^([bcdew])(\d+)$/.exec(i) || [], own = s?.[{ b: 'branches', d: 'about', e: 'openers', w: 'cold' }[how]]?.[at], k = at ?? i;
+  return own ? { who: own.line[0], text: own.line[1], answer: own.answer, cut: own.cut } : s?.lines[k] && { who: s.lines[k][0], text: s.lines[k][1], answer: s.answers[k], cut: s.cuts?.[k] };
 }
 // The answer line, cut the same way. Each detail keeps its number from the original, whatever order it comes in.
 const answerParts = line => line.split(/(\{\d+:[^}]*\})/).filter(Boolean).map(s => {
@@ -62,7 +64,7 @@ function scoreRun(r) {
   return out;
 }
 const scriptRuns = docs => runs(docs).filter(r => r.t === 'script' && r.mode !== 'mock' && Object.keys(r.lines).length);
-const scenePlays = (docs, kind) => runs(docs).filter(r => r.mode === 'scene' && scriptOf(r.n)?.kind === kind);
+const scenePlays = (docs, kind) => runs(docs).filter(r => r.mode === 'scene' && scriptOf(r.n)?.kind === kind && r.mend == null);
 const wholeRuns = docs => scriptRuns(docs).filter(r => r.pick === 'all' && ['interpret', 'score'].includes(r.mode));
 
 function lostByKind(rs) {

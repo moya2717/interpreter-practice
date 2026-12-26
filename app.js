@@ -296,7 +296,7 @@ function scriptView(r, t) {
   if (isNotes(r) && r.phase === 'meet') return notesMeet(r);
   const script = scriptOf(t.n), { who, text: line } = lineOf(t.n, r.lines[r.at]), from = who === 'Q' ? 'en' : 'es', scene = sceneOf(r);
   const same = t.mode === 'same', to = target(r, t), into = to.lang === 'es' ? 'Spanish' : 'English', last = r.at + 1 === r.lines.length;
-  const top = isSteal(r) ? fightTop(r) + rulingOn(r) : isRally(r) ? rallyTop(r) : isDocket(r) ? docketTop(r) : `<p class="count">${esc(script.title[0].toUpperCase() + script.title.slice(1))}, line ${r.at + 1}${r.trial ? '' : ` of ${r.lines.length}`}. ${scene ? esc(sideOf(scene, who).them) : who === 'Q' ? 'The lawyer' : 'The witness'}, in ${from === 'en' ? 'English' : 'Spanish'}.</p>`;
+  const top = isSteal(r) ? fightTop(r) + rulingOn(r) : isRally(r) ? rallyTop(r) : isDocket(r) ? docketTop(r) : `<p class="count">${esc(script.title[0].toUpperCase() + script.title.slice(1))}, line ${r.at + 1}${r.trial ? '' : ` of ${r.lines.length}`}. ${scene ? esc(sideOf(scene, who, r.lines[r.at]).them) : who === 'Q' ? 'The lawyer' : 'The witness'}, in ${from === 'en' ? 'English' : 'Spanish'}.</p>`;
   if (r.phase === 'hear') {
     const mock = t.mode === 'mock', twice = mock || isNotes(r), spent = twice && r.repeats >= 2;
     return `${top}<div class="card hear">${isDocket(r) ? benchScene(r) + says(r, 74) : ''}
@@ -314,7 +314,7 @@ function scriptView(r, t) {
   <div data-help>${markHelp(r, to)}</div>${r.extra ? `<ul class="compare"><li class="doubt">${sign('unsure')}<p>I heard a “no” or “not” that isn’t in the line. Did it change the meaning?</p>${r.addedHere ? '' : `<div class="pills">${addedButton(r)}</div>`}</li></ul>` : ''}
   ${listenBack(r)}${r.said ? setRight(r, to.lang) : `<div class="pills">${addedButton(r)}</div>`}
   <div class="foot">
-  ${scene ? button('takeit', r.trial ? 'Put it on the record' : SHOWS[scene.kind].act, 'main') : isSteal(r) ? nextButton(r) : isRally(r) ? button('returned', returnLabel(r), 'main') : button('nextline', last ? 'Finish' : 'Next line', 'main')}</div>${hasTrust(r) ? pulse(r) : ''}`;
+  ${scene ? button('takeit', r.trial ? 'Put it on the record' : fixing(r) ? 'Correct the record' : SHOWS[scene.kind].act, 'main') : isSteal(r) ? nextButton(r) : isRally(r) ? button('returned', returnLabel(r), 'main') : button('nextline', last ? 'Finish' : 'Next line', 'main')}</div>${hasTrust(r) ? pulse(r) : ''}`;
 }
 
 // What you should end up saying: our version in the other language, or the same line when you're only retelling it.
@@ -346,12 +346,12 @@ function nextLine() {
 
 function play() {
   Listen.cancel();
-  const r = S.run, i = r.lines[r.at], { who, text: line } = lineOf(r.now.n, i), lang = who === 'Q' ? 'en' : 'es', scene = sceneOf(r), script = scriptOf(r.now.n), [sound, cut] = isSteal(r) ? fightSound(r) : [scene ? SHOWS[scene.kind].tape : script.tapeOf?.(i) || script.tape, script.cuts?.[i] || script.branches?.[i.slice(1)].cut];
+  const r = S.run, i = r.lines[r.at], { who, text: line, cut: own } = lineOf(r.now.n, i), lang = who === 'Q' ? 'en' : 'es', scene = sceneOf(r), script = scriptOf(r.now.n), [sound, cut] = isSteal(r) ? fightSound(r) : [scene ? tapeOf(scene) : script.tapeOf?.(i) || script.tape, own];
   const first = r.heard ? [] : before(r); if (r.heard) { if ((['mock', 'rally', 'steal', 'notes'].includes(r.now.mode) || r.trial) && r.repeats >= (isSteal(r) ? foeOf(r).repeats : 2)) return; r.repeats++; }
   r.heard = true; keep(); draw();
   const el = $('.play');
   if (!sound?.sound || !Voice.recorded) return Voice.say(plain(line), lang, el);
-  sound.play([cut], (scene ? sideOf(scene, who).pitch : isRally(r) && playerOf(r.now.n).speed || 1) * Voice.speed, { deep: !!scene, begun: () => Voice.light(el), otherwise: () => Voice.instead(plain(line), lang, el) }, first);
+  sound.play([cut], (scene ? sideOf(scene, who, i).pitch : isRally(r) && playerOf(r.now.n).speed || 1) * Voice.speed, { deep: !!scene, begun: () => Voice.light(el), otherwise: () => Voice.instead(plain(line), lang, el) }, first);
 }
 
 /* After each step ---------------------------------------------------------- */
@@ -449,7 +449,7 @@ function progressView() {
 // Starting over hides the scores from before now. Nothing is erased, so you can always bring them back.
 function resetView() {
   const since = Local.get('since');
-  return `<h2>Start your stats over</h2>${S.reset ? `<div class="note"><p>Your scores, bests, fights, décalage and what gets lost go back to zero. Your rounds stay saved, and so do your study days and minutes, your terms, your mock exams and your class. You can bring the old numbers back.</p>${button('copy', 'Copy all my entries first', 'plain')}<div class="two">${button('resetask', 'Not now', 'plain')}${button('reset', 'Start over', 'main')}</div></div>`
+  return `<h2>Start your stats over</h2>${S.reset ? `<div class="note"><p>Your scores, bests, fights, décalage and what gets lost go back to zero. First contact’s story starts from the beginning again. Your rounds stay saved, and so do your study days and minutes, your terms, your mock exams and your class. You can bring the old numbers back.</p>${button('copy', 'Copy all my entries first', 'plain')}<div class="two">${button('resetask', 'Not now', 'plain')}${button('reset', 'Start over', 'main')}</div></div>`
     : `<p>${since ? `Your numbers count from ${short(iso(new Date(since)))}. The ones from before are still saved.` : 'Puts the numbers from your games and drills back to zero. Nothing is erased.'}</p>${button('resetask', since ? 'Start over again' : 'Start my stats over', 'plain')}${since ? button('resetback', 'Bring my old numbers back', 'plain') : ''}`}`;
 }
 
@@ -647,7 +647,7 @@ if (S.run?.how === 'follow') Object.assign(S.run, simTool()); // a round left op
 if (S.run && isSim(S.run)) Court.load();
 if (S.run?.kind === 'exam') reopenExam(S.run);
 if (S.run?.kind === 'lawyer') Lawyer.load();
-if (S.run && sceneOf(S.run)) SHOWS[sceneOf(S.run).kind].tape.load();
+if (S.run && sceneOf(S.run)) tapeOf(sceneOf(S.run)).load();
 if (S.run && isSteal(S.run) && !S.run.fight && S.run.phase !== 'end') S.run = null; // a match left open from before the fights
 if (S.run && (isRally(S.run) || isNotes(S.run))) scriptOf(S.run.now.n).tape.load();
 if (S.run && isShadow(S.run)) shadowTape(S.run).load();

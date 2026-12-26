@@ -17,7 +17,7 @@ const outcomes = talks => ({ peace: talks.filter(p => endingOf(p) < 3).length, n
 // How well each alien gets through. It needs eight details from one before it says anything.
 function aliensHeard(plays) {
   const by = {};
-  for (const p of plays) for (const [i, lost] of Object.entries(p.lines)) { const said = lineOf(p.n, i), name = said && scriptOf(p.n).sides[said.who][0], a = name && (by[name] ||= { name, of: 0, lost: 0 }); if (a) { a.of += details(p.n, i).length; a.lost += lost.length; } }
+  for (const p of plays) for (const [i, lost] of Object.entries(p.lines)) { const said = lineOf(p.n, i), name = said && raceAt(scriptOf(p.n), said.who, i), a = name && (by[name] ||= { name, of: 0, lost: 0 }); if (a) { a.of += details(p.n, i).length; a.lost += lost.length; } }
   return Object.values(by).filter(a => a.of >= 8).sort((a, b) => b.lost / b.of - a.lost / a.of);
 }
 function contactMore(plays) {

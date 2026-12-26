@@ -2,13 +2,13 @@
 // Only First contact puts a price on silence, because aliens are impatient. That price stays apart from your marks and your progress, and one clean line wins it all back.
 const WARN = 5000, SLIP = 8000, AGAIN = 5000, MOST = 3; // milliseconds of silence, and the most one line can cost
 const LATE = 2000; // more patience for the keyboard's microphone, because its words can land late
-const hasTrust = r => sceneOf(r)?.kind === 'contact' && !r.trial; // in a Butterfly trial nobody shows you what they think
+const hasTrust = r => sceneOf(r)?.kind === 'contact' && !r.trial && r.mend == null; // in a Butterfly trial nobody shows you what they think
 const trustOf = r => Math.max(Math.min(1, r.level), r.level - (r.waited || 0)); // silence alone never ends the talks
 
 function barOf(r) {
   const decided = ['react', 'ruling'].includes(r.phase);
   if (hasTrust(r)) return meter(SHOWS.contact, trustOf(r), decided ? r.sawTrust : trustOf(r) + (moodOf(r) === 'slipped'));
-  if (sceneOf(r)) return r.trial ? '' : meter(SHOWS.witness, r.level, decided ? r.was : r.level);
+  if (sceneOf(r)) return r.trial || r.mend != null ? '' : meter(SHOWS.witness, r.level, decided ? r.was : r.level);
   if (isRally(r)) return beads(details(r.now.n, r.lines[r.at]).length, rallySize(scriptOf(r.now.n)));
   if (isDocket(r)) return meter({ meter: 'Clean lines', full: r.lines.length }, r.clean || 0);
   return isSteal(r) ? board(callsSoFar(r), foeOf(r)) : '';
@@ -28,7 +28,7 @@ function pulseText(r, mood) {
   return r.streak > 1 ? `${r.streak} ${isSteal(r) ? 'calls' : 'clean lines'} in a row.` : hasTrust(r) || inBox(r) ? `${who} listening.` : '';
 }
 function listener(r) {
-  const scene = sceneOf(r); if (scene) return inCourt(scene) ? 'The jury is' : `${esc(sideOf(scene, hearer(r)).them)} are`;
+  const scene = sceneOf(r); if (scene) return inCourt(scene) ? 'The jury is' : `${esc(sideOf(scene, hearer(r), r.lines[r.at]).them)} are`;
   return `${isRally(r) ? playerOf(r.now.n).name : isSteal(r) ? nameOf(foeOf(r)) : 'The judge'} is`;
 }
 const restlessNote = x => x.restless ? `<p>They got impatient ${x.restless === 1 ? 'once' : `${x.restless} times`}. That’s only part of the game, so it isn’t in your marks.</p>` : '';

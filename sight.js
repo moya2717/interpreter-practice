@@ -2,11 +2,15 @@
 // It's one clock with one end. A recording runs from your first tap. Listening starts at a tap too, never by itself, because an iPhone may then hear nothing.
 const SIGHT = 6 * 60, ALOUD = 4 * 60, isSight = r => r.now?.mode === 'sight', sightRuns = all => runs(all).filter(r => r.mode === 'sight'), intoOf = paper => paper.who === 'Q' ? 'Spanish' : 'English';
 
-function openSight() { // the least read document, and the other direction from last time
-  const plays = sightRuns(docs()), last = scriptOf(S.run?.now?.n || plays.at(-1)?.n), times = p => plays.filter(x => x.n === p.id).length, pull = pulling();
-  const cost = p => times(p) + (p.who === last?.who) / 2 - pull(p.id), paper = shuffle(PAPERS.filter(p => p !== last)).sort((a, b) => cost(a) - cost(b))[0], tool = { t: 'script', n: paper.id, mode: 'sight', pick: 'sight' };
-  Recorder.clear(); openGame('Sight translation', tool, { ...openTool(tool), phase: 'meet', helped: 0 });
+// Every document once before any comes back, and then the one you read longest ago. After that the other direction from last time counts, and then how many words you've missed it brings back.
+const playOf = (plays, id) => plays.findLastIndex(x => x.n === id), newPapers = plays => PAPERS.filter(p => playOf(plays, p.id) < 0).length;
+function openSight() {
+  const all = docs(), plays = sightRuns(all), r = S.run, passed = r?.phase === 'meet' && isSight(r) ? [...r.passed || [], r.now.n] : [], last = scriptOf(passed.at(-1) || plays.at(-1)?.n), hides = hiding();
+  const list = PAPERS.filter(p => !passed.includes(p.id));
+  const wait = p => playOf(plays, p.id) * 1000 + (p.who === last?.who ? 100 : 0) - hides(p.id).length;
+  openPaper(shuffle(list.length ? list : PAPERS).map(p => [p.id, wait(p)]).sort((a, b) => a[1] - b[1])[0][0], passed);
 }
+function openPaper(id, passed) { const tool = { t: 'script', n: id, mode: 'sight', pick: 'sight' }; Recorder.clear(); openGame('Sight translation', tool, { ...openTool(tool), phase: 'meet', helped: 0, passed }); }
 const WAYS = {
   live: ['Follow me live', 'The document lights up as you speak, phrase by phrase. If I miss one, it gets a dotted line and you keep going. At the end you see what you kept.'],
   test: ['Test', 'Nothing lights up, and there’s no help with a phrase. You go to the end, as on the exam, and then you see what you kept.'],
@@ -69,7 +73,7 @@ function stuck(arg) { // your partner helps, and it counts as lost
 function finishSight() {
   const r = S.run; openIn(r).forEach(c => (r.missed[c.row] ||= []).push(c.k));
   const lines = Object.fromEntries(r.lines.map(i => [i, r.missed[i] || []])), words = courtWords(r.now.n, lines); r.marks = lostCards(words);
-  finishTool({ t: 'script', n: r.now.n, mode: 'sight', pick: 'sight', lines, added: 0, repeats: 0, used: r.used, spoke: r.spoke, helped: r.helped, way: r.way, ...words }); const aloud = scriptOf(r.now.n).who === 'Q'; lastWord(aloud ? 'Doña Chela' : 'Ms. Hart', mostly(scoreRun({ n: r.now.n, lines })), aloud ? 'es' : 'en');
+  finishTool({ t: 'script', n: r.now.n, mode: 'sight', pick: 'sight', lines, added: 0, repeats: 0, used: r.used, spoke: r.spoke, helped: r.helped, way: r.way, ...words }); const paper = scriptOf(r.now.n), aloud = paper.who === 'Q'; lastWord(paper.story ? listenerOf(paper) : aloud ? 'Doña Chela' : 'Ms. Hart', mostly(scoreRun({ n: r.now.n, lines })), aloud ? 'es' : 'en');
 }
 
 /* Screens ------------------------------------------------------------------ */
@@ -78,11 +82,11 @@ const PAPER = '<svg viewBox="0 0 120 120" aria-hidden="true"><path class="sheet"
 function sightView(r) {
   const paper = scriptOf(r.now.n), lang = paper.who === 'Q' ? 'en' : 'es', into = intoOf(paper);
   if (r.phase === 'meet') { const last = sightRuns(docs()).filter(x => x.n === paper.id).at(-1), s = last && scoreRun(last), way = wayNow();
-    return `<p class="count">${esc(paper.type)}, ${paper.words} words</p><h1>${esc(paper.title)}</h1>${counterScene(r)}
+    return `<p class="count">${esc(paper.type)}, ${paper.words} words</p><h1>${esc(paper.title)}</h1>${counterScene(r)}${paper.story ? whyRead(paper) : ''}
     <p>Read it aloud in ${into}, as if someone who only speaks ${into} were listening. You have two minutes to read it to yourself, then four to interpret it.${way === 'test' ? '' : ' Stuck on a phrase? Tap it and I’ll give it to you, and it counts as lost.'}</p>
     ${s ? `<p class="note">Last time you kept ${s.of - s.lost} of ${s.of} details in ${clock(last.used)}.</p>` : ''}
     <h3>How to do it</h3>${choices('sightrec', waysHere().map(w => [w, WAYS[w][0]]), way)}<p>${WAYS[way][1]}${voiced({ way }) ? ' Your phone turns your voice into text, so this one isn’t recorded.' : ''}${voiced({ way }) && byKeys() ? ' The app does the listening here, because your keyboard would cover the document.' : ''}</p>
-    ${r.consent ? voiceAnswer(r) : `<div class="foot"><div class="two">${button('sight', 'Another one', 'plain')}${button('sightstart', 'Start', 'main')}</div></div>`}`; }
+    ${r.consent ? voiceAnswer(r) : `<div class="foot">${paper.story ? button('sightstart', 'Start', 'main') : `<div class="two">${button('sight', 'Another one', 'plain')}${button('sightstart', 'Start', 'main')}</div>`}</div>`}`; }
   if (r.phase === 'read') return `<p class="count">Into ${into}.</p>
     <div class="paper" lang="${lang}">${paperLines(r)}</div>
     ${sightFoot(r)}`;
@@ -116,7 +120,7 @@ const recordingNote = () => !Recorder.url ? '<p class="note">There’s no record
 function sightEnd(x) {
   const paper = scriptOf(x.n), s = scoreRun(x);
   return `${counterLast(x)}${says(S.run, 80)}${keptOf(s, S.run.checks)}<p>${esc(paper.title)}, into ${intoOf(paper)}, in ${timesOf(x)}.${x.used > SIGHT ? ' That’s over the six minutes, so let go of a phrase sooner when you’re stuck.' : ''}${x.helped ? ` I gave you ${plural(x.helped, 'phrase')}.` : ''}</p>${workOn(worstOf(x))}
-  ${x.delivery ? `<h3>Your delivery</h3><p>${deliveryText(x.delivery)}</p>` : ''}${wonBack(x)}
-  ${endFoot(button('sight', 'Another document', 'main'))}`;
+  ${x.delivery ? `<h3>Your delivery</h3><p>${deliveryText(x.delivery)}</p>` : ''}${paper.story ? whatTheyHeard(x) : ''}${wonBack(x)}${paper.note ? `<h3>Worth knowing</h3><p>${esc(paper.note)}</p>` : ''}
+  ${endFoot(paper.story ? afterTalk(x.n) : button('sight', 'Another document', 'main'))}`;
 }
 const sightActs = { sight: openSight, sightstart: startSight, sightaloud: startAloud, sightspeak: speakUp, sightcall: call, sightdone: doneSight, sightfinish: finishSight, stuck, sightrec(v) { Local.set('sight', v); S.run.consent = false; draw(); } };

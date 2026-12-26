@@ -96,7 +96,7 @@ function objecting(counsel, witness, moving) {
 }
 const ruling = moving => scenery('ruling', `${PANEL}${rays(180, 70, 14, VIOLET, .16)}${glow(180, 70, 92, VIOLET, .4)}${as('speaks', bust(cast('Judge'), 172, 156, 1.02))}<g transform="translate(272 88) rotate(24)">${put(GAVEL_UP, 0, 0, 1.25)}</g>${desk(40, 144, 280, 40, '#2a1358', VIOLET)}<ellipse cx="256" cy="140" rx="24" ry="5" fill="#c0402f"/>`, moving);
 
-const inTalks = (scene, r, more) => talks({ left: ALIENS[scene.sides.A[0]], right: ALIENS[scene.sides.Q[0]], trial: r.trial, ...more });
+const inTalks = (scene, r, more) => talks({ left: ALIENS[raceAt(scene, 'A', r.lines?.[r.at])], right: ALIENS[raceAt(scene, 'Q', r.lines?.[r.at])], trial: r.trial, ...more });
 function meetingScene(r) { // while you listen and interpret, nothing here says how the line should go
   const scene = sceneOf(r), voice = lineOf(scene.id, r.lines[r.at]).who === 'Q' ? 'right' : 'left';
   return inCourt(scene) ? stand(scene.sides.A[0], scene.sides.Q[0], voice, heat(r)) : inTalks(scene, r, { voice, level: r.trial ? 5 : trustOf(r), heat: heat(r) });
@@ -157,13 +157,13 @@ const notepad = sheet => scenery('notepad', `${PANEL}${lamp(70, AMBER)}${lamp(30
 
 /* Sight translation: a clerk's window at night, a listener, and the clock ------------------ */
 
-function counter({ who = 'Q', used = 0, kept = null, moving }) {
+function counter({ who = 'Q', alien, used = 0, kept = null, moving }) {
   const turn = Math.min(360, used / SIGHT * 360), late = used > SIGHT, ink = who === 'Q' ? '#2f5bff' : CORAL;
   return scenery('counter', `<rect width="360" height="180" fill="#0c1040"/><path d="M0 0h360v14H0z" fill="${NIGHT}"/><path d="${each(6, i => `M${i * 64 + 4} 14h56v112h-56z`)}" fill="#151b66"/><path d="M0 126h360" stroke="${CYAN}" stroke-width="3" opacity=".7"/>${lamp(100, CYAN)}${lamp(296, AMBER)}
     <g transform="translate(212 40)"><circle r="25" fill="${NIGHT}" stroke="${late ? CORAL : CYAN}" stroke-width="4"/><path d="M0-19v4M0 15v4M-19 0h4M15 0h4" stroke="#fff" stroke-width="2.6"/><path class="hand" style="--turn:${turn}deg" d="M0 0V-14" stroke="${late ? CORAL : GOLD}" stroke-width="4" stroke-linecap="round"/><circle r="3.5" fill="#fff"/></g>
-    ${bust(you(), 100, 172, .98)}${kept == null ? `<g transform="translate(128 106) rotate(-6)"><path d="M0 0h44v54H0z" fill="#fff"/><path d="M7 11h30M7 20h30M7 29h22M7 38h28" stroke="${ink}" stroke-width="3" stroke-linecap="round"/></g>` : ''}${as('speaks', bust(facing(cast(who === 'Q' ? 'Doña Chela' : 'Ms. Hart', 'calm')), 290, 174, .98))}${kept == null ? '' : bubble(196, 112, kept, 1)}<path d="M0 162h360v20H0z" fill="#4a1f63"/><path d="M0 162h360" stroke="${AMBER}" stroke-width="5"/>`, moving);
+    ${bust(you(), 100, 172, .98)}${kept == null ? `<g transform="translate(128 106) rotate(-6)"><path d="M0 0h44v54H0z" fill="#fff"/><path d="M7 11h30M7 20h30M7 29h22M7 38h28" stroke="${ink}" stroke-width="3" stroke-linecap="round"/></g>` : ''}${as('speaks', alien ? put(facing(alien.draw()), 226, 34, .84) : bust(facing(cast(who === 'Q' ? 'Doña Chela' : 'Ms. Hart', 'calm')), 290, 174, .98))}${kept == null ? '' : bubble(196, 112, kept, 1)}<path d="M0 162h360v20H0z" fill="#4a1f63"/><path d="M0 162h360" stroke="${AMBER}" stroke-width="5"/>`, moving);
 }
-const counterScene = r => counter({ who: scriptOf(r.now.n).who }), counterLast = x => { const s = scoreRun(x); return counter({ who: scriptOf(x.n).who, used: x.used, kept: (s.of - s.lost) / s.of, moving: true }); };
+const counterScene = r => counter({ who: scriptOf(r.now.n).who, alien: ALIENS[listenerOf(scriptOf(r.now.n))] }), counterLast = x => { const s = scoreRun(x); return counter({ who: scriptOf(x.n).who, alien: ALIENS[listenerOf(scriptOf(x.n))], used: x.used, kept: (s.of - s.lost) / s.of, moving: true }); };
 
 /* The runaway lawyer: a new place for every level, through one long night ------------------ */
 

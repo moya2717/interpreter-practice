@@ -1,7 +1,7 @@
 // They talk back. Once a line is marked, whoever heard you says something short, out loud and in a bubble. What they say comes from replies.txt.
 // Nobody talks while you interpret. A reply starts in your own tap, your next tap cuts it short, and it follows your marks without ever changing them.
 for (const talk of Object.values(REPLIES)) talk.tape = tape(talk.file);
-const talkOf = r => r.kind === 'lawyer' ? 'lawyer' : sceneOf(r) ? stage(sceneOf(r)) : isSim(r) ? 'sim' : r.now?.mode;
+const talkOf = r => r.kind === 'lawyer' ? 'lawyer' : sceneOf(r) ? stage(sceneOf(r)) : isSim(r) ? 'sim' : isSight(r) && scriptOf(r.now.n)?.story ? 'contact' : r.now?.mode;
 const loadTalk = r => REPLIES[talkOf(r)]?.tape.load();
 
 const HOT = 3; // so many clean lines in a row set the scene on fire, and losing as many details at once shakes it
