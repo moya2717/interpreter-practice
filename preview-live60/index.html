@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en" data-home data-version="60">
+<head>
+<meta charset="utf-8">
+<title>InterpreterGym</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#170a3d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="InterpreterGym">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="gym-180.png">
+<link rel="stylesheet" href="app.css?60">
+<link rel="stylesheet" href="scenery.css?60">
+</head>
+<body>
+<main id="app"><header class="pad"><h1>InterpreterGym</h1></header></main>
+<p id="saving" role="status"></p>
+<div id="toast" role="status"></div>
+<nav></nav>
+<script>(() => { const WORDS = [[0.52, "Buenos"], [1.04, "días,"], [1.57, "damas"], [2.09, "y"], [2.61, "caballeros."], [3.13, "Me"], [3.66, "llamo"], [4.18, "Karladín"], [4.7, "y"], [5.22, "hablo"], [5.75, "el"], [6.27, "nombre"], [6.79, "del"], [7.31, "estado."], [7.84, "Este"], [8.36, "caso"], [8.88, "trata"], [9.4, "de"], [9.92, "cuatro"], [10.45, "minutos."], [10.97, "Cuatro"], [11.49, "minutos"], [12.01, "de"], [12.54, "un"], [13.06, "martes"], [13.58, "por"], [14.1, "la"], [14.63, "noche"], [15.15, "en"], [15.67, "una"], [16.19, "pequeña"], [16.72, "farmacia"], [17.24, "de"], [17.76, "la"], [18.26, "a"], [18.76, "las"], [19.26, "11.52"], [19.77, "porzaron"], [20.27, "la"], [20.77, "puerta"], [21.27, "trasera"], [21.77, "con"], [22.27, "una"], [22.78, "barra"], [23.28, "de"], [23.78, "metal."], [24.28, "Ustedes"], [24.78, "verán"], [25.28, "fotografías"], [25.79, "de"], [26.29, "esa"], [26.79, "puerta."], [27.29, "A"], [27.79, "las"], [28.29, "11.56"], [28.8, "sonó"], [29.3, "la"], [29.8, "alarma"], [30.3, "y"], [30.8, "dos"], [31.3, "personas"], [31.81, "corrieron"], [32.31, "por"], [32.81, "el"], [33.31, "estacionamiento."], [33.81, "Solo"], [34.31, "atraparon"], [34.82, "a"], [35.32, "uno"], [35.82, "de"], [36.32, "ellos."], [36.82, "El"], [37.32, "acusado,"], [37.83, "el"], [38.33, "señor"], [38.83, "Pratt"], [39.33, "está"], [39.83, "sentado"], [40.33, "en"], [40.84, "esa"], [41.34, "mesa"], [41.84, "junto"], [42.34, "a"], [42.78, "el"], [43.23, "cargo"], [43.67, "es"], [44.12, "allanamiento"], [44.56, "y"], [45.01, "justo"], [45.45, "después"], [45.89, "del"], [46.34, "allanamiento,"], [46.78, "los"], [47.23, "dos"], [47.67, "son"], [48.12, "delitos"], [48.56, "graves."], [49.01, "Ahora,"], [49.45, "permítanme"], [49.89, "decirles"], [50.34, "lo"], [50.78, "que"], [51.23, "oirán"], [51.67, "de"], [52.12, "los"], [52.56, "textiles."], [53.0, "El"], [53.45, "primero"], [53.89, "es"], [54.34, "el"], [54.78, "agente"], [55.23, "Reyu."], [55.67, "Él"], [56.11, "estaba"], [56.56, "a"], [57.0, "tres"], [57.45, "cuadras"], [57.89, "cuando"], [58.34, "entró"], [58.78, "la"], [59.23, "llamada."], [59.67, "Se"], [60.11, "tuvo"], [60.56, "un"], [61.0, "carro"], [61.45, "gris"], [61.89, "sin"], [62.34, "las"], [62.78, "luces."], [63.24, "en"], [63.69, "el"], [64.15, "asiento"], [64.61, "de"], [65.06, "atrás,"], [65.52, "debajo"], [65.98, "de"], [66.43, "una"], [66.89, "covita,"], [67.34, "dio"], [67.8, "nueve"], [68.26, "trascos"], [68.71, "de"], [69.17, "sustancias"], [69.63, "controladas"], [70.08, "con"], [70.54, "las"], [71.0, "etiquetas"], [71.45, "de"], [71.91, "la"], [72.37, "farmacia."], [72.82, "Tenía"], [73.28, "causa"], [73.74, "probable"], [74.19, "e"], [74.65, "hizo"], [75.11, "el"], [75.56, "arresto."], [76.02, "Más"], [76.47, "tarde"], [76.93, "esa"], [77.39, "noche,"], [77.84, "un"], [78.3, "juez"], [78.76, "firmó"], [79.21, "una"], [79.67, "orden"], [80.13, "de"], [80.58, "registro"], [81.04, "para"], [81.5, "el"], [81.95, "apartamento."], [82.41, "Oirán"], [82.87, "a"], [83.32, "un"], [83.78, "perico"], [84.23, "que"], [84.69, "comparó"], [85.15, "las"], [85.6, "huellas"], [86.06, "axilares"], [86.52, "de"], [86.97, "la"], [87.43, "base."], [109.92, "y"], [110.34, "las"], [110.75, "manos."], [111.17, "La"], [111.59, "defensa"], [112.01, "quizás"], [112.42, "le"], [112.84, "diga"], [113.26, "que"], [113.68, "él"], [114.09, "solamente"], [114.51, "manejó"], [114.93, "el"], [115.34, "carro,"], [115.76, "que"], [116.18, "no"], [116.6, "sabía"], [117.01, "lo"], [117.43, "que"], [117.85, "pasaba"], [118.27, "adentro."], [118.68, "Les"], [119.1, "pido"], [119.52, "que"], [119.93, "escuchen"], [120.35, "esto"], [120.77, "con"], [121.19, "atención"], [121.6, "y"], [122.02, "que"], [122.44, "luego"], [122.86, "se"], [123.27, "hagan"], [123.69, "una"], [124.11, "pregunta,"], [124.53, "¿por"], [124.94, "qué"], [125.36, "lleva"], [125.78, "\"fagwante\"?"], [126.19, "La"], [126.61, "carga"], [127.03, "de"], [127.45, "la"], [127.86, "prueba"], [128.28, "es"], [128.7, "mía"], [129.12, "y"], [129.53, "solo"], [129.95, "mía."], [130.37, "Debo"], [130.78, "probar"], [131.2, "cada"], [131.62, "elemento"], [132.04, "del"], [132.45, "delito"], [132.87, "más"], [133.29, "allá"], [133.71, "de"], [134.12, "toda"], [134.54, "vida."], [135.03, "es"], [135.51, "una"], [136.0, "carga"], [136.49, "pescada"], [136.97, "y"], [137.46, "así"], [137.94, "debe"], [138.43, "ser."], [138.92, "Para"], [139.4, "el"], [139.89, "Pueves"], [140.38, "creo"], [140.86, "que"], [141.35, "la"], [141.84, "habré"], [142.32, "sin"], [142.81, "fin."], [143.29, "Al"], [143.78, "final"], [144.27, "de"], [144.75, "este"], [145.24, "quicio"], [145.73, "volveré"], [146.21, "para"], [146.7, "pedirles"], [147.19, "una"], [147.67, "sola"], [148.16, "palabra"], [148.64, "y"], [149.13, "esa"], [149.62, "palabra"], [150.1, "es"], [150.59, "culpable."]], TRY = 'hola buenas tardes a todos'.split(' '); class Fake { start() { this.on = true; setTimeout(() => this.onaudiostart?.(), 300); this.said = []; let n = 0; this.t = setInterval(() => { const add = w => { this.said.push(w); this.onresult?.({ results: [Object.assign([{ transcript: this.said.join(' ') }], { isFinal: false })] }); }; if (S.run?.phase !== 'talk') { if (S.run?.phase === 'hear' && n < 9) { const w = target(S.run, S.run.now).parts.map(x => x.text).join('').split(' '); if (w[n]) add(w[n]); n++; } return; } n = Math.max(n, TRY.length); const t = Sim.now(); while (n - TRY.length < WORDS.length && WORDS[n - TRY.length][0] <= t) add(WORDS[n++ - TRY.length][1]); }, 300); }
+ end() { if (!this.on) return; this.on = false; clearInterval(this.t); setTimeout(() => this.onend?.(), 20); } stop() { this.end(); } abort() { this.end(); } } window.SpeechRecognition = window.webkitSpeechRecognition = Fake;
+ const names = { h: 'OpenRun Pro by Shokz', i: 'iPhone Microphone' }; Object.defineProperty(navigator, 'mediaDevices', { value: { enumerateDevices: async () => Object.entries(names).map(([deviceId, label]) => ({ kind: 'audioinput', deviceId, label })), getUserMedia: async o => { const room = new AudioContext(), tone = room.createOscillator(), out = room.createMediaStreamDestination(), g = room.createGain(); g.gain.value = .1; tone.connect(g).connect(out); tone.start(); Object.defineProperty(out.stream.getAudioTracks()[0], 'label', { value: names[o.audio.deviceId?.exact || 'h'] }); return out.stream; } } }); })()</script>
+<script src="plan.js?60"></script>
+<script src="speeches.js?60"></script>
+<script src="stats.js?60"></script>
+<script src="store.js?60"></script>
+<script src="sound.js?60"></script>
+<script src="english.js?60"></script>
+<script src="synonyms.js?60"></script>
+<script src="misheard.js?60"></script>
+<script src="listen.js?60"></script>
+<script src="meter.js?60"></script>
+<script src="match.js?60"></script>
+<script src="contact.js?60"></script>
+<script src="witness.js?60"></script>
+<script src="rallies.js?60"></script>
+<script src="matches.js?60"></script>
+<script src="exchanges.js?60"></script>
+<script src="papers.js?60"></script>
+<script src="sheets.js?60"></script>
+<script src="exams.js?60"></script>
+<script src="faces.js?60"></script>
+<script src="words.js?60"></script>
+<script src="help.js?60"></script>
+<script src="lawyer.js?60"></script>
+<script src="exact.js?60"></script>
+<script src="closer.js?60"></script>
+<script src="likely.js?60"></script>
+<script src="live.js?60"></script>
+<script src="feedback.js?60"></script>
+<script src="hidden.js?60"></script>
+<script src="tricks.js?60"></script>
+<script src="missed.js?60"></script>
+<script src="cases.js?60"></script>
+<script src="objection.js?60"></script>
+<script src="replies.js?60"></script>
+<script src="reply.js?60"></script>
+<script src="scene.js?60"></script>
+<script src="rally.js?60"></script>
+<script src="pick.js?60"></script>
+<script src="ladder.js?60"></script>
+<script src="steal.js?60"></script>
+<script src="docket.js?60"></script>
+<script src="notes.js?60"></script>
+<script src="delivery.js?60"></script>
+<script src="follow.js?60"></script>
+<script src="sight.js?60"></script>
+<script src="court.js?60"></script>
+<script src="spanish.js?60"></script>
+<script src="sim.js?60"></script>
+<script src="shadow.js?60"></script>
+<script src="takes.js?60"></script>
+<script src="levels.js?60"></script>
+<script src="exam.js?60"></script>
+<script src="report.js?60"></script>
+<script src="hearing.js?60"></script>
+<script src="scenery.js?60"></script>
+<script src="pulse.js?60"></script>
+<script src="games.js?60"></script>
+<script src="course.js?60"></script>
+<script src="records.js?60"></script>
+<script src="backup.js?60"></script>
+<script src="app.js?60"></script>
+</body>
+</html>
