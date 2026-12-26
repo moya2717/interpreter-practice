@@ -169,17 +169,18 @@ function termsView(r) {
 }
 
 const nosound = () => ({ ready: 'No sound? Turn the volume up. Silent mode is fine.', loading: 'Still downloading the recordings. Until then, silent mode mutes the voice.', failed: 'The recordings didn’t download, so silent mode mutes the voice. Open the app again with a good signal.' })[Voice.recorded ? Voice.state : ''] || 'No sound? Turn off silent mode and turn the volume up.';
-// How you answer: 'keys' with your keyboard's own microphone, 'app' when the app listens, 'on' for a yes from before there was a choice, so the next answer asks once.
+// How you answer: 'keys' with your keyboard's own microphone, 'app' when the app listens, 'on' for a yes from before there was a choice, so the next answer asks once. Where the app can't listen in a game, every yes means your keyboard.
 // Off until you say yes, because the phone may send the sound to Apple to turn it into text.
-const byVoice = () => S.run?.typed ? 'keys' : Local.get('listen'), listening = () => byVoice() === 'app', byKeys = () => byVoice() === 'keys';
+const byVoice = () => { const how = Local.get('listen'); return how && (S.run?.typed || !Listen.inGames) ? 'keys' : how; }, listening = () => byVoice() === 'app', byKeys = () => byVoice() === 'keys';
 // The phone does the listening here, so the app never touches the microphone. Your tap on the box opens the keyboard, and Return sends the answer.
-const keyBox = (lang, act) => `<div class="form said"><label for="said">Tap the box, switch your keyboard to ${lang === 'es' ? 'Spanish' : 'English'}, then tap its microphone.</label><textarea id="said" rows="2" lang="${lang}" enterkeyhint="send" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Tap here to answer">${esc(S.form.said)}</textarea>${button(act, 'Check my answer', 'main')}</div>`;
+const keyBox = (lang, act) => `<div class="form said"><label for="said">Tap the box, then the microphone on your ${lang === 'es' ? 'Spanish' : 'English'} keyboard.</label><textarea id="said" rows="3" lang="${lang}" enterkeyhint="send" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Your words show here">${esc(S.form.said)}</textarea>${button(act, 'Check my answer', 'main')}</div>`;
 const toKeys = cls => button('keysnow', 'Use my keyboard this time', cls);
 function voiceAnswer(r) {
+  if (r.consent && !isSight(r) && !Listen.inGames) return `<div class="note"><p><b>Answer with your keyboard’s microphone?</b> Your words show up in a box as you speak, and you can fix any before you check. It works with your phone on silent too.</p><p>Your phone may send the sound to Apple to turn it into text. This app keeps your marks and the words, never the sound.</p><div class="two">${button('listen', 'Use my keyboard', 'main', 'keys')}${button('listen', 'Not now', 'plain')}</div></div>`;
   if (r.consent && !isSight(r)) return `<div class="note"><p><b>How do you want to answer?</b> With your keyboard’s microphone, your phone does the listening, on silent too. If the app listens, your words show up big as you speak. But an iPhone can stop hearing you after an answer or two, and then one tap brings your keyboard back for that answer.</p><p>Either way your phone may send the sound to Apple to turn it into text. This app keeps your marks and the words, never the sound.</p>${button('listen', 'Show my words as I speak', 'main', 'app')}<div class="two">${button('listen', 'Use my keyboard', 'plain', 'keys')}${button('listen', 'Not now', 'plain')}</div></div>`;
   if (r.consent) return `<div class="note"><p>Your phone turns what you say into text, and an iPhone may send the sound to Apple to do that. This app keeps your marks and the words you fix, never the sound.</p><div class="two">${button('listen', 'Turn it on', 'main', 'on')}${button('listen', 'Not now', 'plain')}</div></div>`;
   if (r.check) { const sure = confirmRisky(r); return `<div class="note"><p>I heard this. Tap a word I got wrong.</p><p class="heard" lang="${wants(r)}">${saidWords(r)}</p>${r.fixing == null ? `${sure.ask}<div class="two">${button('again', 'Say it again', 'plain')}${button('marks', sure.yes, 'main')}</div>` : ''}</div>`; }
-  if (byKeys()) return `${keyBox(wants(r), 'typed')}${Listen.Api && !r.typed ? button('livewords', 'Show my words as I speak', 'quiet') : ''}`;
+  if (byKeys()) return `${keyBox(wants(r), 'typed')}${Listen.inGames && !r.typed ? button('livewords', 'Show my words as I speak', 'quiet') : ''}`;
   return `<div class="speak">${button('answer', !Listen.live ? r.silent ? 'Try again' : 'Answer by voice' : Listen.ready ? 'Done speaking' : 'Wait for the microphone', Listen.live ? 'live' : byVoice() && !r.silent ? 'main' : 'plain')}<p data-heard role="status">${Listen.live ? listeningNow(r) : r.silent || ''}</p>${Listen.live && Listen.ready ? liveBox(wants(r)) : ''}${r.silent && !Listen.live ? toKeys('main') : ''}</div>`;
 }
 const listeningNow = r => Listen.quiet ? `${Listen.ready ? 'Take your time. Already speaking and no words here?' : 'The microphone is slow to turn on.'} ${button('relisten', 'Start the microphone again', 'small')}${toKeys('small')}`
@@ -205,7 +206,6 @@ function markAnswer() {
 function answer() {
   const r = S.run;
   if (Listen.live) { $('[data-do=answer]').textContent = 'One moment…'; return Listen.stop(); }
-  if (!Listen.Api) return acts.listen('keys');
   if (!listening()) { r.consent = true; return draw(); }
   Recorder.clear(); r.check = false;
   r.silent = '';
@@ -431,8 +431,8 @@ function progressView() {
     <p>Recordings play with your phone on silent. The phone’s own voice is there as a spare, and silent mode mutes it.</p>
     <div class="three">${[[.85, 'Slower'], [1, 'Normal'], [1.15, 'Faster']].map(([v, l]) => button('speed', l, Voice.speed === v ? 'on' : 'plain', v)).join('')}</div>
     <h2>Answering by voice</h2>
-    ${choices('listen', [['keys', 'Keyboard’s microphone'], ...Listen.Api ? [['app', 'Show my words as I speak']] : [], ['', 'Off']], byVoice() || '')}
-    <p>${byKeys() ? 'You tap the box, then the microphone on your keyboard. Add Spanish once, in your iPhone’s Settings under General, Keyboard, Keyboards.' : listening() ? 'The app listens to each answer, and your words show up as you speak. If it stops hearing you, your keyboard is one tap away.' : byVoice() ? 'Your next answer asks which way you want.' : 'Off. You mark your answers yourself.'}${byVoice() ? ' Your phone may send what you say to Apple to turn it into text.' : ''}</p>
+    ${choices('listen', [['keys', 'Keyboard’s microphone'], ...Listen.inGames ? [['app', 'Show my words as I speak']] : [], ['', 'Off']], byVoice() || '')}
+    <p>${byKeys() ? 'You tap the box, then the microphone on your keyboard, and your words show up as you speak. Add Spanish once, in your iPhone’s Settings under General, Keyboard, Keyboards.' : listening() ? 'The app listens to each answer, and your words show up as you speak. If it stops hearing you, your keyboard is one tap away.' : byVoice() ? 'Your next answer asks which way you want.' : 'Off. You mark your answers yourself.'}${byVoice() ? ' Your phone may send what you say to Apple to turn it into text.' : ''}</p>
     ${byKeys() || byVoice() && Listen.Api ? button('hearing', 'Check how well it hears you', 'plain') : ''}
     ${reportList()}
     ${misheardList()}
@@ -614,9 +614,12 @@ function tap(e) {
 document.addEventListener('click', tap); document.addEventListener('keydown', tap);
 document.addEventListener('keydown', e => { if (e.target.id === 'said' && e.key === 'Enter') { e.preventDefault(); e.target.closest('.form').querySelector('button').click(); } });
 // The keyboard covers the bottom of the page, so the box and its button move up above it.
-document.addEventListener('focusin', () => typing() && Mic.ready()); // your keyboard's microphone gets the sound to itself
-document.addEventListener('focusin', e => { if (e.target.id === 'said') setTimeout(() => { const form = $('.said')?.getBoundingClientRect(), seen = window.visualViewport; if (form && seen) scrollBy(0, Math.max(0, form.bottom + 12 - seen.offsetTop - seen.height)); }, 400); });
-document.addEventListener('input', e => { S.form[e.target.id] = e.target.value; keep(); });
+const aboveKeyboard = () => { const form = $('.said')?.getBoundingClientRect(), seen = window.visualViewport; if (form && seen) scrollBy(0, Math.max(0, form.bottom + 12 - seen.offsetTop - seen.height)); };
+document.addEventListener('focusin', e => { if (e.target.id === 'said') setTimeout(aboveKeyboard, 400); });
+// Your keyboard's microphone gets the sound to itself, once the line is over. You can open the keyboard while they still speak.
+const lendMic = () => typing() && Voice.player.paused && Mic.ready();
+document.addEventListener('focusin', lendMic); Voice.player.addEventListener('pause', lendMic);
+document.addEventListener('input', e => { S.form[e.target.id] = e.target.value; keep(); if (e.target.id === 'said') aboveKeyboard(); });
 document.addEventListener('focusout', () => setTimeout(() => S.stale && !typing() && (S.stale = false, draw())));
 
 // Only time with the page in view counts.

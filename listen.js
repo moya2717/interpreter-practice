@@ -88,3 +88,6 @@ const startsOver = (was, is, quiet) => was.length > 1 && quiet > 700 && is.lengt
 const onlyTheEnd = (was, is, ending) => is.length <= was.length * .6 && (ending || is.length > 2 && shared(was.slice(-is.length), is) >= is.length * .7);
 // And it may bring them back all at once. You saying the same again brings them back a word at a time.
 const bringsBack = (kept, was, is) => is.length - was.length >= kept.length * .7 && shared(kept, is) >= kept.length * .7;
+// Listening to each answer in the games is only for devices that keep hearing you. On an iPhone it wrote nothing once a line had played, whatever we tried, so your keyboard's microphone answers there.
+// Sight translation and Easy mode still listen on every phone, because nobody else speaks in them.
+Listen.inGames = !!Listen.Api && !Mic.gap;
