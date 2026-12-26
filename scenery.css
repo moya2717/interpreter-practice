@@ -53,6 +53,7 @@
 
 /* The bar is alive: a wave as your words land, restless when you stall, and gold after clean lines in a row */
 .pulse p{margin:-4px 0 10px;font-size:15px;line-height:1.3;color:var(--soft)}
+.space .meter i{background:#4a3a86}.space .meter .lit{background:#9dabff}
 .tick .pulse .lit{animation:wave .45s calc(var(--i)*35ms) ease-out}@keyframes wave{40%{transform:translateY(calc(-3px*var(--kick))) scaleY(calc(1 + var(--kick)));filter:brightness(1.35)}}.tick .score span:first-child b{animation:wave .45s ease-out}
 .pulse.waiting :is(.meter,.score){animation:nudge .5s ease-in-out infinite alternate}.pulse.waiting .lit{background:#ffb02e}@keyframes nudge{to{transform:translateX(4px)}}
 .pulse:is(.glow,.blaze) .lit{background:#ffc83d}.pulse:is(.glow,.blaze) .score span:first-child{box-shadow:inset 0 0 0 3px #ffc83d;border-radius:16px 0 0 16px}
