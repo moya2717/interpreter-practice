@@ -26,7 +26,7 @@ async function startSim() {
     try { await Recorder.startBest(set.mic); } catch { S.sim = { ...set, how: 'taps' }; say('Your phone didn’t let this app use the microphone, so I went back to taps.'); }
     r.phase = 'setup'; return go({});
   }
-  Object.assign(r, { ids: (parts[set.part] ? [parts[set.part]] : parts).map(p => p.id), pace: set.pace, how: set.how, words: set.words, lag: {}, missed: {}, felt: '', cue: 0, upto: null, checks: null, heard: null, speech: '', when: [], fresh: Date.now(), lead: Sim.words.length });
+  Object.assign(r, { ids: (parts[set.part] ? [parts[set.part]] : parts).map(p => p.id), pace: set.pace, how: set.how, words: set.words, lag: {}, missed: {}, felt: '', cue: 0, upto: null, checks: null, heard: null, speech: '', when: [], fresh: Date.now() }); if (r.how === 'follow') Listen.afresh(); // the try before the speech doesn’t count
   r.hidden = r.ids.flatMap(id => hiding()(id));
   Object.assign(Sim, { score: score(r), over: 0, offset: null });
   r.phase = 'talk'; go({});
@@ -37,7 +37,7 @@ async function startSim() {
   Sim.byPhone ? Reader.play(Sim.score, r.pace, heard) : Court.play(Sim.score.lines.map(l => l.cut), Sim.score.rate, heard);
 }
 async function simDone() {
-  const r = S.run; Sim.over = 0; r.phase = 'wait'; if (r.how === 'follow') { draw(); Listen.stop(); await Sim.written; if (S.run !== r) return; } Voice.hush(); Awake.let(); await Recorder.stop(); draw();
+  const r = S.run; Sim.over = 0; r.phase = 'wait'; if (r.how === 'follow') { draw(); Listen.stop(); await Sim.written; if (S.run !== r) return; r.log = Listen.how.log; } Voice.hush(); Awake.let(); await Recorder.stop(); draw();
   r.phase = r.how === 'off' ? 'felt' : 'mark'; if (r.how === 'follow') compare(r);
   if (r.how === 'recording') try { // read it at once, so any second of it can be played back exactly
     await Recorder.read(); r.phase = 'listen'; r.at = 0;
@@ -59,10 +59,10 @@ function tryWords(r) {
   Sim.written = new Promise(ok => Listen.start('es', { limit: 20 * 60000, changed: () => r.phase === 'setup' && draw(), hear: text => wrote(r, text), done([text]) { wrote(r, text); ok(); if (S.run === r && r.phase === 'setup') draw(); }, fail(why) { ok(); if (S.run === r && r.phase === 'setup') { go({}); say(/not-allowed/.test(why) ? 'Your phone didn’t let this app listen. My recording may still work.' : 'No words came through. Try again, or pick My recording.'); } } }));
   go({});
 }
-// Every word gets the time it came in. The ones from the try before the speech don't count.
+// Every word gets the time it came in.
 function wrote(r, text) {
   Sim.words = text.split(' '); if (S.run !== r) return; r.fresh = Date.now(); if (r.phase === 'setup') { const el = $('[data-mine]'); if (el) el.textContent = text; return; }
-  const mine = Sim.words.slice(r.lead), t = Sim.now(); r.speech = mine.join(' '); while (r.when.length < mine.length) r.when.push(t); r.when.length = mine.length;
+  const t = Sim.now(), n = Sim.words.length; r.speech = text; while (r.when.length < n) r.when.push(t); r.when.length = n;
 }
 const SLOW = 20; // seconds behind the speaker, after which it can't be the same phrase any more
 function compare(r) { // at the end: your words against the speech, and how long after the speaker your phone wrote each timed phrase
@@ -178,7 +178,7 @@ function simView(r) {
   if (r.phase === 'felt') return `<h1>How far behind were you?</h1><p>Go by how it felt. For a real number, use taps or a recording next time.</p><div class="stack">${[['close', 'Too close, almost word by word'], ['in', 'A few seconds behind, comfortable'], ['behind', 'Falling behind, I had to skip']].map(([k, l]) => button('simfelt', l, 'plain', k)).join('')}</div>`;
   if (r.checks) return checkView(r, { rows: (Sim.score ||= score(r)).lines.map((l, row) => ({ n: l.id, i: l.i, row })), lang: 'es', lead: followLead(r), finish: 'simfinish' });
   const s = Sim.score ||= score(r), n = Object.values(r.missed).reduce((n, m) => n + m.length, 0);
-  return `<h1>What did you lose?</h1>${r.how === 'follow' ? '<p class="note">Your phone wrote down none of your words, so mark this one yourself. My recording is the safer choice for now.</p>' : ''}<p>Tap each detail you left out or changed. Another right version counts.</p>
+  return `<h1>What did you lose?</h1>${r.how === 'follow' ? `<p class="note">Your phone wrote down no words once the speech started, so mark this one yourself. My recording is the safer choice for now.</p><details><summary>What your phone did</summary><p>${esc((r.log || []).join(', '))}</p></details>` : ''}<p>Tap each detail you left out or changed. Another right version counts.</p>
   ${s.lines.map((l, n) => lineToMark(l.id, l.i, n, r.missed, Recorder.heard ? button('simline', 'Hear yourself', 'small', n) : '')).join('')}
   <div class="foot">${button('simfinish', n ? 'See how it went' : 'I kept everything', 'main')}</div>`;
 }
