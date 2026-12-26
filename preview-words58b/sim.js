@@ -56,8 +56,8 @@ function simStop() {
 // Your phone starts listening once, before the speech, and goes on through it, because an iPhone may hear nothing when listening starts after a sound.
 function tryWords(r) {
   Sim.words = []; r.phase = 'setup';
-  Sim.written = new Promise(ok => Listen.start('es', { limit: 20 * 60000, changed: () => r.phase === 'setup' && draw(), hear: text => wrote(r, text), done([text]) { wrote(r, text); ok(); if (S.run === r && r.phase === 'setup') draw(); }, fail() { ok(); if (S.run === r && r.phase === 'setup') draw(); } }));
-  draw();
+  Sim.written = new Promise(ok => Listen.start('es', { limit: 20 * 60000, changed: () => r.phase === 'setup' && draw(), hear: text => wrote(r, text), done([text]) { wrote(r, text); ok(); if (S.run === r && r.phase === 'setup') draw(); }, fail(why) { ok(); if (S.run === r && r.phase === 'setup') { go({}); say(/not-allowed/.test(why) ? 'Your phone didn’t let this app listen. My recording may still work.' : 'No words came through. Try again, or pick My recording.'); } } }));
+  go({});
 }
 // Every word gets the time it came in. The ones from the try before the speech don't count.
 function wrote(r, text) {
@@ -148,7 +148,7 @@ function lagChart(lag) {
 const HOW = {
   taps: ['Taps, no microphone', 'When the speaker says a phrase, it lights up. Tap it once you’ve said it in Spanish. The microphone stays off, so nothing is recorded.'],
   recording: ['My recording', 'Records you, after a quick check where you hear yourself back. Headphones keep the speaker’s voice out of it. Afterwards you tap where you hear yourself say each phrase. The recording stays on this phone and is gone when you close the round. It isn’t turned into words.'],
-  follow: ['Follow my words, on trial', 'Your phone writes down your Spanish while the speaker goes on, and at the end you see what it heard and what it didn’t. It isn’t recorded. An iPhone may send the sound to Apple to turn it into words. I don’t know yet if your iPhone keeps writing while a speech plays, so you try it first, and the screen says when it stops.'],
+  follow: ['Follow my words, on trial', 'Your phone writes down your Spanish while the speaker goes on, and at the end you see what it heard and what it didn’t. It isn’t recorded, and an iPhone may send the sound to Apple to turn it into words. It’s on trial because an iPhone may stop writing while a speech plays. You try it first, and the screen says if it stops.'],
   off: ['Off', 'Just interpret. At the end you say how it felt, and that isn’t a measurement. The microphone stays off.'],
 };
 function simView(r) {
@@ -156,7 +156,7 @@ function simView(r) {
   if (r.phase === 'setup' && Listen.live) return wordsCheck();
   if (r.phase === 'setup' && Recorder.live) return `<h1>Does it hear you?</h1><p>The speech hasn’t started, so any sound now is yours. Say a few words and watch the bar.</p>
     ${micSign('', 'Microphone on. Say a few words and watch the bar move.')}${button('simecho', 'Hear yourself back', 'small')}${micChoice()}
-    <p>Put your headphones on now if you have them. On the phone’s own speaker, some of the speech can get into the recording.</p><p>The app doesn’t check your words here. You listen back, and you mark what you lost.</p>
+    <p>Put your headphones on now if you have them, and keep the phone within arm’s reach. On the phone’s own speaker, some of the speech can get into the recording.</p><p>The app doesn’t check your words here. You listen back, and you mark what you lost.</p>
     <div class="foot">${button('simstart', 'Start the speech', 'main')}${button('simback', 'Back', 'quiet')}</div>`;
   if (r.phase === 'setup' || r.phase === 'ready') {
     const mins = chosen.reduce((n, p) => n + p.cuts.reduce((m, c) => m + secs(c), 0) * p.wpm, 0) / set.pace / 60, past = simRounds(docs());
