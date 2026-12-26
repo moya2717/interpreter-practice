@@ -67,15 +67,15 @@ const RECORDS = [
     means(p) { const talks = p.filter(x => !x.trial), { none, off } = outcomes(talks); return talks.length ? `Talks that ended in peace${talks.length < FEW ? ', too early to tell' : ''}. ${none} with no deal, ${off} broke off` : `Right verdicts ${inRounds(p, 'Butterfly trial')}`; } },
   { game: 'sim', art: () => PODIUM, plays: simRounds, more: (_, all) => simMore(all),
     figure(p) { const s = middle(p.flatMap(r => r.lag).map(l => l.s).filter(x => x != null)); return s == null ? share(total(p)) : `${Math.round(s * 10) / 10} s`; },
-    means: p => `${p.some(r => r.timed) ? 'Your usual décalage' : 'Details kept'} ${inRounds(p, 'round')}${p.some(r => r.timed) ? `. You kept ${share(total(p))} of the details` : ''}` },
+    means: p => `${p.some(r => r.timed) ? 'Your usual décalage' : 'Details kept'} ${inRounds(p, 'round')}${p.some(r => r.early) ? `, ${p.filter(r => r.early).length} of them ended early` : ''}${p.some(r => r.timed) ? `. You kept ${share(total(p))} of the details` : ''}` },
   { game: 'sight', art: () => PAPER, plays: sightRuns, figure: p => share(keptIn(p)), means: p => `Details kept ${inRounds(p, 'document')}. ${p.length > 1 ? 'Usually' : 'You took'} ${clock(middle(p.map(x => x.used)))} of the six minutes`, more: p => latestKept(p, x => clock(x.used)) },
   { game: 'lawyer', art: () => runner(), plays: lawyerRounds, figure: p => Math.max(...p.map(r => r.row)), means: p => `Your most terms in a row. ${plural(p.length, 'round')} so far, up to level ${Math.max(...p.map(r => r.level))}`, more(p) { const best = Math.max(1, ...p.map(r => r.row)); return latest(p, r => `<li><b>${short(r.day)}</b><span>Level ${r.level}</span>${bar([[r.row, 'a']], best)}<i>${r.row} in a row</i></li>`); } },
   { game: 'book', art: () => PAPER, plays: all => scenePlays(all, 'book'), figure: p => share(keptIn(p)), means: p => `Details kept ${inRounds(p, 'case')}`, more: p => latestKept(p, x => `Jury ${x.level}`) },
 ];
 
 function recordsView(all) {
-  const played = RECORDS.map(r => ({ ...r, list: r.plays(all) })), done = played.filter(r => r.list.length), rest = played.filter(r => !r.list.length && r.game !== 'book').map(r => GAMES[r.game]);
-  return `<h2>Your games</h2>${done.length ? `<p>Counted from the rounds you finished. Tap one to see more.</p>
-  <div class="records">${done.map(r => `<details><summary>${r.art()}<b>${GAMES[r.game]}</b><strong>${r.figure(r.list)}</strong><span>${r.means(r.list)}.</span></summary>${r.more(r.list, all)}</details>`).join('')}</div>` : ''}
+  const left = byTime(all).flatMap(d => (d.early || []).map(x => ({ ...x, day: d.day }))), played = RECORDS.map(r => ({ ...r, list: r.plays(all), early: left.filter(x => gameOf(x) === r.game) })), done = played.filter(r => r.list.length || r.early.length), rest = played.filter(r => !done.includes(r) && r.game !== 'book').map(r => GAMES[r.game]);
+  return `<h2>Your games</h2>${done.length ? `<p>Counted from the rounds you finished, with the unfinished ones apart. Tap one to see more.</p>
+  <div class="records">${done.map(r => `<details><summary>${r.art()}<b>${GAMES[r.game]}</b><strong>${r.list.length ? r.figure(r.list) : '–'}</strong><span>${r.list.length ? `${r.means(r.list)}.` : ''}${r.early.length ? ` ${r.early.length} left unfinished.` : ''}</span></summary>${r.list.length ? r.more(r.list, all) : ''}${r.early.length ? `<h4>Left unfinished</h4><ul class="rows">${r.early.slice(-5).map(earlyRow).join('')}</ul><p>They count only the lines you got to.</p>` : ''}</details>`).join('')}</div>` : ''}
   ${rest.length ? `<p>${done.length ? 'Not played yet' : 'Play any of these and its record shows up here'}: ${rest.join(', ')}.</p>` : ''}`;
 }

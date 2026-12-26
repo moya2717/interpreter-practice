@@ -9,6 +9,9 @@ function simSet() { const set = { case: '', part: 0, pace: 100, how: 'recording'
 const secs = ([from, to]) => (to - from) / BYTES;
 const isSim = r => r.now?.t === 'sim';
 
+// How far you got, by the clock: what the speaker finished at least three seconds ago counts, because you're still behind.
+const reached = r => Sim.score ? Sim.score.lines.filter(l => l.at + secs(l.cut) + 3 * Sim.score.rate <= (r.t || 0)).length : 0;
+
 // The whole round on one clock: when each line starts, and each phrase to time, in seconds of the recording.
 function score(r) {
   const parts = r.ids.map(scriptOf), lines = parts.flatMap(p => p.lines.map((_, i) => ({ id: p.id, i, cut: p.cuts[i], cue: p.cues[i], text: plain(p.lines[i][1]) }))); let at = 0;
@@ -23,11 +26,12 @@ const Sim = { score: null, over: 0, offset: null, begun: 0, now() { return this.
 async function startSim() {
   const r = S.run, set = simSet(), parts = partsOf(set.case), how = set.easy ? 'easy' : set.how; Sim.byPhone = byPhone(set.case); if (!set.easy && !Sim.byPhone && !Court.sound) return Court.load();
   Awake.hold(); Voice.hush(); Listen.cancel(); if (r.phase === 'talk' || how !== 'recording') Recorder.drop();
+  if (['talk', 'ready'].includes(r.phase)) keepPart(r); // starting over keeps what you did first
   if (how === 'recording' && !Recorder.live) { // first the microphone, while any sound is yours, and the speech at your next tap
     try { await Recorder.startBest(set.mic); } catch { S.sim = { ...set, how: 'taps' }; say('Your phone didn’t let this app use the microphone, so I went back to taps.'); }
     r.phase = 'setup'; return go({});
   }
-  Object.assign(r, { ids: (parts[set.part] ? [parts[set.part]] : parts).map(p => p.id), pace: set.pace, how, words: set.easy || set.words, lag: {}, missed: {}, felt: '', cue: 0, upto: null, checks: null, heard: null, speech: '', when: [], fresh: Date.now() });
+  Object.assign(r, { ids: (parts[set.part] ? [parts[set.part]] : parts).map(p => p.id), pace: set.pace, how, words: set.easy || set.words, lag: {}, missed: {}, felt: '', cue: 0, upto: null, checks: null, heard: null, speech: '', when: [], t: 0, fresh: Date.now() }); delete r.wrong; delete r.log;
   r.hidden = r.ids.flatMap(id => hiding()(id));
   Object.assign(Sim, { score: score(r), over: 0, offset: null, begun: 0 });
   r.phase = 'talk'; go({}); if (how === 'easy') return hearEasy();
@@ -46,17 +50,27 @@ async function simDone() {
   if (S.run === r) go({});
 }
 
-// You stop early: what the speaker finished at least three seconds ago counts, because you're still behind.
+// You end it early, and only what you got to counts.
 function simStop() {
-  const r = S.run, { lines, rate } = Sim.score, reached = lines.filter(l => l.at + secs(l.cut) + 3 * rate <= Sim.now()).length; if (!reached) return say('Wait for the first sentence to end, and then you can stop.');
-  r.upto = reached; Sim.score = score(r); return simDone();
+  const r = S.run; r.t = Sim.now(); const upto = reached(r); if (!upto) return say('Wait for the first sentence to end, and then you can stop.');
+  r.upto = upto; Sim.score = score(r); return simDone();
 }
+function simLeaves(r) { // closing it in the middle first shows the part you did, so your marks aren't lost
+  if (!isSim(r) || r.phase !== 'talk') return false; r.t = Sim.now(); if (!reached(r)) return false;
+  simStop(); say('This is the part you did, so you can mark it. Close once more to leave.'); return true;
+}
+function simSoFar(r) { // what a round left in the middle leaves behind, one entry for each speech
+  if (!r.ids || !['talk', 'ready', 'felt', 'mark'].includes(r.phase)) return [];
+  if (['talk', 'ready'].includes(r.phase)) { Sim.score = score({ ...r, upto: null }); r.upto = reached(r); Sim.score = score(r); if (r.how === 'easy') compare(r); }
+  const s = Sim.score ||= score(r); return r.ids.flatMap(id => { const rows = s.lines.map((l, row) => ({ id: l.id, i: l.i, row })).filter(x => x.id === id), own = linesHeard(r, rows), lag = lagIn(r, id); return Object.keys(own.lines).length || lag.some(([, x]) => x != null) ? [{ t: 'script', n: id, mode: 'sim', pick: 'sim', ...own, pace: r.pace, how: r.how, lag }] : []; });
+}
+const lagIn = (r, id) => r.how === 'off' ? [] : Sim.score.cues.map((c, i) => [c, i]).filter(([c]) => Sim.score.lines[c.n].id === id).map(([c, i]) => [Sim.score.lines[c.n].i, r.lag[i] ?? null]);
 
 /* Easy mode: the speaker is text, and your words show as you speak ---------- */
 
 // The text starts to run a moment after the microphone is on. A microphone that stopped can be started again, and the words so far stay.
 function hearEasy() {
-  const r = S.run, before = r.speech, wrote = text => { r.speech = `${before} ${text}`.trim(); r.fresh = Date.now(); const n = r.speech.split(' ').length, t = Sim.now(); while (r.when.length < n) r.when.push(t); r.when.length = n; showLive(r.speech); };
+  const r = S.run, before = r.speech, wrote = text => { r.speech = `${before} ${text}`.trim(); r.fresh = Date.now(); const n = r.speech.split(' ').length, t = Sim.now(); while (r.when.length < n) r.when.push(t); r.when.length = n; r.t = t; showLive(r.speech); keep(); };
   r.fresh = Date.now(); Sim.written = new Promise(ok => Listen.start('es', { limit: 20 * 60000, hear: wrote,
     changed() { if (Listen.ready && !Sim.begun) Sim.begun = Date.now() + 1500; if (Listen.ready) r.fresh = Math.max(r.fresh, Date.now()); },
     done([text]) { wrote(text); ok(); },
@@ -69,15 +83,15 @@ function earOfSim(r) { // what the sign says while the text runs
 }
 const SLOW = 20; // seconds behind the speaker, after which it can't be the same phrase any more
 function compare(r) { // at the end: your words against the speech, and how long after the speaker your phone wrote each timed phrase
-  const { lines, cues, rate } = Sim.score; if (!r.speech) return;
+  const { lines: done, cues, rate } = Sim.score, { lines } = score({ ...r, upto: null }); if (!r.speech) return; // the whole speech, so what you said for a later line never stands for an earlier one
   const list = lines.flatMap((l, row) => l.i ? [] : phrases(l.id, lines.filter(x => x.id === l.id).map(x => x.i), 'es').map(p => ({ ...p, row: row + p.i }))), place = wordPlaces(r.speech.split(' '), 'es'), { heard } = follow(tokens(r.speech, 'es'), list, 'es');
   cues.forEach((c, n) => { const at = r.when[place.findIndex(p => p >= heard[list.findIndex(p => p.row === c.n && p.k === c.k)])], back = (at - c.at) / rate; if (back >= 0 && back < SLOW) r.lag[n] = half(back); });
-  r.heard = sorted(r.speech, lines.map((l, row) => ({ n: l.id, i: l.i, row })), list, 'es'); r.checks = unheard(r.heard);
+  const all = sorted(r.speech, lines.map((l, row) => ({ n: l.id, i: l.i, row })), list, 'es'); all.forEach(h => sayLine(r, h.n, h.i, h.kept)); r.heard = all.slice(0, done.length); r.checks = unheard(r.heard);
 }
 
 function simBeat() { // while the speech runs, only these pieces of the screen change
   const r = S.run; if (!r || !isSim(r) || r.phase !== 'talk' || !Sim.score) return;
-  const { cues, lines, length, rate } = Sim.score, t = Sim.now(), left = Math.max(0, (length - t) / rate);
+  const { cues, lines, length, rate } = Sim.score, t = r.t = Sim.now(), left = Math.max(0, (length - t) / rate);
   if (Sim.offset === null && t > .15 && Recorder.live) Sim.offset = (performance.now() - Recorder.began) / 1000 - t / rate;
   if (r.how === 'easy') {
     if (!Sim.over && t >= length) Sim.over = Date.now();
@@ -105,12 +119,11 @@ function there(yes) {
 
 function simFinish() {
   const r = S.run, s = Sim.score ||= score(r), out = [], marks = {};
-  openIn(r).forEach(c => (r.missed[c.row] ||= []).push(c.k));
+  closeOpen(r);
   for (const id of r.ids) {
-    const mine = s.lines.map((l, n) => [l, n]).filter(([l]) => l.id === id); if (!mine.length) continue; const lines = Object.fromEntries(mine.map(([l, n]) => [l.i, r.missed[n] || []])), words = courtWords(id, lines);
+    const mine = s.lines.map((l, n) => [l, n]).filter(([l]) => l.id === id); if (!mine.length) continue; const lines = Object.fromEntries(mine.map(([l, n]) => [l.i, r.missed[n] || []])), wrong = Object.fromEntries(mine.filter(([, n]) => r.wrong?.[n]).map(([l, n]) => [l.i, r.wrong[n]])), words = courtWords(id, lines);
     Object.assign(marks, lostCards(words));
-    out.push({ t: 'script', n: id, mode: 'sim', pick: 'sim', added: 0, repeats: 0, lines, pace: r.pace, how: r.how, felt: r.felt, ...(r.upto != null ? { upto: r.upto } : {}), ...(r.checks ? { heard: true } : {}),
-      lag: r.how === 'off' ? [] : s.cues.map((c, i) => [c, i]).filter(([c]) => s.lines[c.n].id === id).map(([c, i]) => [s.lines[c.n].i, r.lag[i] ?? null]), ...words });
+    out.push({ t: 'script', n: id, mode: 'sim', pick: 'sim', added: 0, repeats: 0, lines, pace: r.pace, how: r.how, felt: r.felt, ...(r.upto != null ? { upto: r.upto } : {}), ...(r.checks ? { heard: true } : {}), ...Object.keys(wrong).length && { wrong }, lag: lagIn(r, id), ...words });
   }
   r.marks = marks; r.results.push(...out); finishTool(); if (r.upto == null) lastWord('Mr. Okafor', mostly(simSum(out)));
 }
@@ -151,7 +164,7 @@ function lagChart(lag) {
 
 const HOW = {
   taps: ['Taps, no microphone', 'When the speaker says a phrase, it lights up. Tap it once you’ve said it in Spanish. The microphone stays off, so nothing is recorded.'],
-  recording: ['My recording', 'Records you, after a quick check where you hear yourself back. Put headphones on first if you have them, because they keep the speaker’s voice out of it. Afterwards you tap where you hear yourself say each phrase. The recording stays on this phone and is gone when you close the round. The app doesn’t check your words, so the marks are yours.'],
+  recording: ['My recording', 'Records you, after a quick check where you hear yourself back. Put headphones on first if you have them, because they keep the speaker’s voice out of it. Afterwards you tap where you hear yourself say each phrase. The recording stays on this phone and is gone when you close the round. The app doesn’t write down or check your words, so you mark it yourself.'],
   off: ['Off', 'Just interpret. At the end you say how it felt, and that isn’t a measurement. The microphone stays off.'],
 };
 function simView(r) {
@@ -164,7 +177,7 @@ function simView(r) {
     const mins = chosen.reduce((n, p) => n + p.cuts.reduce((m, c) => m + secs(c), 0) * p.wpm, 0) / set.pace / 60, past = simRounds(docs());
     return `${boothScene(r)}<h1>Pick your case</h1>${r.phase === 'ready' ? '<p class="note">The speech stopped, so this round starts over.</p>' : ''}
     <div class="stack cases">${caseNames().map(c => { const last = past.filter(p => p.case === c).pop(); return `<button data-do="simcase" data-arg="${esc(c)}" aria-pressed="${c === set.case}"><b>${esc(c)}</b><span>${last ? `Last time you kept ${last.of - last.lost} of ${last.of} by your marks, at ${last.pace}.` : partsOf(c).map((p, i) => i ? lower(p.part) : p.part).join(', then ')}</span></button>`; }).join('')}</div>
-    ${Listen.Api ? `<h3>Mode</h3>${choices('simeasy', [['1', 'Easy, read the speaker'], ['', 'Hard, hear the speaker']], set.easy ? '1' : '')}<p>${set.easy ? 'The speaker’s words run across the screen at the speed you pick, without sound, and yours show up below as you speak. At the end I check them against the speech. An iPhone may send the sound to Apple to turn it into words.' : 'You hear the speaker, as on the exam. Your own words can’t show here, because an iPhone stops writing them down once the speaker’s voice plays. You can record yourself and listen back.'}</p>` : ''}
+    ${Listen.Api ? `<h3>Mode</h3>${choices('simeasy', [['1', 'Easy, read the speaker'], ['', 'Hard, hear the speaker']], set.easy ? '1' : '')}<p>${set.easy ? 'The speaker’s words run across the screen at the speed you pick, without sound, and yours show up below as you speak. At the end I check them against the speech. An iPhone may send the sound to Apple to turn it into words.' : 'You hear the speaker, as on the exam. The app can record you, but it doesn’t write down or check your words here, because an iPhone stops hearing them once the speaker’s voice plays. You listen back, and you mark it.'}</p>` : ''}
     ${byPhone(set.case) ? `<p class="note">${caseNote(parts[0])}</p>` : `<h3>Speech</h3>${choices('simpart', [...parts.map((p, i) => [i, p.part]), [2, 'Both, exam length']], set.part)}`}
     <h3>Speed, in words a minute</h3>${choices('simpace', PACES.map(p => [p, p]), set.pace)}<p>${mins < 1.6 ? 'About a minute and a half' : `About ${half(mins)} minutes`}. Your plan aims for about 120, the exam’s speed.</p>
     ${set.easy ? '' : `<h3>Microphone and décalage</h3>${choices('simhow', Object.entries(HOW).filter(([k]) => k !== 'recording' || Recorder.works && !byPhone(set.case)).map(([k, [name]]) => [k, name]), set.how)}<p>${HOW[set.how][1]}</p>
@@ -174,14 +187,14 @@ function simView(r) {
   const part = scriptOf(r.ids[0]), top = `<p class="count">${esc(part.case)}, ${esc(r.ids.length > 1 ? 'both speeches' : lower(part.part))}. ${r.pace} words a minute.</p>`;
   if (r.phase === 'talk') return `${top}<div class="bar"><i class="a" data-bar style="width:0"></i></div><p class="count" data-left></p>
     <div class="card court">${r.words ? '' : boothScene(r)}<p class="big">Interpret into Spanish, right behind.</p>${r.words ? '<p class="caption" data-words></p>' : ''}${r.how === 'easy' ? `<div class="mic" data-state="${earOfSim(r)[0]}"><p data-ear>${earOfSim(r)[1]}</p></div>${liveBox('es', r.speech)}<button class="small" data-do="simlisten" hidden>Start the microphone again</button>` : micSign('Microphone off. Nothing is recorded this round.')}</div>
-    <div class="foot held">${r.how === 'taps' ? '<button class="cue" data-do="simsaid" data-cue data-arg="">Next phrase coming</button>' : ''}<div class="two">${button('simstart', 'Start over', 'quiet')}${button('simstop', 'Stop here and see', 'quiet')}</div></div>`;
+    <div class="foot held">${r.how === 'taps' ? '<button class="cue" data-do="simsaid" data-cue data-arg="">Next phrase coming</button>' : ''}<div class="two">${button('simstart', 'Start over', 'quiet')}${button('simstop', 'End here and save', 'quiet')}</div></div>`;
   if (r.phase === 'wait') return `${top}<div class="card"><p class="big">${r.how === 'easy' ? 'Getting your last words.' : 'Getting your recording ready.'}</p></div>`;
   if (r.phase === 'listen') { const c = Sim.score.cues[r.at]; return `<p class="count">Your décalage, phrase ${r.at + 1} of ${Sim.score.cues.length}</p><div class="card"><p class="big">Tap when you hear yourself finish saying it.</p><p><b>${esc(c.en)}</b><br><span lang="es" class="es">${esc(c.es)}</span></p>${button('simhear', 'Play from there', 'small')}</div>
     <div class="foot">${button('simthere', 'There', 'main tall', 1)}<div class="two">${button('simthere', 'I didn’t say it', 'plain', '')}${button('simskip', 'Skip the rest', 'plain')}</div></div>`; }
   if (r.phase === 'felt') return `<h1>How far behind were you?</h1><p>Go by how it felt. For a real number, use taps or a recording next time.</p><div class="stack">${[['close', 'Too close, almost word by word'], ['in', 'A few seconds behind, comfortable'], ['behind', 'Falling behind, I had to skip']].map(([k, l]) => button('simfelt', l, 'plain', k)).join('')}</div>`;
   if (r.checks) return checkView(r, { rows: (Sim.score ||= score(r)).lines.map((l, row) => ({ n: l.id, i: l.i, row })), lang: 'es', lead: followLead(r), finish: 'simfinish' });
   const s = Sim.score ||= score(r), n = Object.values(r.missed).reduce((n, m) => n + m.length, 0);
-  return `<h1>What did you lose?</h1><p class="note">${r.how === 'easy' ? 'Your phone wrote down no words' : 'The app didn’t check your words'}, so everything counts as kept until you tap it.${Recorder.heard ? ' Hear yourself first, then mark it.' : ''}</p><p>Tap each detail you left out or changed. Another right version counts.</p>
+  return `<h1>What did you lose?</h1><p class="note">${{ easy: 'Your phone wrote down no words', recording: 'The app recorded you, and it didn’t write down or check your words' }[r.how] || 'The app didn’t listen to you, so it didn’t check your words'}. You mark this one, and everything counts as kept until you tap it.${Recorder.heard ? ' Hear yourself first, then mark it.' : ''}</p><p>Tap each detail you left out or changed. Another right version counts.</p>
   ${s.lines.map((l, n) => lineToMark(l.id, l.i, n, r.missed, Recorder.heard ? button('simline', 'Hear yourself', 'small', n) : '')).join('')}
   <div class="foot">${button('simfinish', n ? 'See how it went' : 'I kept everything', 'main')}</div>`;
 }
@@ -195,7 +208,7 @@ function followLead(r) { // how much of it your phone really caught
 
 function simEnd(xs) {
   const s = simSum(xs), [pace, why] = simNext(s), behind = s.near('behind'), fine = s.near('in'), pair = behind[1] >= 4 && fine[1] >= 4 ? ` Around the phrases where you fell behind, you lost ${behind[0]} of ${behind[1]} details. Where you were in range, ${fine[0]} of ${fine[1]}.` : '';
-  return `${boothLast(s)}${keptOf(s, s.checked)}<p>${esc(s.case)}, at ${s.pace} words a minute${s.early ? ', up to where you stopped' : ''}.</p>
+  return `${boothLast(s)}${keptOf(s, s.checked)}<p>${esc(s.case)}, at ${s.pace} words a minute${s.early ? ', up to where you stopped' : ''}.${s.checked || s.how === 'easy' ? '' : s.how === 'recording' ? ' The app recorded you and didn’t check your words, so this comes from your own marks.' : ' The app didn’t listen to you, so this comes from your own marks.'}</p>
   ${s.timed ? `<h3>Your décalage</h3><p>In range ${s.count('in')} of ${plural(s.timed, 'time')}${s.count('close') ? `, too close ${s.count('close')}` : ''}${s.count('behind') ? `, falling behind ${s.count('behind')}` : ''}${s.count('none') ? `. ${plural(s.count('none'), 'phrase')} not timed` : ''}.${pair}</p>${lagChart(s.lag)}
     <details><summary>See each phrase</summary><ul class="log">${s.lag.map(l => `<li><b>${l.s == null ? '–' : `${l.s} s`}</b><span>${esc(l.en)}</span><i>${LAG[l.state]}</i></li>`).join('')}</ul></details><p class="count">${s.how === 'easy' ? 'Timed by when your phone wrote each phrase, so you were really a little closer.' : 'Timed by your taps, so read it to about half a second.'}</p>`
   : s.felt ? `<p>It felt ${{ close: 'too close', in: 'comfortable', behind: 'like falling behind' }[s.felt]}. That’s your impression, not a measurement.</p>` : ['off', 'easy'].includes(s.how) ? '' : '<p>There were no taps, so there’s no décalage for this round.</p>'}

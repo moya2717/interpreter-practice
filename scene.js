@@ -60,7 +60,7 @@ function takeIt() { // after your marks: the other side reacts, and the meter mo
   const r = S.run, show = SHOWS[sceneOf(r).kind];
   if (r.trial) return onRecord();
   if (r.mend != null) { r.missed[r.lines[r.at]] ||= []; sceneOn(); return lastWord(raceAt(sceneOf(r), hearer(r), r.lines[r.at]), isFixed(r) ? 'clean' : 'miss', hearer(r) === 'A' ? 'es' : 'en'); }
-  const gone = lostIn(r, r.lines[r.at]).length, lost = gone + (r.addedHere ? 1 : 0), mood = marked(r, lost ? 0 : (r.streak || 0) + 1, gone);
+  const gone = lostIn(r, r.lines[r.at]).length, lost = gone + changed(r), mood = marked(r, lost ? 0 : (r.streak || 0) + 1, gone);
   r.missed[r.lines[r.at]] ||= []; r.was = r.level; r.sawTrust = trustOf(r); if (!lost) r.waited = 0; r.level = Math.max(0, Math.min(show.full, r.level + (!lost ? 1 : -fall(r, lost)) + (isFixed(r) && r.owed || 0))); if (fixing(r)) r.owed = 0;
   r.phase = 'react'; const pitch = reaction(r, mood); Voice.hush(); go({}); talkBack(pitch);
 }
@@ -109,10 +109,10 @@ function sceneView(r) {
   if (r.phase === 'ruling') return rulingView(r, show);
   // How it went over
   const lost = lostIn(r, i), turns = scene.turns[isFix(i) ? placeOf(scene, i) : i] || {}, set = isFixed(r), kinds = details(scene.id, i), told = lost.filter(k => turns[k]), them = other.listener, act = !inCourt(scene) && turning(r) >= 0;
-  const news = set ? [`${them} had believed that ${fixing(r).belief}. They take it back.`] : fixing(r) ? [`${them} still believe that ${fixing(r).belief}.`] : lost.length ? (told.length ? told.map(k => turns[k]) : [MISHEARD[kinds[lost[0]].kind](them)]).slice(0, 2) : r.addedHere ? [`${them} answer${inCourt(scene) ? 's' : ''} something nobody said.`] : [other.glad[r.at % other.glad.length]];
+  const news = set ? [`${them} had believed that ${fixing(r).belief}. They take it back.`] : fixing(r) ? [`${them} still believe that ${fixing(r).belief}.`] : lost.length ? (told.length ? told.map(k => turns[k]) : [MISHEARD[kinds[lost[0]].kind](them)]).slice(0, 2) : changed(r) ? [`${them} answer${inCourt(scene) ? 's' : ''} something nobody said.`] : [other.glad[r.at % other.glad.length]];
   const last = r.level ? r.at + 1 === r.lines.length && !doubtNow(r) && !act : true, up = r.level - r.was;
   return `${top}${inCourt(scene) ? pulse(r) : ''}<div class="card space ${stage(scene)}">${reactionScene(r)}${says(r, inCourt(scene) ? seatAt(JURORS[r.reply?.who])[0] / 3.6 : hearer(r) === 'A' ? 20 : 80)}<p class="big">${news.map(esc).join('<br>')}</p></div>
-  <div class="foot"><p>${set ? `You corrected the record${up > 0 ? `, so trust comes back by ${up}` : ''}.` : lost.length || r.addedHere ? `${lost.length ? `You lost ${lost.length} of ${plural(kinds.length, 'detail')}` : 'You added something'}${up ? `, so ${show.meter === 'Trust' ? 'trust drops' : 'the jury shrinks'} by ${-up}` : ''}.${act ? ' It’s a word that matters, so they’ll act on it.' : ''}` : r.level === show.full ? `Every detail got through. ${show.meter === 'Trust' ? 'Trust can’t get any higher.' : 'All twelve are with you.'}` : `Every detail got through, so ${show.meter === 'Trust' ? 'trust grows' : 'one more juror follows'}.`}</p>${button('sceneon', last ? 'See how it ends' : act ? 'See what they do' : 'Next line', 'main')}</div>${inCourt(scene) ? '' : pulse(r)}`;
+  <div class="foot"><p>${set ? `You corrected the record${up > 0 ? `, so trust comes back by ${up}` : ''}.` : lost.length || changed(r) ? `${lost.length ? `You lost ${lost.length} of ${plural(kinds.length, 'detail')}` : r.addedHere ? 'You added something' : 'You changed a day, a number or a time'}${up ? `, so ${show.meter === 'Trust' ? 'trust drops' : 'the jury shrinks'} by ${-up}` : ''}.${act ? ' It’s a word that matters, so they’ll act on it.' : ''}` : r.level === show.full ? `Every detail got through. ${show.meter === 'Trust' ? 'Trust can’t get any higher.' : 'All twelve are with you.'}` : `Every detail got through, so ${show.meter === 'Trust' ? 'trust grows' : 'one more juror follows'}.`}</p>${button('sceneon', last ? 'See how it ends' : act ? 'See what they do' : 'Next line', 'main')}</div>${inCourt(scene) ? '' : pulse(r)}`;
 }
 
 function sceneEnd(x) {

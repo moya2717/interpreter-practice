@@ -69,8 +69,9 @@ function feedback(r, parts, lang) {
     const ask = (heardAs ? button('likely', 'Yes, I said that', 'small', p.k) : '') + (state === 'unsure' ? button('means', 'I had it right', 'small', p.k) + button('lostit', 'I missed it', 'small', p.k) : x.mine && !yours && !x.shared && !swap && !wrong && !firm(p, lang) ? button('means', 'Mine means the same', 'small', p.k) : '');
     return detailRow({ p, x: x.shared || yours ? undefined : x, state, lang, key, why, ask, from });
   }).join('');
+  const wrong = (r.wrong?.[i] || []).map((f, at) => wrongRow(f, lang, 'lost', button('factok', 'I said it right', 'small', at))).join('');
   const right = also.join('') + fold(`Other ways to say ${rows ? 'the rest' : 'it'}`, others.join(''));
-  return `<ul class="compare">${rows}${right && `<li class="kept">${sign('heard')}${right}</li>`}${alsoKnow(own, lang, k => stateOf(r, k) !== 'heard')}</ul>`;
+  return `<ul class="compare">${rows}${wrong}${right && `<li class="kept">${sign('heard')}${right}</li>`}${alsoKnow(own, lang, k => stateOf(r, k) !== 'heard')}</ul>`;
 }
 // The end of a game: how much came through, and the one thing to work on.
 const worstOf = x => lostByKind([x]).filter(k => k.lost).sort((a, b) => b.lost - a.lost || b.share - a.share)[0];
@@ -126,6 +127,7 @@ const feedbackActs = {
     const r = S.run, { parts, lang } = target(r, r.now), { from, to, meant } = likely(r.said, parts, lang, r.marked, details(r.now.n, r.lines[r.at]).map(d => d.term)).find(m => m.k === +k), words = r.said.split(' '), end = words[to - 1].match(/[.,;:?!”"]*$/)[0];
     r.said = [...words.slice(0, from), meant + end, ...words.slice(to)].join(' '); r.guesses = [r.said]; const y = scrollY; markAnswer(); scrollTo(0, y);
   },
+  factok(at) { const r = S.run; r.wrong[r.lines[r.at]].splice(at, 1); redraw(); },
   lostit(k) { const r = S.run, i = r.lines[r.at]; r.missed[i] = [...new Set([...r.missed[i] || [], +k])]; r.unsure = r.unsure.filter(x => x !== +k); Answers.mine(r.missed[i]); redraw(); },
   wrongmark() { const a = Answers.last(); a.flag = !a.flag; Answers.keep(); redraw(); say(a.flag ? 'Saved with this line. Copy it from Progress when you like.' : 'Taken off.'); },
   reportcopy(_, el) { navigator.clipboard.writeText(Answers.copy()).then(() => el.textContent = 'Copied. Paste it to Claude.', () => el.textContent = 'Copying isn’t allowed here'); },

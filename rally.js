@@ -32,13 +32,13 @@ function openRally(id) {
   openGame('The rally', tool, { ...openTool(tool), phase: 'meet', slips: [], before: longest(rallyRuns(docs())) });
   rally.tape.load();
 }
-const returnLabel = r => r.missed[r.lines[r.at]]?.length || r.addedHere ? r.fault ? 'End the rally' : 'Try it once more' : r.at + 1 === r.lines.length ? 'Finish' : 'Kept it all, make it longer';
+const returnLabel = r => r.missed[r.lines[r.at]]?.length || changed(r) ? r.fault ? 'End the rally' : 'Try it once more' : r.at + 1 === r.lines.length ? 'Finish' : 'Kept it all, make it longer';
 function returned() { // after your marks: a longer sentence, a second serve, or the end
-  const r = S.run, i = r.lines[r.at], lost = r.missed[i] ||= [], clean = !lost.length && !r.addedHere;
+  const r = S.run, i = r.lines[r.at], lost = r.missed[i] ||= [], clean = !lost.length && !changed(r);
   r.slips = [...new Set([...r.slips, ...lost])];
   const more = clean ? r.at + 1 < r.lines.length : !r.fault, foe = playerOf(r.now.n).id, mood = marked(r, clean ? (r.streak || 0) + 1 : 0, lost.length); if (more) answerBack(r, foe, mood === 'bad' ? 'miss' : mood);
   if (clean && more) { r.fault = false; return nextLine(); }
-  if (more) { r.added += r.addedHere ? 1 : 0; Recorder.clear(); go({ run: { ...r, fault: true, phase: 'hear', ...UNANSWERED, ...carried(r), missed: {} } }); return play(); }
+  if (more) { r.added += r.addedHere ? 1 : 0; Recorder.clear(); go({ run: { ...r, fault: true, phase: 'hear', ...UNANSWERED, ...carried(r), missed: {}, wrong: {} } }); return play(); }
   const lines = { [i]: r.slips }, words = courtWords(r.now.n, lines); r.marks = lostCards(words);
   finishTool({ t: 'script', n: r.now.n, mode: 'rally', pick: 'all', lines, row: clean ? details(r.now.n, i).length : r.at && details(r.now.n, i - 1).length, added: r.added + (r.addedHere ? 1 : 0), repeats: r.repeats, ...words }); lastWord(foe, clean ? 'won' : 'out');
 }

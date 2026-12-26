@@ -18,7 +18,7 @@ function openDocket(slip) {
   loadDocket(S.run);
 }
 function noted(r) { // after your marks: the judge has a word once a matter is over
-  const now = r.missed[r.lines[r.at]], clean = !now.length && !r.addedHere, mood = marked(r, clean ? (r.streak || 0) + 1 : 0, now.length); r.clean = (r.clean || 0) + clean;
+  const now = r.missed[r.lines[r.at]], clean = !now.length && !changed(r), mood = marked(r, clean ? (r.streak || 0) + 1 : 0, now.length); r.clean = (r.clean || 0) + clean;
   r.reply = null; if (r.at % 2) answerBack(r, 'Judge', !clean || r.missed[r.lines[r.at - 1]]?.length ? 'miss' : mood);
 }
 const loadDocket = r => r.lines.forEach(id => DOCKET.tapeOf(id).load());

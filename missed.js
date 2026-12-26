@@ -28,18 +28,6 @@ function mostMissed(all) {
   return { list: missed.filter(w => !back.includes(w)).map(w => ({ ...(names[w.key] || term(w.key)), ...w })).sort((a, b) => b.missed - a.missed || b.missed / b.met - a.missed / a.met || (b.day > a.day ? 1 : -1)), back: back.length };
 }
 
-// A round you close halfway isn't a result, but its minutes and words count, and so do the cards you did. Only what you'd already settled: never the marks on the line you left.
-const DECIDED = ['react', 'objection', 'ruling']; // the marks on this line are already in
-function settled(r) {
-  if (r.fight) return wordsOfRun(r);
-  const at = r.slips ? [r.lines[r.at - !r.fault]] : (r.lines || []).slice(0, r.at + DECIDED.includes(r.phase)).filter(i => r.missed?.[i]);
-  return courtWords(r.now?.n, Object.fromEntries(at.filter(i => i != null).map(i => [i, r.slips || r.missed[i]])));
-}
-function keepPart(r) {
-  const words = settled(r), cards = { ...r.marks, ...lostCards(words) }, at = Date.now(), part = GAMES[r.kind === 'lawyer' ? 'lawyer' : gameOf(r.now || {})] || (r.kind === 'terms' ? 'your cards' : 'a script');
-  if (r.phase !== 'end' && Object.keys(cards).length) Store.save('extra-' + at, { type: 'extra', kind: r.kind, day: r.day, min: Math.round(r.sec / 6) / 10, at, cards, part, kept: words.kept });
-}
-
 /* Screens ------------------------------------------------------------------ */
 
 const TRICK = { root: 'Where it comes from', apart: 'Keep them apart', trick: 'Memory trick' };

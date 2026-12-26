@@ -56,6 +56,7 @@ const runs = docs => byTime(docs).filter(d => ['step', 'extra'].includes(d.type)
 
 function scoreRun(r) {
   const out = { of: 0, lost: 0, kinds: {} };
+  const dates = Object.values(r.wrong || {}).flat().length; if (dates) { out.of = out.lost = dates; out.kinds.n = { of: dates, lost: dates }; } // a day, a number or a time you changed where the line has no detail
   for (const [i, missed] of Object.entries(r.lines)) details(r.n, i).forEach((d, k) => {
     const c = out.kinds[d.kind] ||= { of: 0, lost: 0 };
     out.of++; c.of++;
@@ -63,9 +64,10 @@ function scoreRun(r) {
   });
   return out;
 }
-const scriptRuns = docs => runs(docs).filter(r => r.t === 'script' && r.mode !== 'mock' && Object.keys(r.lines).length);
+// With the part you did of a round you ended early, unless some of it is still undecided.
+const scriptRuns = docs => byTime(docs).filter(d => ['step', 'extra'].includes(d.type)).flatMap(d => [...d.results || [], ...(d.early || []).filter(r => !r.open).map(r => ({ ...r, early: true }))].map(r => ({ ...r, day: d.day }))).filter(r => r.t === 'script' && r.mode !== 'mock' && Object.keys(r.lines).length);
 const scenePlays = (docs, kind) => runs(docs).filter(r => r.mode === 'scene' && scriptOf(r.n)?.kind === kind && r.mend == null);
-const wholeRuns = docs => scriptRuns(docs).filter(r => r.pick === 'all' && ['interpret', 'score'].includes(r.mode));
+const wholeRuns = docs => scriptRuns(docs).filter(r => !r.early && r.pick === 'all' && ['interpret', 'score'].includes(r.mode));
 
 function lostByKind(rs) {
   const sum = {};

@@ -61,17 +61,24 @@ function light(r) {
   const now = $('[data-lit=now]'), box = now?.getBoundingClientRect(); if (moved && box && (box.top < 60 || box.bottom > $('[data-part]').getBoundingClientRect().top - 60)) now.scrollIntoView({ block: 'center', behavior: 'smooth' });
 }
 // The end: what it can't vouch for is a question to you, never a loss, because a phone mishears.
-function settle(r) { r.leaving = false; r.heard = r.speech ? sentences(r.speech, r.now.n, r.lines, wants(r)) : null; r.checks = r.heard && unheard(r.heard).filter(c => !r.missed[c.row]?.includes(c.k)); go({}); }
-const openIn = r => (r.checks || []).filter(c => !c.said && !r.missed[c.row]?.includes(c.k));
+function hearOut(r) { r.heard = r.speech ? sentences(r.speech, r.now.n, r.lines, wants(r)) : null; r.checks = r.heard && unheard(r.heard).filter(c => c.fact || !r.missed[c.row]?.includes(c.k)); r.heard?.forEach(h => sayLine(r, h.n, h.i, h.kept)); }
+function settle(r) { r.leaving = false; hearOut(r); go({}); }
+function sightSoFar(r) { // closed early: up to the last sentence it heard you in
+  if (!['read', 'mark'].includes(r.phase)) return []; if (r.phase === 'read') { if (!r.speech && !r.helped) return []; hearOut(r); const last = Math.max(-1, ...(r.heard || []).filter(h => h.own).map(h => r.lines.indexOf(h.i))), got = r.lines.slice(0, last + 1); if (r.checks) r.checks = r.checks.filter(c => got.includes(c.i)); return sightRun(r, got); }
+  return sightRun(r, r.lines);
+}
+const sightRun = (r, lines) => (own => Object.keys(own.lines).length ? [{ t: 'script', n: r.now.n, mode: 'sight', pick: 'sight', ...own, way: r.way }] : [])(linesHeard(r, lines.map(i => ({ i, row: i }))));
+const openIn = r => (r.checks || []).filter(c => c.fact ? c.said == null : !c.said && !r.missed[c.row]?.includes(c.k));
+function closeOpen(r) { openIn(r).forEach(c => { if (c.fact) c.said = false; else (r.missed[c.row] ||= []).push(c.k); }); (r.checks || []).forEach(c => { if (c.fact && !c.said) ((r.wrong ||= {})[c.row] ||= []).push(c.fact); }); }
 const sightNext = r => { const n = openIn(r).length; return n ? n === r.checks.length ? n > 1 ? `Count all ${n} as missed` : 'Count it as missed' : `Count the other ${n > 1 ? n + ' ' : ''}as missed` : r.checks || Object.values(r.missed).some(m => m.length) ? 'See how it went' : 'I kept everything'; };
-function call(arg) { const r = S.run, [at, said] = arg.split(':').map(Number), c = r.checks[at], lost = r.missed[c.row] ||= []; c.said = !!said; if (lost.includes(c.k)) lost.splice(lost.indexOf(c.k), 1); if (!said) lost.push(c.k); keep(); draw(); }
+function call(arg) { const r = S.run, [at, said] = arg.split(':').map(Number), c = r.checks[at], lost = r.missed[c.row] ||= []; c.said = !!said; if (c.fact) { keep(); return draw(); } if (lost.includes(c.k)) lost.splice(lost.indexOf(c.k), 1); if (!said) lost.push(c.k); keep(); draw(); }
 
 function stuck(arg) { // your partner helps, and it counts as lost
   const r = S.run, [i, k] = arg.split(':').map(Number), part = answerParts(lineOf(r.now.n, i).answer).find(p => p.k === k), lost = r.missed[i] ||= [];
   if (!lost.includes(k)) { lost.push(k); r.helped++; } keep(); $('[data-stuck]').innerHTML = `<b lang="${lineOf(r.now.n, i).who === 'Q' ? 'es' : 'en'}">${esc(part.text)}</b>${part.versions.length > 1 ? `, or ${esc(part.versions[1])}` : ''}`;
 }
 function finishSight() {
-  const r = S.run; openIn(r).forEach(c => (r.missed[c.row] ||= []).push(c.k));
+  const r = S.run; closeOpen(r);
   const lines = Object.fromEntries(r.lines.map(i => [i, r.missed[i] || []])), words = courtWords(r.now.n, lines); r.marks = lostCards(words);
   finishTool({ t: 'script', n: r.now.n, mode: 'sight', pick: 'sight', lines, added: 0, repeats: 0, used: r.used, spoke: r.spoke, helped: r.helped, way: r.way, ...words }); const paper = scriptOf(r.now.n), aloud = paper.who === 'Q'; lastWord(paper.story ? listenerOf(paper) : aloud ? 'Doña Chela' : 'Ms. Hart', mostly(scoreRun({ n: r.now.n, lines })), aloud ? 'es' : 'en');
 }
@@ -97,11 +104,12 @@ function sightView(r) {
 const paperLines = r => { let at = -1; return r.lines.map(i => `<p>${numbered(lineOf(r.now.n, i).text).map(p => p.kind ? `<span data-at="${++at}" ${r.way === 'test' ? '' : `role="button" tabindex="0" data-do="stuck" data-arg="${i}:${p.k}"`}>${esc(p.text)}</span>` : `<i data-at="${at + 1}">${esc(p.text)}</i>`).join('')}</p>`).join(''); };
 // What your phone heard against what you had to say, for a paper read aloud or a speech. rows: the sentences you did.
 function checkView(r, { rows, lang, lead, finish }) {
-  const of = rows.reduce((sum, { n, i }) => sum + details(n, i).length, 0), lost = c => r.missed[c.row]?.includes(c.k), helped = r.helped || 0;
+  const of = rows.reduce((sum, { n, i }) => sum + details(n, i).length, 0) + r.checks.filter(c => c.fact).length, lost = c => c.fact ? c.said === false : r.missed[c.row]?.includes(c.k), helped = r.helped || 0;
   const partOfLine = (n, i, k) => answerParts(lineOf(n, i).answer).find(p => p.k === k), read = {}, beside = (words, n, i, k) => (read[words + n + i] ||= exact(words || '', answerParts(lineOf(n, i).answer), lang))[k];
-  const row = (c, at) => { const x = beside(c.words ?? (c.mine || c.all), c.n, c.i, c.k), all = details(c.n, c.i), own = all[c.k], open = !c.said && !lost(c), heardAs = open && likely(c.words, answerParts(lineOf(c.n, c.i).answer), lang, r.heard?.find(h => h.row === c.row)?.marks || {}, all.map(d => d.term)).find(m => m.k === c.k);
-    return detailRow({ p: partOfLine(c.n, c.i, c.k), x, state: lost(c) ? 'lost' : c.said ? 'heard' : 'unsure', from: own.text, key: own.term, lang, why: heardAs ? didYouSay(heardAs, lang) : !x.mine ? 'I didn’t hear this one.' : open ? maybePhone(x, lang) : '',
-      ask: `<button class="small" data-do="sightcall" data-arg="${at}:1" aria-pressed="${!!c.said}">I said it right</button><button class="small" data-do="sightcall" data-arg="${at}:0" aria-pressed="${!!lost(c)}">I missed it</button>` }); };
+  const ask = (c, at) => `<button class="small" data-do="sightcall" data-arg="${at}:1" aria-pressed="${!!c.said}">I said it right</button><button class="small" data-do="sightcall" data-arg="${at}:0" aria-pressed="${!!lost(c)}">I missed it</button>`, stateNow = c => lost(c) ? 'lost' : c.said ? 'heard' : 'unsure';
+  const row = (c, at) => { if (c.fact) return wrongRow(c.fact, lang, stateNow(c), ask(c, at)); const x = beside(c.words ?? (c.mine || c.all), c.n, c.i, c.k), all = details(c.n, c.i), own = all[c.k], open = !c.said && !lost(c), heardAs = open && likely(c.words, answerParts(lineOf(c.n, c.i).answer), lang, r.heard?.find(h => h.row === c.row)?.marks || {}, all.map(d => d.term)).find(m => m.k === c.k);
+    return detailRow({ p: partOfLine(c.n, c.i, c.k), x, state: stateNow(c), from: own.text, key: own.term, lang, why: heardAs ? didYouSay(heardAs, lang) : !x.mine ? 'I didn’t hear this one.' : open ? maybePhone(x, lang) : '',
+      ask: ask(c, at) }); };
   const closer = (r.heard || []).flatMap(({ n, i, said, marks }) => Object.keys(marks).filter(k => marks[k] === 'heard').map(k => { const p = partOfLine(n, i, +k), from = details(n, i)[k].text, x = beside(said, n, i, k); return x.mine && loses(p, from, x.mine, lang) ? rightRow(p, x, from, lang) : ''; })).join('');
   return `<h1>I heard ${of - r.checks.length - helped} of ${of}.</h1><p>${lead}${helped ? ` I gave you ${plural(helped, 'phrase')}.` : ''}${r.checks.length ? ` ${r.checks.length > 1 ? 'These' : 'This one'} I’m not sure about, because a phone mishears and there are other right ways to say it. You decide.` : ''}</p>
     <ul class="compare">${r.checks.map(row).join('')}${closer && `<li class="kept">${sign('heard')}${closer}</li>`}</ul>

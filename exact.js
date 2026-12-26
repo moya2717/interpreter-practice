@@ -44,7 +44,9 @@ function placed(said, parts, lang) {
 }
 // Where a detail begins and ends in your words. A missing end takes in what stood there instead: about as many words as are missing, and none that has a place already.
 function spanOf(n, { line, claimed }, said, lang) {
-  const { need, pairs } = line[n], first = pairs[0], last = pairs.at(-1), beside = step => { let m = n + step; while (line[m] && !line[m].pairs.length) m += step; return line[m]?.pairs; };
+  const { need, pairs } = line[n], first = pairs[0], last = pairs.at(-1), firmly = f => f?.pairs.some(x => said.slice(x.j, x.j + x.b).some(w => !minor(w, lang)));
+  const next = (step, ok) => { let m = n + step; while (line[m] && !ok(line[m])) m += step; return line[m]?.pairs; };
+  const beside = step => { const near = next(step, f => f.pairs.length), sure = next(step, firmly); if (!near || near === sure) return near; const from = step < 0 ? sure ? sure.at(-1).j + sure.at(-1).b : 0 : near.at(-1).j, to = step < 0 ? near[0].j : sure ? sure[0].j : said.length; return solid(said.slice(from, to), lang) > 2 ? sure : near; }; // a small word far off says nothing about where you were
   const stretch = (j, step, gone) => { let left = solid(gone, lang), small = left ? 9 : gone.length; if (left && !line[n + step]?.short) left++; for (let w; (w = said[j + step]) && !claimed.has(j + step) && (NO[lang].has(w) || (minor(w, lang) ? small-- > 0 : left-- > 0)); j += step); return j; };
   let from, to; if (first) { from = stretch(first.j, -1, need.slice(0, first.i)); to = stretch(last.j + last.b - 1, 1, need.slice(last.i + last.a)) + 1; }
   else { const before = beside(-1)?.at(-1), after = beside(1)?.[0]; from = before ? before.j + before.b : 0; to = Math.max(from, after ? after.j : said.length); }

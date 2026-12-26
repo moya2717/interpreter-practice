@@ -19,7 +19,7 @@ if (S.opened !== iso()) { S.date = null; S.opened = iso(); }
 // Versions 58 and 59 tried to follow your words live in Simultaneous, and the phone heard next to nothing. Those rounds stay saved and their minutes count, but their marks don't.
 // "since" is when you started your stats over: rounds from before it stay saved too, and only their scores are left out.
 const docs = () => {
-  const since = Local.get('since') || 0, scoreless = d => d.results?.some(x => x.how === 'follow') ? { ...d, results: undefined, cards: {} } : d.results && !(d.at > since) && since ? { ...d, results: undefined } : d;
+  const since = Local.get('since') || 0, scoreless = d => d.results?.some(x => x.how === 'follow') ? { ...d, results: undefined, cards: {} } : (d.results || d.early || d.log) && !(d.at > since) && since ? { ...d, results: undefined, early: undefined, log: undefined } : d;
   return Object.fromEntries(Object.entries(Store.all()).map(([id, d]) => [id, scoreless(d)]));
 };
 const keep = () => Local.set('screen', S);
@@ -131,15 +131,15 @@ function openTool(tool) {
 
 function finishTool(result) {
   const r = S.run; Voice.hush(); Recorder.clear();
-  if (result) r.results.push(r.delivery ? { ...result, delivery: r.delivery } : result);
-  delete r.delivery;
+  if (result) r.results.push({ ...result, ...r.delivery && { delivery: r.delivery }, ...result.t === 'script' && wrongIn(r, result.lines) });
+  delete r.delivery; delete r.wrong;
   if (r.tool + 1 < r.tools.length) return go({ run: { ...r, tool: r.tool + 1, ...openTool(r.tools[r.tool + 1]) } });
   finishStep();
 }
 
 function finishStep(extra = {}) {
   const r = S.run, at = Date.now(), min = Math.round((r.sec + (r.away || 0)) / 6) / 10, clean = o => JSON.parse(JSON.stringify(o));
-  const doc = clean({ type: r.i == null ? 'extra' : 'step', day: r.day, i: r.i ?? undefined, kind: r.kind, min, at, cards: r.marks, results: r.results.length ? r.results : undefined, ...extra });
+  const doc = clean({ type: r.i == null ? 'extra' : 'step', day: r.day, i: r.i ?? undefined, kind: r.kind, min, at, cards: r.marks, results: r.results.length ? r.results : undefined, log: r.log, ...extra });
   Store.save(r.i == null ? 'extra-' + at : stepId(r.day, r.i), doc);
   go({ run: { ...r, phase: 'end', ...extra } });
 }
@@ -200,7 +200,7 @@ function markAnswer() {
   if (r.kind === 'terms') { const c = r.cards[r.at]; r.match = cardMatchAll(c, r.guesses, wants(r)); r.phase = 'show'; Answers.add({ ...kept, card: `${c.en} / ${c.es}`, match: r.match === false ? 'no match' : r.match === true ? 'match' : r.match }); return go({}); }
   const i = r.lines[r.at], t = target(r, r.now), { marks, extra, spot, swaps } = judgeAll(r.guesses, t.parts, t.lang, details(r.now.n, i).map(d => d.term), !again || r.sure), before = again && r.marked || {}, missed = new Set(again ? r.missed[i] : []);
   for (const k in marks) if (marks[k] !== before[k]) marks[k] === 'lost' ? missed.add(+k) : missed.delete(+k); // a fix changes only the marks it touches, not the ones you set
-  Object.assign(r, { marked: marks, spot, swaps, sure: true, unsure: Object.keys(marks).filter(k => marks[k] === 'unsure').map(Number), extra, phase: 'mark' }); r.missed[i] = [...missed]; if (again && Answers.last()) Answers.list.pop(); Answers.add({ ...kept, n: r.now.n, i, marks: { ...marks } });
+  Object.assign(r, { marked: marks, spot, swaps, sure: true, unsure: Object.keys(marks).filter(k => marks[k] === 'unsure').map(Number), extra, phase: 'mark' }); r.missed[i] = [...missed]; (r.wrong ||= {})[i] = wrongFacts(r.said, lineOf(r.now.n, i), t.lang); sayLine(r, r.now.n, i, r.said); if (again && Answers.last()) Answers.list.pop(); Answers.add({ ...kept, n: r.now.n, i, marks: { ...marks } });
   again ? (draw(), keep()) : go({});
 }
 function answer() {
@@ -410,6 +410,7 @@ function progressView() {
 
     ${missedView(all)}
     ${recordsView(all)}
+    ${triesView(all)}
 
     <h2>Consecutive</h2>
     ${whole.length ? `<p>Details kept each time you went through a whole script.</p><ul class="rows">${whole.slice(-10).map(r => { const s = scoreRun(r); return `<li><b>${short(r.day)}</b><span>Script ${r.n}</span>${bar([[s.of - s.lost, 'a']], s.of)}<i>${s.of - s.lost} of ${s.of}</i></li>`; }).join('')}</ul>` : '<p>Your first whole script shows up here.</p>'}
@@ -500,7 +501,7 @@ const acts = {
   ...lawyerActs, ...sceneActs, ...rallyActs, ...stealActs, ...pickActs, ...docketActs, ...notesActs, ...shadowActs, ...reportActs, ...sightActs, ...deliveryActs, ...caseActs, ...simActs, ...examActs, ...courseActs,
   resetask() { S.reset = !S.reset; draw(); }, reset() { Local.set('since', Date.now()); S.reset = false; go({}); say('Your stats start from now.'); }, resetback() { Local.set('since', null); go({}); say('Your old numbers are back.'); },
   tab(t) { S.reset = false; Listen.cancel(); go({ tab: t, date: null, pick: null }); }, today: () => go({ tab: 'today', date: null }), days: () => go({ tab: 'days' }), day: d => go({ tab: 'today', date: d === today().date ? null : d }),
-  start: i => start(+i), leave() { if (Listen.quiet && !isSight(S.run) && S.tab !== 'hearing') Answers.unheard('closed', Listen.tongue(wants(S.run))); if (S.run.kind === 'lawyer' && S.run.row && S.run.phase !== 'end') endRound(); keepPart(S.run); Listen.cancel(); Voice.hush(); Recorder.drop(); Awake.let(); go({ run: null, said: '', exam: unfinished(S.run) || S.exam }); },
+  start: i => start(+i), leave() { if (simLeaves(S.run)) return; if (Listen.quiet && !isSight(S.run) && S.tab !== 'hearing') Answers.unheard('closed', Listen.tongue(wants(S.run))); if (S.run.kind === 'lawyer' && S.run.row && S.run.phase !== 'end') endRound(); keepPart(S.run); Listen.cancel(); Voice.hush(); Recorder.drop(); Awake.let(); go({ run: null, said: '', exam: unfinished(S.run) || S.exam }); },
   phase: p => { S.run.phase = p; S.run.peek = S.run.consent = false; delete S.form.said; go({}); }, peek() { S.run.peek = !S.run.peek; go({}); },
   say: (text, el) => Voice.say(text, 'es', el),
   quiz() { S.run.phase = 'ask'; go({}); },
@@ -633,7 +634,7 @@ for (const [beat, ms] of [[clockBeat, 1000], [micBeat, 100], [simBeat, 120], [sh
 // Practising on another site counts too: the clock runs from the tap on its link until you're back, up to 40 minutes.
 document.addEventListener('click', e => { if (S.run && e.target.closest('[data-away]')) { S.run.out = Date.now(); keep(); } });
 const back = () => { const r = S.run; if (document.hidden || !r?.out || Date.now() - r.out < 5000) return; r.away = (r.away || 0) + Math.min(2400, (Date.now() - r.out) / 1000); r.out = 0; keep(); };
-document.addEventListener('visibilitychange', () => { if (S.run?.phase === 'talk') { Listen.cancel(); Voice.hush(); Recorder.drop(); S.run.phase = 'ready'; go({}); } }); // a call or another app cut the lawyer off
+document.addEventListener('visibilitychange', () => { if (S.run?.phase === 'talk') { if (isSim(S.run)) keepPart(S.run); Listen.cancel(); Voice.hush(); Recorder.drop(); S.run.phase = 'ready'; go({}); } }); // a call or another app cut the lawyer off
 document.addEventListener('visibilitychange', back); addEventListener('pageshow', back);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.opened !== iso()) { S.opened = iso(); if (!S.run) go({ date: null }); } });
 

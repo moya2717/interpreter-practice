@@ -36,10 +36,13 @@ function follow(said, list, lang) {
 const sentences = (speech, n, lines, lang) => sorted(speech, lines.map(i => ({ n, i, row: i })), phrases(n, lines, lang).map(p => ({ ...p, row: p.i })), lang);
 function sorted(speech, rows, list, lang) { // a row is one sentence, by its place in the round
   const words = speech.split(' '), place = wordPlaces(words, lang), { heard } = follow(tokens(speech, lang), list, lang), hits = Object.entries(heard).map(([d, end]) => ({ ...list[d], end, start: end - list[d].size + 1 }));
-  return rows.map(({ n, i, row }) => {
+  const near = at => rows[at] ? answerParts(lineOf(rows[at].n, rows[at].i).answer).map(p => p.text).join('') : '';
+  let done = 0; const upto = to => { const all = words.filter((_, w) => place[w] >= done && place[w] < to).join(' '); done = Math.max(done, to); return all; }; // for what's kept, each word goes to one sentence only
+  return rows.map(({ n, i, row }, at) => {
     const own = hits.filter(h => h.row === row), from = Math.min(1 + Math.max(-1, ...hits.filter(h => h.row < row).map(h => h.end)), ...own.map(h => h.start)), to = Math.max(Math.min(words.length * 9, ...hits.filter(h => h.row > row).map(h => h.start)), ...own.map(h => h.end + 1));
-    const said = words.filter((_, w) => place[w] >= from && place[w] < to).join(' '); return { n, i, row, said, own: own.length > 0, marks: judgeAll([said], answerParts(lineOf(n, i).answer), lang, details(n, i).map(d => d.term)).marks };
+    const said = words.filter((_, w) => place[w] >= from && place[w] < to).join(' '), last = Math.max(...list.filter(p => p.row === row).map(p => p.k)), full = own.some(h => h.k === last); // once the last phrase is there, the words after it belong to the next sentence
+    return { n, i, row, said, kept: upto(full && at + 1 < rows.length ? Math.max(...own.map(h => h.end + 1)) : at + 1 < rows.length ? to : Infinity), own: own.length > 0, wrong: wrongFacts(said, lineOf(n, i), lang, `${near(at - 1)} | ${near(at + 1)}`), marks: judgeAll([said], answerParts(lineOf(n, i).answer), lang, details(n, i).map(d => d.term)).marks };
   });
 }
-// The phrases it can't vouch for, each with your words for its sentence.
-const unheard = all => all.flatMap(({ n, i, row, said, own, marks }) => Object.keys(marks).filter(k => marks[k] !== 'heard' || !own).map(k => ({ n, i, row, k: +k, words: said })));
+// The phrases it can't vouch for, each with your words for its sentence, and any day, number or time that differs.
+const unheard = all => all.flatMap(({ n, i, row, said, own, marks, wrong }) => [...Object.keys(marks).filter(k => marks[k] !== 'heard' || !own).map(k => ({ n, i, row, k: +k, words: said })), ...wrong.map(fact => ({ n, i, row, fact }))]);
