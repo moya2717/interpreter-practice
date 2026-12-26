@@ -431,8 +431,8 @@ function progressView() {
     <p>Recordings play with your phone on silent. The phone’s own voice is there as a spare, and silent mode mutes it.</p>
     <div class="three">${[[.85, 'Slower'], [1, 'Normal'], [1.15, 'Faster']].map(([v, l]) => button('speed', l, Voice.speed === v ? 'on' : 'plain', v)).join('')}</div>
     <h2>Answering by voice</h2>
-    ${choices('listen', [['keys', 'Keyboard’s microphone'], ...Listen.Api ? [['app', 'The app listens']] : [], ['', 'Off']], byVoice() || '')}
-    <p>${byKeys() ? 'You tap the box, then the microphone on your keyboard. Add Spanish once, in your iPhone’s Settings under General, Keyboard, Keyboards.' : listening() ? 'The app turns the microphone on for each answer. If it stops hearing you, use your keyboard’s microphone instead.' : byVoice() ? 'Your next answer asks which way you want.' : 'Off. You mark your answers yourself.'}${byVoice() ? ' Your phone may send what you say to Apple to turn it into text.' : ''}</p>
+    ${choices('listen', [['keys', 'Keyboard’s microphone'], ...Listen.Api ? [['app', 'Show my words as I speak']] : [], ['', 'Off']], byVoice() || '')}
+    <p>${byKeys() ? 'You tap the box, then the microphone on your keyboard. Add Spanish once, in your iPhone’s Settings under General, Keyboard, Keyboards.' : listening() ? 'The app listens to each answer, and your words show up as you speak. If it stops hearing you, your keyboard is one tap away.' : byVoice() ? 'Your next answer asks which way you want.' : 'Off. You mark your answers yourself.'}${byVoice() ? ' Your phone may send what you say to Apple to turn it into text.' : ''}</p>
     ${byKeys() || byVoice() && Listen.Api ? button('hearing', 'Check how well it hears you', 'plain') : ''}
     ${reportList()}
     ${misheardList()}
@@ -498,7 +498,7 @@ const saidInBox = () => { const text = take('said')[0].replace(/\s+/g, ' '); if 
 const take = (...ids) => { const v = ids.map(id => (S.form[id] || '').trim()); ids.forEach(id => delete S.form[id]); return v; };
 const acts = {
   ...lawyerActs, ...sceneActs, ...rallyActs, ...stealActs, ...pickActs, ...docketActs, ...notesActs, ...shadowActs, ...reportActs, ...sightActs, ...deliveryActs, ...caseActs, ...simActs, ...examActs, ...courseActs,
-  resetask() { S.reset = !S.reset; go({}); }, reset() { Local.set('since', Date.now()); S.reset = false; go({}); say('Your stats start from now.'); }, resetback() { Local.set('since', null); go({}); say('Your old numbers are back.'); },
+  resetask() { S.reset = !S.reset; draw(); }, reset() { Local.set('since', Date.now()); S.reset = false; go({}); say('Your stats start from now.'); }, resetback() { Local.set('since', null); go({}); say('Your old numbers are back.'); },
   tab(t) { S.reset = false; Listen.cancel(); go({ tab: t, date: null, pick: null }); }, today: () => go({ tab: 'today', date: null }), days: () => go({ tab: 'days' }), day: d => go({ tab: 'today', date: d === today().date ? null : d }),
   start: i => start(+i), leave() { if (Listen.quiet && !isSight(S.run) && S.tab !== 'hearing') Answers.unheard('closed', Listen.tongue(wants(S.run))); if (S.run.kind === 'lawyer' && S.run.row && S.run.phase !== 'end') endRound(); keepPart(S.run); Listen.cancel(); Voice.hush(); Recorder.drop(); Awake.let(); go({ run: null, said: '', exam: unfinished(S.run) || S.exam }); },
   phase: p => { S.run.phase = p; S.run.peek = S.run.consent = false; delete S.form.said; go({}); }, peek() { S.run.peek = !S.run.peek; go({}); },
