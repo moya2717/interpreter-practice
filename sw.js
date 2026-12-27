@@ -1,5 +1,5 @@
 // Keeps the app working with no signal. Raise VERSION with every change so phones pick it up.
-const VERSION = 'interpreter-v68', RECORDINGS = 'recordings-3'; // raise RECORDINGS only when say.json changes
+const VERSION = 'interpreter-v69', RECORDINGS = 'recordings-3'; // raise RECORDINGS only when say.json changes
 const FILES = ['./', 'index.html', 'app.css', 'app.js', 'manifest.webmanifest', 'gym-180.png', 'gym-512.png'];
 const STAMP = '?' + VERSION.split('v')[1], number = key => +key.split('v')[1]; // the page asks for its code by version, as in app.js?54, so no phone can hand it an older copy
 self.addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(/\.(js|css)$/.test(f) ? f + STAMP : f, { cache: 'reload' })))).then(() => self.skipWaiting())));

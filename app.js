@@ -4166,7 +4166,7 @@ const Recorder = {
     rec.ondataavailable = e => { parts.push(e.data); piece?.(e.data); };
     this.finished = new Promise(ok => rec.onstop = () => ok(new Blob(parts, { type: rec.mimeType })));
     rec.onstart = () => this.began = performance.now();
-    rec.start(...(piece ? [PIECE] : [])); this.began = performance.now();
+    rec.start(...(piece ? [piece.every || PIECE] : [])); this.began = performance.now();
   },
   end() { if (this.rec.state !== 'inactive') this.rec.stop(); return this.finished; }, // a call can have ended it already
   async stop() {
@@ -7270,7 +7270,7 @@ function nextScene(kind, race) {
 function openScene(kind, id = nextScene(kind).id, race) {
   const show = SHOWS[kind], scene = scriptOf(id), tool = { t: 'script', n: id, mode: 'scene', pick: 'scene' }, m = kind === 'contact' && memory();
   openGame(show.name, tool, { ...openTool(tool), ...m && { lines: linesNow(scene, m) }, phase: 'meet', race, level: m ? opening(scene, m) : show.start, trial: !!show.trial && !!S.trial && !scene.table, doubts: dealDoubts(scriptOf(id)), calls: [] });
-  tapeOf(scene).load();
+  tapeOf(scene).load(); Aloud.wake(S.run);
 }
 
 // The court terms in the lines you interpreted. One you lost counts as a missed card, so it comes back in your daily practice.
@@ -7319,6 +7319,7 @@ function sceneView(r) {
     return `<p class="count">${esc(scene.place)}</p><h1>${esc(scene.title)}</h1>${scene.table ? seats(m) : `<div class="space sides ${stage(scene)}">${card(a, 'es', scene.sides.A[0])}${card(q, 'en', scene.sides.Q[0])}</div>`}
     ${m ? beforeTalk(scene, r, m) : ''}
     ${show.trial && !scene.table ? choices('trial', [['', 'Talks'], ['1', 'Butterfly trial']], r.trial ? '1' : '') : ''}
+    ${Aloud.choice(r)}
     ${r.race && !r.trial ? `<p class="note">${{ easy: `The ${r.race} forgive easily, so trust falls slowly.`, medium: `The ${r.race} are patient, up to a point.`, hard: `The ${r.race} take offense quickly, so trust falls faster.` }[ALIENS[r.race].level]}</p>` : ''}
     <p>${r.trial ? 'The harder one. The court believes whatever you say, and nobody warns you when something is lost. One word can turn the verdict. As on the exam, you get two repeats in all.' : known ? '' : show.how}</p>
     ${scene.kind === 'book' ? `<p class="note">${caseNote(scene)} Your phone’s own voice reads it, so turn silent mode off.</p>` : `<p class="note">You’ll practise consecutive, both ways, with ${termsIn(scene.id).filter(key => !/^trap/.test(key)).slice(0, 4).map(term).map(t => `<b>${esc(t.en)}</b>`).join(', ')} and more.</p>`}
@@ -8000,19 +8001,19 @@ const Takes = shelf('interpreter-takes'); // a mock exam
 
 // Your own computer at home writes down what you said in a hard round. It gets the sound in pieces while you still speak, so most of it is written by the time you stop.
 // Its name and code are typed once, on this phone, and stay here. A round waits on this phone until its words are back, so a computer that's off, or an app that's closed, loses nothing.
-const PIECE = 5000, POLL = 3000, SOON = 1000, RETRY = 15000; // milliseconds: between pieces, between questions while you speak and once a round waits for its words, and before trying a computer that didn't answer again
+const PIECE = 5000, POLL = 3000, SOON = 1000, RETRY = 15000, SHORT = 6000; // milliseconds: between pieces, between questions while you speak and once a round waits for its words, before trying a computer that didn't answer again, and for something small in a game
 const Mini = {
   rounds: [], sounds: shelf('interpreter-rounds'), changed() {}, written() {}, // written(round) is told when its words are in
   get set() { return Local.get('mini'); },
-  async ask(method, path, body, { computer, code } = this.set) {
-    const answer = await fetch(`https://${computer}:8443${path}`, { method, body, headers: { 'X-Code': code, ...(body ? { 'Content-Type': 'application/octet-stream' } : {}) }, signal: AbortSignal.timeout(20000) });
+  async ask(method, path, body, { computer, code } = this.set, patience = 20000) {
+    const answer = await fetch(`https://${computer}:8443${path}`, { method, body, headers: { 'X-Code': code, ...(body ? { 'Content-Type': 'application/octet-stream' } : {}) }, signal: AbortSignal.timeout(patience) });
     if (answer.status === 204 || answer.status === 404) return null; if (!answer.ok) throw new Error(answer.status === 403 ? 'code' : 'answer'); return answer.json();
   },
   async connect(computer, code) { // only one that answers is kept
     const set = { computer: computer.trim().toLowerCase().replace(/^https?:\/\/|(:\d+)?\/*$/g, ''), code: code.trim().toLowerCase() }; if (!/^[a-z\d-]+(\.[a-z\d-]+)+$/.test(set.computer) || !set.code) throw new Error('name');
     await this.ask('GET', '/', undefined, set); Local.set('mini', set); this.away = ''; this.work();
   },
-  leave() { Local.set('mini', null); this.changed(); },
+  leave() { this.quick = ''; Local.set('mini', null); this.changed(); },
 
   // A round from its first second to its words. "about" is what the game needs to read them later.
   begin() { const round = { name: crypto.randomUUID(), sound: new Blob([]), have: 0, whole: false, told: false }; this.rounds.push(round); return round; },
@@ -8026,6 +8027,20 @@ const Mini = {
     const all = Local.get('rounds') || []; if (!all.length) return;
     for (const kept of all) { const sound = kept.words ? null : await this.sounds.get(kept.name); if (kept.words || sound) this.rounds.push({ ...kept, sound, have: 0, whole: true, told: false }); }
     this.note(); this.work(); const ready = this.rounds.filter(r => r.words); if (ready.length) this.written(ready.at(-1));
+  },
+
+  // One line in a game. Its words come back as text, or as '' when there were none. Nothing of it is kept, so if the way there breaks you say it again.
+  quick: '', // whether the computer can do that now: 'yes', 'off', or 'old' for a listener from before it learned to
+  async ready() {
+    const was = this.quick; try { this.quick = (await this.ask('GET', '/?ready', undefined, undefined, SHORT))?.listener > 1 ? 'yes' : 'old'; } catch { this.quick = 'off'; }
+    if (this.quick !== was) Aloud.news();
+  },
+  answer(lang) {
+    const path = `/rounds/${crypto.randomUUID()}`; let sound = new Blob([]), have = 0, gone = false, sent = Promise.resolve();
+    const send = async last => { while (!gone && (have < sound.size || last)) { const all = sound.size, now = await this.ask('PUT', `${path}?answer=${lang}&from=${have}${last ? '&last' : ''}`, sound.slice(have), undefined, SHORT); have = now.have; if (have === all) return; } };
+    const drop = () => { gone = true; this.ask('DELETE', path).catch(() => {}); };
+    return { drop, piece(data) { sound = new Blob([sound, data], { type: data.type }); sent = sent.then(() => send()).catch(() => {}); },
+      words: async () => { await sent; await send(true); for (let n = 0; n < 4 && !gone; n++) { const news = await this.ask('GET', path + '?wait'); if (!news || news.trouble) break; if (news.words) { drop(); return news.words.map(w => w[0]).join(' '); } } throw new Error('answer'); } };
   },
 
   // One thing at a time, for as long as there's something to send or to wait for. A round you're still speaking goes first.
@@ -8045,6 +8060,50 @@ const Mini = {
   again(round) { Object.assign(round, { have: 0, told: false, trouble: false }); this.work(); },
 };
 addEventListener('online', () => Mini.work()); document.addEventListener('visibilitychange', () => document.hidden || Mini.work());
+
+// First contact without the keyboard: when a line is over the microphone opens, you speak, and one tap sends you on. Your mini PC writes down your words, and you can fix them before they count.
+// It only records you, which works on an iPhone after a line has played, and it never records while a line plays. If your mini PC can't be reached, your keyboard's microphone takes your answers.
+const Aloud = {
+  state: '', now: null, // state: '' for nothing yet, 'opening' the microphone, 'on', 'writing'
+  here: r => !!r && !!Mini.set && Recorder.works && sceneOf(r)?.kind === 'contact', chosen: () => Local.get('aloud') !== false,
+  takes(r) { return this.here(r) && this.chosen() && Mini.quick === 'yes' && !r.typed && !S.noMic; },
+  wake(r) { if (this.here(r) && this.chosen()) Mini.ready(); }, // its model takes a while to come into memory, so it's asked before you need it
+  news() { const r = S.run; if (this.here(r) && ['meet', 'hear'].includes(r.phase) && !this.now && !r.check && !typing()) { draw(); if (Voice.last) Voice.light($('.play')); } }, // it can be reached now, or not any more
+  async open(tapped) { // after a line it opens by itself. If a phone wants a tap for that, the button is there
+    const r = S.run; if (!r || r.phase !== 'hear' || r.check || this.now || document.hidden || !this.takes(r)) return;
+    const now = this.now = Mini.answer(wants(r)); Voice.hush(); r.silent = ''; this.state = 'opening'; draw();
+    try { await Recorder.startBest(S.sim?.mic); } catch { if (this.now !== now) return; this.drop(); if (tapped) { S.noMic = true; say('Your phone didn’t let this app use the microphone, so your keyboard takes your answers.'); } return draw(); }
+    if (this.now !== now) return this.now || Recorder.drop(); // you moved on while it opened
+    Recorder.how = { audioBitsPerSecond: 64000 }; Recorder.piece = Object.assign(data => now.piece(data), { every: 1000 }); Recorder.turn(); // small pieces, so it can start on them while you still speak
+    this.state = 'on'; draw();
+  },
+  async done() {
+    const r = S.run, { now } = this; Patience.checked(); this.state = 'writing'; draw(); await Recorder.stop(); let text;
+    try { text = await now.words(); } catch { text = null; } if (this.now !== now) return; this.now = null; this.state = '';
+    if (text) { Listen.how = { by: 'mini PC' }; return heardAnswer([text]); }
+    Recorder.clear(); if (text === null) { Mini.quick = 'off'; say('Your mini PC didn’t answer. Say it once more with your keyboard’s microphone.'); } else r.silent = 'No words came through. Your answer isn’t marked.'; draw();
+  },
+  drop() { const { now } = this; if (!now) return; this.now = null; this.state = ''; now.drop(); Recorder.drop(); },
+  tap() { if (this.state === 'on') return this.done(); if (!this.now) return this.open(true); },
+  view(r) {
+    if (this.state === 'writing') return `<div class="speak"><p class="big" role="status">Writing down your words…</p>${button('byhand', 'Use my keyboard instead', 'quiet')}</div>`;
+    const on = this.state === 'on', wait = this.state === 'opening';
+    return `<div class="speak">${on ? micSign('', 'Take your time. I don’t hear anything right now.') : ''}${button('answer', on ? 'Done speaking' : wait ? 'Turning on the microphone…' : r.silent ? 'Try again' : 'Speak now', on || wait ? 'live' : 'main')}<p role="status">${on || wait ? '' : r.silent || 'The microphone turns on by itself when they finish.'}</p>${on || wait ? '' : button('byhand', 'Use my keyboard this time', 'quiet')}</div>`;
+  },
+  choice(r) { // on the first screen, before they come in
+    if (!this.here(r)) return ''; const own = this.chosen();
+    return `<h3>How you answer</h3>${choices('aloud', [['1', 'Just speak'], ['', 'Keyboard’s microphone']], own ? '1' : '')}<p>${!own ? 'You tap the box, then the microphone on your keyboard.' : S.noMic ? 'This app can’t use your microphone right now, so your keyboard takes your answers.' : ALOUD_NEWS[Mini.quick]}</p>`;
+  },
+};
+const ALOUD_NEWS = {
+  '': 'Looking for your mini PC…', yes: 'When they finish a line, just speak, then tap Done speaking. Your mini PC writes down your words in a few seconds, and the sound goes nowhere else.',
+  off: 'I can’t reach your mini PC right now, so your keyboard’s microphone takes your answers.', old: 'Your mini PC needs the new listener files first. Until then, your keyboard’s microphone takes your answers.',
+};
+const aloudActs = {
+  aloud(v) { const r = S.run; Aloud.drop(); Local.set('aloud', v ? null : false); r.typed = false; Aloud.wake(r); draw(); if (r.phase === 'hear' && r.heard) Aloud.open(true); },
+  byhand() { Aloud.drop(); S.run.typed = true; draw(); $('#said')?.focus(); },
+};
+document.addEventListener('visibilitychange', () => { if (document.hidden && Aloud.now) { Aloud.drop(); draw(); } }); // a call or another app took over
 
 // Simultaneous: you choose a case and a speed, interpret over the speech, then see your décalage and what you lost.
 // Décalage is timed on real phrases: from the moment the speaker finishes one to your tap when you've said it, live or while hearing your own recording.
@@ -8941,6 +9000,7 @@ const Patience = {
   // The last moment we know you were at it, or null when we can't know: only once words have landed in this answer, and never while you record. In the box, a tap counts too, because you may be fixing a word.
   quietSince() {
     if (byKeys()) return S.form.said?.trim() ? this.touched : null;
+    if (Aloud.now) return Aloud.state === 'on' && Recorder.sound || null; // your mini PC has the words, and here we only know when there was sound
     const run = Listen.live && Listen.ready && Listen.run; return run?.on && !run.ending && Listen.guesses[0] ? Math.max(run.seen, run.at) : null;
   },
   watch() {
@@ -8950,15 +9010,15 @@ const Patience = {
     if (r.silent && this.slips) return this.forgive(r, this.slips); // the phone never heard this answer
     const since = !document.hidden && r.heard && !Voice.last ? this.quietSince() : null, now = Date.now();
     if (since == null) { this.from = now; return this.feel(''); }
-    const words = (byKeys() ? S.form.said : Listen.guesses[0]).trim().split(/\s+/).length, fresh = words - this.words, quiet = now - Math.max(since, this.from), late = byKeys() ? LATE : 0;
-    if (this.slips && (fresh > this.gap / 1000 || late && fresh > 2)) this.forgive(r, this.slips); // so many new words at once mean you were speaking, and the phone was slow
+    const quiet = now - Math.max(since, this.from), late = byKeys() ? LATE : 0, words = Aloud.now ? this.words + (quiet < 300) : (byKeys() ? S.form.said : Listen.guesses[0]).trim().split(/\s+/).length, fresh = words - this.words;
+    if (this.slips && !Aloud.now && (fresh > this.gap / 1000 || late && fresh > 2)) this.forgive(r, this.slips); // so many new words at once mean you were speaking, and the phone was slow
     if (fresh) { this.words = words; this.gap = this.last = 0; } else this.gap = quiet;
     if (hasTrust(r) && quiet > SLIP + late + this.slips * AGAIN && this.slips < MOST && trustOf(r) > 1) { this.slips++; this.last++; r.waited = (r.waited || 0) + 1; r.restless = (r.restless || 0) + 1; keep(); return this.feel('slipped', true); }
     this.feel(quiet < WARN + late ? '' : this.slips ? 'slipped' : 'waiting');
     if (fresh > 0) this.wave(fresh);
   },
-  // With the keyboard's microphone we can't tell when you stopped speaking, so the silence after your last word was you reading it over, and it costs nothing.
-  checked() { if (byKeys() && this.last) this.forgive(S.run, this.last); this.mood = ''; this.line = null; },
+  // With the keyboard's microphone, or your mini PC, we can't tell when you stopped speaking, so the silence after your last word was you reading it over, and it costs nothing.
+  checked() { if ((byKeys() || Aloud.now) && this.last) this.forgive(S.run, this.last); this.mood = ''; this.line = null; },
   forgive(r, n) { r.waited -= n; r.restless -= n; this.slips -= n; this.last = 0; this.from = Date.now(); keep(); this.feel('', true); },
   feel(mood, anyway) { if (mood === this.mood && !anyway) return; this.mood = mood; const bar = $('[data-pulse]'); if (bar) bar.outerHTML = pulse(S.run); },
   wave(fresh) { const run = $('.run'); run.classList.remove('tick'); run.offsetWidth; run.style.setProperty('--kick', Math.min(1, .3 + fresh / 5)); run.classList.add('tick'); }, // the bar and whoever listens both move with your words
@@ -9170,7 +9230,7 @@ function recordsView(all) {
 }
 
 // A copy holds your entries and, under "phone", what this phone keeps beside them: the words it misheard, your own wordings, wrong marks, book cases and settings.
-const LISTS = ['misheard', 'mine', 'answers', 'unheard', 'hearing', 'cases'], SETTINGS = ['voice', 'speed', 'sight', 'ear', 'listen', 'listened', 'rival', 'since'];
+const LISTS = ['misheard', 'mine', 'answers', 'unheard', 'hearing', 'cases'], SETTINGS = ['voice', 'speed', 'sight', 'ear', 'listen', 'listened', 'aloud', 'rival', 'since'];
 const Backup = {
   phone: () => Object.fromEntries([...LISTS, ...SETTINGS].map(k => [k, Local.get(k)]).filter(([, v]) => v != null)),
   text: () => JSON.stringify({ ...Store.all(), phone: Backup.phone() }, null, 1),
@@ -9366,9 +9426,9 @@ function termsView(r) {
 }
 
 const nosound = () => ({ ready: 'No sound? Turn the volume up. Silent mode is fine.', loading: 'Still downloading the recordings. Until then, silent mode mutes the voice.', failed: 'The recordings didn’t download, so silent mode mutes the voice. Open the app again with a good signal.' })[Voice.recorded ? Voice.state : ''] || 'No sound? Turn off silent mode and turn the volume up.';
-// How you answer: 'keys' with your keyboard's own microphone, 'app' when the app listens, 'on' for a yes from before there was a choice, so the next answer asks once. Where the app can't listen in a game, every yes means your keyboard.
+// How you answer: 'keys' with your keyboard's own microphone, 'app' when the app listens, 'mini' when your mini PC writes down what you say, 'on' for a yes from before there was a choice, so the next answer asks once. Where the app can't listen in a game, every yes means your keyboard.
 // Off until you say yes, because the phone may send the sound to Apple to turn it into text.
-const byVoice = () => { const how = Local.get('listen'); return how && (S.run?.typed || !Listen.inGames) ? 'keys' : how; }, listening = () => byVoice() === 'app', byKeys = () => byVoice() === 'keys';
+const byVoice = () => { const how = Local.get('listen'); return S.run?.typed || how && !Listen.inGames && !Aloud.takes(S.run) ? 'keys' : Aloud.takes(S.run) ? 'mini' : how; }, listening = () => byVoice() === 'app', byKeys = () => byVoice() === 'keys';
 // The phone does the listening here, so the app never touches the microphone. Your tap on the box opens the keyboard, and Return sends the answer.
 const keyBox = (lang, act) => `<div class="form said"><label for="said">Tap the box, then the microphone on your ${lang === 'es' ? 'Spanish' : 'English'} keyboard.</label><textarea id="said" rows="3" lang="${lang}" enterkeyhint="send" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Your words show here">${esc(S.form.said)}</textarea>${button(act, 'Check my answer', 'main')}</div>`;
 const toKeys = cls => button('keysnow', 'Use my keyboard this time', cls);
@@ -9377,13 +9437,14 @@ function voiceAnswer(r) {
   if (r.consent && !isSight(r)) return `<div class="note"><p><b>How do you want to answer?</b> With your keyboard’s microphone, your phone does the listening, on silent too. If the app listens, your words show up big as you speak. But an iPhone can stop hearing you after an answer or two, and then one tap brings your keyboard back for that answer.</p><p>Either way your phone may send the sound to Apple to turn it into text. This app keeps your marks and the words, never the sound.</p>${button('listen', 'Show my words as I speak', 'main', 'app')}<div class="two">${button('listen', 'Use my keyboard', 'plain', 'keys')}${button('listen', 'Not now', 'plain')}</div></div>`;
   if (r.consent) return `<div class="note"><p>Your phone turns what you say into text, and an iPhone may send the sound to Apple to do that. This app keeps your marks and the words you fix, never the sound.</p><div class="two">${button('listen', 'Turn it on', 'main', 'on')}${button('listen', 'Not now', 'plain')}</div></div>`;
   if (r.check) { const sure = confirmRisky(r); return `<div class="note"><p>I heard this. Tap a word I got wrong.</p><p class="heard" lang="${wants(r)}">${saidWords(r)}</p>${r.fixing == null ? `${sure.ask}<div class="two">${button('again', 'Say it again', 'plain')}${button('marks', sure.yes, 'main')}</div>` : ''}</div>`; }
-  if (byKeys()) return `${keyBox(wants(r), 'typed')}${Listen.inGames && !r.typed ? button('livewords', 'Show my words as I speak', 'quiet') : ''}`;
+  if (byVoice() === 'mini') return Aloud.view(r);
+  if (byKeys()) return `${keyBox(wants(r), 'typed')}${Aloud.here(r) && Mini.quick === 'yes' && !S.noMic ? button('aloud', 'Just speak instead', 'quiet', 1) : ''}${Listen.inGames && !r.typed ? button('livewords', 'Show my words as I speak', 'quiet') : ''}`;
   return `<div class="speak">${button('answer', !Listen.live ? r.silent ? 'Try again' : 'Answer by voice' : Listen.ready ? 'Done speaking' : 'Wait for the microphone', Listen.live ? 'live' : byVoice() && !r.silent ? 'main' : 'plain')}<p data-heard role="status">${Listen.live ? listeningNow(r) : r.silent || ''}</p>${Listen.live && Listen.ready ? liveBox(wants(r)) : ''}${r.silent && !Listen.live ? toKeys('main') : ''}</div>`;
 }
 const listeningNow = r => Listen.quiet ? `${Listen.ready ? 'Take your time. Already speaking and no words here?' : 'The microphone is slow to turn on.'} ${button('relisten', 'Start the microphone again', 'small')}${toKeys('small')}`
   : !Listen.ready ? 'Turning it on…'
   : `Go ahead, I’m listening. ${hasTrust(r) ? 'A short pause is fine.' : 'Take your time, pauses are fine.'}`;
-const hearing = r => Listen.live || r.check; // your answer isn't settled yet
+const hearing = r => Listen.live || !!Aloud.now || r.check; // your answer isn't settled yet
 const wants = r => r.kind === 'terms' ? (r.cards[r.at].flip ? 'en' : 'es') : target(r, r.now).lang;
 
 // The phone's words come up first, before you see the right answer, so you can fix the ones it changed.
@@ -9401,7 +9462,7 @@ function markAnswer() {
   again ? (draw(), keep()) : go({});
 }
 function answer() {
-  const r = S.run;
+  const r = S.run; if (byVoice() === 'mini') { r.check = false; return Aloud.tap(); }
   if (Listen.live) { $('[data-do=answer]').textContent = 'One moment…'; return Listen.stop(); }
   if (!listening()) { r.consent = true; return draw(); }
   Recorder.clear(); r.check = false;
@@ -9482,7 +9543,7 @@ function mockSummary(mock) {
 /* Witness scripts: hear a line, interpret it, then mark what got lost ------ */
 
 // Once you've heard a line: answer by voice, or record yourself.
-const answerTools = r => !r.heard ? '' : (inBox(r) ? pulse(r) : '') + (Recorder.live || r.now.mode === 'mock' ? '' : voiceAnswer(r)) + (Recorder.works && !S.noMic && !hearing(r) && !r.consent && !byKeys() ? button('record', Recorder.live ? 'Stop recording' : 'Record it to listen back', Recorder.live ? 'small live' : 'small') : '');
+const answerTools = r => !r.heard ? '' : (inBox(r) ? pulse(r) : '') + (Recorder.live && !Aloud.now || r.now.mode === 'mock' ? '' : voiceAnswer(r)) + (Recorder.works && !S.noMic && !hearing(r) && !r.consent && !['keys', 'mini'].includes(byVoice()) ? button('record', Recorder.live ? 'Stop recording' : 'Record it to listen back', Recorder.live ? 'small live' : 'small') : '');
 
 const showAnswer = r => hearing(r) ? '' : button('reveal', 'Show the answer', r.heard && !byVoice() ? 'main' : 'plain');
 
@@ -9544,13 +9605,13 @@ function nextLine() {
 }
 
 function play() {
-  Listen.cancel();
+  Listen.cancel(); Aloud.drop();
   const r = S.run, i = r.lines[r.at], { who, text: line, cut: own } = lineOf(r.now.n, i), lang = who === 'Q' ? 'en' : 'es', scene = sceneOf(r), script = scriptOf(r.now.n), [sound, cut] = isSteal(r) ? fightSound(r) : [scene ? tapeOf(scene) : script.tapeOf?.(i) || script.tape, own];
   const first = r.heard ? [] : before(r); if (r.heard) { if ((['mock', 'rally', 'steal', 'notes'].includes(r.now.mode) || r.trial) && r.repeats >= (isSteal(r) ? foeOf(r).repeats : 2)) return; r.repeats++; }
-  r.heard = true; keep(); draw();
+  r.heard = true; Aloud.wake(r); keep(); draw();
   const el = $('.play');
   if (!sound?.sound || !Voice.recorded) return Voice.say(plain(line), lang, el);
-  sound.play([cut], (scene ? sideOf(scene, who, i).pitch : isRally(r) && playerOf(r.now.n).speed || 1) * Voice.speed, { deep: !!scene, begun: () => Voice.light(el), otherwise: () => Voice.instead(plain(line), lang, el) }, first);
+  sound.play([cut], (scene ? sideOf(scene, who, i).pitch : isRally(r) && playerOf(r.now.n).speed || 1) * Voice.speed, { deep: !!scene, begun: () => Voice.light(el), ended: () => Aloud.open(), otherwise: () => Voice.instead(plain(line), lang, el) }, first);
 }
 
 /* After each step ---------------------------------------------------------- */
@@ -9699,10 +9760,10 @@ function classView() {
 const saidInBox = () => { const text = take('said')[0].replace(/\s+/g, ' '); if (!text) say('Say or type your answer first.'); else $('#said').blur(); Listen.how = { by: 'keyboard' }; return text; };
 const take = (...ids) => { const v = ids.map(id => (S.form[id] || '').trim()); ids.forEach(id => delete S.form[id]); return v; };
 const acts = {
-  ...lawyerActs, ...sceneActs, ...rallyActs, ...stealActs, ...pickActs, ...docketActs, ...notesActs, ...shadowActs, ...reportActs, ...sightActs, ...deliveryActs, ...caseActs, ...simActs, ...examActs, ...courseActs,
+  ...lawyerActs, ...sceneActs, ...aloudActs, ...rallyActs, ...stealActs, ...pickActs, ...docketActs, ...notesActs, ...shadowActs, ...reportActs, ...sightActs, ...deliveryActs, ...caseActs, ...simActs, ...examActs, ...courseActs,
   resetask() { S.reset = !S.reset; draw(); }, reset() { Local.set('since', Date.now()); Store.known = null; S.reset = false; go({}); say('Your stats start from now.'); }, resetback() { Local.set('since', null); Store.known = null; go({}); say('Your old numbers are back.'); },
   tab(t) { S.reset = false; Listen.cancel(); go({ tab: t, date: null, pick: null }); }, today: () => go({ tab: 'today', date: null }), days: () => go({ tab: 'days' }), day: d => go({ tab: 'today', date: d === today().date ? null : d }),
-  start: i => start(+i), leave() { if (Listen.quiet && !isSight(S.run) && !isSim(S.run) && S.tab !== 'hearing') Answers.unheard('closed', Listen.tongue(wants(S.run))); if (stopHere()) return; Listen.cancel(); Voice.hush(); Recorder.drop(); Awake.let(); go({ run: null, said: '', exam: unfinished(S.run) || S.exam }); },
+  start: i => start(+i), leave() { if (Listen.quiet && !isSight(S.run) && !isSim(S.run) && S.tab !== 'hearing') Answers.unheard('closed', Listen.tongue(wants(S.run))); Aloud.drop(); if (stopHere()) return; Listen.cancel(); Voice.hush(); Recorder.drop(); Awake.let(); go({ run: null, said: '', exam: unfinished(S.run) || S.exam }); },
   phase: p => { S.run.phase = p; S.run.peek = S.run.consent = false; delete S.form.said; go({}); }, peek() { S.run.peek = !S.run.peek; go({}); },
   say: (text, el) => Voice.say(text, 'es', el),
   quiz() { S.run.phase = 'ask'; go({}); },
@@ -9733,7 +9794,7 @@ const acts = {
     try { await Recorder.start(); } catch { S.noMic = true; }
     draw();
   },
-  async reveal() { delete S.form.said; Voice.hush(); await Recorder.stop(); S.run.phase = 'mark'; go({}); },
+  async reveal() { delete S.form.said; Aloud.drop(); Voice.hush(); await Recorder.stop(); S.run.phase = 'mark'; go({}); },
   miss(k, el) {
     const r = S.run, i = r.lines[r.at], m = r.missed[i] ||= []; toggle(m, +k, el);
     const to = target(r, r.now); Answers.mine(m); $('[data-help]').innerHTML = markHelp(r, to); $('[data-verdict]').innerHTML = verdict(r, to.parts); if (isRally(r)) $('[data-do=returned]').textContent = returnLabel(r); if (isSteal(r)) redraw(); // his point can turn into yours
@@ -9853,7 +9914,7 @@ if (S.run && isSim(S.run)) Court.load();
 Mini.open(); // rounds that were still waiting for your mini PC
 if (S.run?.kind === 'exam') reopenExam(S.run);
 if (S.run?.kind === 'lawyer') Lawyer.load();
-if (S.run && sceneOf(S.run)) tapeOf(sceneOf(S.run)).load();
+if (S.run && sceneOf(S.run)) { tapeOf(sceneOf(S.run)).load(); Aloud.wake(S.run); }
 if (S.run && isSteal(S.run) && !S.run.fight && S.run.phase !== 'end') S.run = null; // a match left open from before the fights
 if (S.run && (isRally(S.run) || isNotes(S.run))) scriptOf(S.run.now.n).tape.load();
 if (S.run && isShadow(S.run)) shadowTape(S.run).load();
