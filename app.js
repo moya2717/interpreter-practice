@@ -7810,7 +7810,7 @@ function sorted(speech, rows, list, lang) { // a row is one sentence, by its pla
     const own = hits.filter(h => h.row === row), from = Math.min(1 + Math.max(-1, ...hits.filter(h => h.row < row).map(h => h.end)), ...own.map(h => h.start)), to = Math.max(Math.min(words.length * 9, ...hits.filter(h => h.row > row).map(h => h.start)), ...own.map(h => h.end + 1));
     const said = words.filter((_, w) => place[w] >= from && place[w] < to).join(' '), last = Math.max(...list.filter(p => p.row === row).map(p => p.k)), full = own.some(h => h.k === last); // once the last phrase is there, the words after it belong to the next sentence
     const { marks } = judgeAll([said], answerParts(lineOf(n, i).answer), lang, details(n, i).map(d => d.term)), close = own.length ? countClose(said, n, i, lang, marks) : {};
-    return { n, i, row, said, kept: upto(full && at + 1 < rows.length ? Math.max(...own.map(h => h.end + 1)) : at + 1 < rows.length ? to : Infinity), own: own.length > 0, close, wrong: wrongFacts(said, lineOf(n, i), lang, `${near(at - 1)} | ${near(at + 1)}`), marks };
+    return { n, i, row, said, full, kept: upto(full && at + 1 < rows.length ? Math.max(...own.map(h => h.end + 1)) : at + 1 < rows.length ? to : Infinity), own: own.length > 0, close, wrong: wrongFacts(said, lineOf(n, i), lang, `${near(at - 1)} | ${near(at + 1)}`), marks };
   });
 }
 // The phrases it can't vouch for, each with your words for its sentence, any day, number or time that differs, and what counted because it sounds close, so you can take that back.
@@ -8134,10 +8134,17 @@ function earOfSim(r) { // what the sign says while the text runs
 }
 const SLOW = 20; // seconds behind the speaker, after which it can't be the same phrase any more
 function compare(r) { // at the end: your words against the speech, and how long after the speaker your phone wrote each timed phrase
-  const { lines: done, cues, rate } = Sim.score, { lines } = score({ ...r, upto: null }); if (!r.speech) return; // the whole speech, so what you said for a later line never stands for an earlier one
+  if (!r.speech) return; const { lines } = score({ ...r, upto: null }); // the whole speech, so what you said for a later line never stands for an earlier one
   const list = lines.flatMap((l, row) => l.i ? [] : phrases(l.id, lines.filter(x => x.id === l.id).map(x => x.i), 'es').map(p => ({ ...p, row: row + p.i }))), place = wordPlaces(r.speech.split(' '), 'es'), { heard } = follow(tokens(r.speech, 'es'), list, 'es');
-  cues.forEach((c, n) => { const at = r.when[place.findIndex(p => p >= heard[list.findIndex(p => p.row === c.n && p.k === c.k)])], back = (at - c.at) / rate; if (back >= 0 && back < SLOW) r.lag[n] = half(back); });
-  const all = sorted(r.speech, lines.map((l, row) => ({ n: l.id, i: l.i, row })), list, 'es'); all.forEach(h => sayLine(r, h.n, h.i, h.kept)); r.heard = all.slice(0, done.length); r.checks = unheard(r.heard);
+  const all = sorted(r.speech, lines.map((l, row) => ({ n: l.id, i: l.i, row })), list, 'es'); if (r.upto != null) stopAt(r, lines, all);
+  const { lines: done, cues, rate } = Sim.score; cues.forEach((c, n) => { const at = r.when[place.findIndex(p => p >= heard[list.findIndex(p => p.row === c.n && p.k === c.k)])], back = (at - c.at) / rate; if (back >= 0 && back < SLOW) r.lag[n] = half(back); });
+  all.forEach(h => sayLine(r, h.n, h.i, h.kept)); r.heard = all.slice(0, done.length); r.checks = unheard(r.heard);
+}
+
+// Once your words are in, they say how far you got better than the clock does: every sentence you finished, or went on from. One you were still on when you stopped isn't scored, unless the speaker had left it far behind.
+function stopAt(r, lines, all) {
+  const { rate } = Sim.score, begun = all.filter(h => h.own && lines[h.row].at <= r.t), left = lines.filter(l => l.at + secs(l.cut) + RANGE[1] * rate <= r.t).length;
+  const upto = Math.max(left, ...begun.map(h => h.row + h.full)) || r.upto; r.upto = upto < lines.length ? upto : null; Sim.score = score(r);
 }
 
 /* Hard mode: your mini PC writes down your words --------------------------- */
@@ -8222,7 +8229,8 @@ const simRounds = all => byTime(all).map(d => [d, [...d.results || [], ...d.earl
 function simSum(xs) {
   const lag = xs.flatMap(x => x.lag.map(([i, s]) => ({ i, s, en: details(x.n, i)[scriptOf(x.n).cues[i][0]].text, state: lagState(s), near: [i, i + 1].filter(j => x.lines[j]).map(j => [x.lines[j].length, details(x.n, j).length - (x.open?.[j]?.length || 0)]) }))), sums = xs.map(scoreRun);
   const near = state => lag.filter(l => l.state === state).flatMap(l => l.near).reduce((a, [lost, of]) => [a[0] + lost, a[1] + of], [0, 0]), count = state => lag.filter(l => l.state === state).length;
-  return { lag, near, count, timed: lag.length - count('none'), of: sums.reduce((n, s) => n + s.of, 0), lost: sums.reduce((n, s) => n + s.lost, 0), pace: xs[0].pace, how: xs[0].how, early: xs.some(x => x.upto != null), stop: xs.filter(x => x.upto != null).map(stoppedAt).at(-1), checked: xs.every(x => x.heard), felt: xs[0].felt, case: scriptOf(xs[0].n).case, dropped: [...new Set(xs.flatMap(x => x.dropped || []))] };
+  const words = key => [...new Set(xs.flatMap(x => x[key] || []))], dropped = words('dropped');
+  return { lag, near, count, timed: lag.length - count('none'), of: sums.reduce((n, s) => n + s.of, 0), lost: sums.reduce((n, s) => n + s.lost, 0), pace: xs[0].pace, how: xs[0].how, early: xs.some(x => x.upto != null), stop: xs.filter(x => x.upto != null).map(stoppedAt).at(-1), checked: xs.every(x => x.heard), felt: xs[0].felt, case: scriptOf(xs[0].n).case, dropped, kept: words('kept').filter(key => !dropped.includes(key)) };
 }
 function simNext(s) {
   const share = s.lost / s.of, at = PACES.indexOf(s.pace), often = state => s.timed >= 4 && s.count(state) / s.timed >= 1 / 3;
@@ -9204,9 +9212,11 @@ const S = Object.assign({ tab: 'today', date: null, run: null, form: {}, opened:
 if (S.opened !== iso()) { S.date = null; S.opened = iso(); }
 // Versions 58 and 59 tried to follow your words live in Simultaneous, and the phone heard next to nothing. Those rounds stay saved and their minutes count, but their marks don't.
 // "since" is when you started your stats over: rounds from before it stay saved too, and only their scores are left out.
+// Until version 68 the score of a simultaneous round could fail to show after it was saved, and every new tap saved the round once more, with the same speech in it again. Those stay saved too, and only the first counts.
+const tappedAgain = d => d.type === 'extra' && !!d.results?.some((x, i) => x.mode === 'sim' && d.results.findIndex(y => y.n === x.n) < i);
 const docs = () => scored(Store.all());
 const scored = remember(all => {
-  const since = Local.get('since') || 0, scoreless = d => d.results?.some(x => x.how === 'follow') ? { ...d, results: undefined, cards: {} } : (d.results || d.early || d.log) && !(d.at > since) && since ? { ...d, results: undefined, early: undefined, log: undefined } : d;
+  const since = Local.get('since') || 0, scoreless = d => tappedAgain(d) ? { ...d, results: undefined, log: undefined, cards: {}, min: 0 } : d.results?.some(x => x.how === 'follow') ? { ...d, results: undefined, cards: {} } : (d.results || d.early || d.log) && !(d.at > since) && since ? { ...d, results: undefined, early: undefined, log: undefined } : d;
   return Object.fromEntries(Object.entries(all).map(([id, d]) => [id, scoreless(d)]));
 }, new WeakMap());
 const keep = () => Local.set('screen', S);
