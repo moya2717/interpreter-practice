@@ -163,8 +163,7 @@ i.a{background:var(--blue)}i.b{background:var(--mid)}i.c{background:var(--coral)
 nav{position:fixed;inset:auto 0 0;display:grid;grid-template-columns:repeat(5,1fr);background:light-dark(#ffffffe6,#1b1d22e6);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
 nav button{border-radius:0;min-height:60px;padding:7px 0 5px;font-size:13px;font-weight:500;color:var(--soft)}nav svg{display:block;width:26px;height:26px;margin:0 auto 1px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 nav [aria-current]{color:var(--blue-ink);font-weight:600}
-.running nav,.running #saving{display:none}
-#saving{position:fixed;inset:auto 0 calc(61px + env(safe-area-inset-bottom,0px));margin:0;max-width:none;background:var(--ink);color:var(--bg);font-size:14px;line-height:1.35;padding:8px 20px}#saving:empty{display:none}
+.running nav{display:none}
 #toast{position:fixed;inset:auto 16px calc(84px + env(safe-area-inset-bottom,0px));display:flex;justify-content:center;pointer-events:none}#toast>*{background:var(--ink);color:var(--bg);padding:13px 18px;pointer-events:auto}#toast button{border-radius:0 16px 16px 0;min-height:50px;text-decoration:underline}#toast span{border-radius:16px}#toast:has(button) span{border-radius:16px 0 0 16px}
 
 /* Missed words and game records */

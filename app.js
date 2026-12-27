@@ -3994,62 +3994,22 @@ const weakest = (docs, mock) => steps(docs).filter(s => s.weak?.mock === mock).p
 
 if (typeof module === 'object') module.exports = { segments, plain, details, termHistory, termState, allTerms, scoreRun, scriptRuns, wholeRuns, lostByKind, pickLines, advice, dayState, weakest, minutes, runs, ladder, owed, droppedSince, bestRound };
 
-// Saves one small document per finished step, note or word, in your own private part of the page's database.
-// Anything not yet saved waits on this device and goes up by itself.
+// Keeps one small entry per finished step, note or word, on this phone and nowhere else.
 const Local = {
   get(k) { try { return JSON.parse(localStorage.getItem('interpreter.' + k)); } catch { return null; } },
   set(k, v) { try { v == null ? localStorage.removeItem('interpreter.' + k) : localStorage.setItem('interpreter.' + k, JSON.stringify(v)); } catch {} },
 };
 
 const Store = {
-  saved: {}, waiting: Local.get('waiting') || {}, state: 'opening', changed() {},
+  entries: Object.fromEntries(Object.entries(Local.get('waiting') || {}).filter(([, d]) => d)), changed() {}, // "waiting" is their name from the first version, which left an empty one behind for each you deleted
 
-  // The same object until an entry changes, so what's worked out from it is worked out once.
-  all() {
-    if (this.known) return this.known; const docs = this.known = { ...this.saved };
-    for (const [id, d] of Object.entries(this.waiting)) d ? docs[id] = d : delete docs[id];
-    return docs;
-  },
-
-  async open() {
-    try {
-      const [db, user] = await Promise.all([window.claude?.use('db'), window.claude?.use('user')]);
-      const me = await user?.id();
-      if (!db || !me) return this.set('off');
-      this.mine = db.collection('data/users/' + me);
-      const late = setTimeout(() => this.set('late'), 10000);
-      this.mine.onSnapshot(snap => {
-        this.saved = Object.fromEntries(snap.docs.map(d => [d.id, d.data()])); this.known = null;
-        if (!snap.metadata.fromCache) { clearTimeout(late); if (this.state !== 'stuck') this.state = 'ok'; }
-        this.changed();
-      }, () => { clearTimeout(late); this.set('off'); });
-      this.send();
-    } catch { this.set('off'); }
-  },
-
-  save(id, data) { this.waiting[id] = data; this.known = null; Local.set('waiting', this.waiting); this.changed(); this.send(); },
-  remove(id) { this.save(id, null); },
-  set(state) { this.state = state; this.changed(); },
-
-  async send() {
-    if (!this.mine || this.sending) return;
-    this.sending = true;
-    try {
-      for (let id; (id = Object.keys(this.waiting)[0]);) {
-        const data = this.waiting[id], doc = this.mine.doc(id);
-        await (data ? doc.set(data) : doc.delete());
-        if (data) this.saved = { ...this.saved, [id]: data }; else { this.saved = { ...this.saved }; delete this.saved[id]; }
-        if (this.waiting[id] === data) delete this.waiting[id];
-        Local.set('waiting', this.waiting);
-      }
-      if (this.state === 'stuck') this.set('ok');
-    } catch { this.set('stuck'); }
-    this.sending = false;
-  },
+  // A new object with every change, and the same one until then, so what's worked out from it is worked out once.
+  all() { return this.entries; },
+  keep(entries) { this.entries = entries; Local.set('waiting', entries); this.changed(); },
+  add(more) { this.keep({ ...this.entries, ...more }); },
+  save(id, data) { this.add({ [id]: data }); },
+  remove(id) { const { [id]: gone, ...rest } = this.entries; this.keep(rest); },
 };
-addEventListener('online', () => Store.send());
-document.addEventListener('visibilitychange', () => document.hidden || Store.send());
-setInterval(() => Store.send(), 20000);
 
 // Recordings read the terms and scripts, because an iPhone plays those even on silent. The phone's own voices do the rest,
 // or everything if you prefer them. The phone's own microphone records you, and nothing leaves the device.
@@ -6456,8 +6416,8 @@ const LEADS = { en: /^(the|an?|my|your|his|her|our|their)$/, es: /^(el|la|los|la
 const GAP = () => '<i class="gap" role="img" aria-label="something missing"></i>', plainRun = t => t, tint = t => `<mark>${t}</mark>`, crossed = t => `<s>${t}</s>`, green = t => `<b>${t}</b>`;
 const MISS = [{ '': plainRun, off: crossed, close: crossed, gap: GAP }, { '': plainRun, off: green, close: green }], ASK = [{ '': plainRun, off: tint, close: t => `<u>${t}</u>`, gap: GAP }, { '': plainRun, off: tint, close: t => `<u>${t}</u>` }];
 const side = (label, runs, lang, mark) => `<p class="side"><span>${label}</span> <span lang="${lang}">${runs.map(([t, state]) => mark[state](esc(t))).join(' ')}</span></p>`;
-// When all that differs is a word a phone could take for the right one, it says so.
-const maybePhone = ({ said, right }, lang, writer = 'phone') => { const [mine, ours] = [said, right].map(runs => runs.find(([, state]) => state === 'close')?.[0]); return mine && ours && !right.some(([, state]) => state === 'off') ? `${quoted(mine, lang)} is close to ${quoted(ours, lang)}, so your ${writer} may have changed it.` : ''; };
+// When all that differs is a word a phone could take for the right one, it says so. When nothing differs, the line has those words twice, or two numbers traded places.
+const maybePhone = ({ said, right }, lang, writer = 'phone') => { const [mine, ours] = [said, right].map(runs => runs.find(([, state]) => state === 'close')?.[0]); return mine && ours && !right.some(([, state]) => state === 'off') ? `${quoted(mine, lang)} is close to ${quoted(ours, lang)}, so your ${writer} may have changed it.` : [...said, ...right].every(([, state]) => !state) ? 'I heard these words, but maybe for another part of the line.' : ''; };
 
 // One look for every answer in every game: how it went, the sentence with the misses marked, then what to say instead. The rest opens with a tap.
 const SIGN = { heard: ['✓', 'right'], lost: ['✕', 'missed'], unsure: ['?', 'not sure'] }, sign = state => `<i class="sign ${state}" role="img" aria-label="${SIGN[state][1]}">${SIGN[state][0]}</i>`;
@@ -9245,8 +9205,8 @@ const Backup = {
       if (more.length) put[k] = [...more, ...here];
     }
     for (const k of SETTINGS) if (phone[k] != null && typeof phone[k] !== 'object' && Local.get(k) == null) put[k] = phone[k];
-    fresh.forEach(([id, d]) => Store.save(id, d)); Object.entries(put).forEach(([k, v]) => Local.set(k, v));
-    if (!fresh.every(([id]) => Local.get('waiting')?.[id]) || !Object.entries(put).every(([k, v]) => JSON.stringify(Local.get(k)) === JSON.stringify(v))) throw new Error('Your phone has no room for all of this. Keep the old app and its entries.');
+    Store.add(Object.fromEntries(fresh)); Object.entries(put).forEach(([k, v]) => Local.set(k, v));
+    const kept = Local.get('waiting') || {}; if (!fresh.every(([id]) => kept[id]) || !Object.entries(put).every(([k, v]) => JSON.stringify(Local.get(k)) === JSON.stringify(v))) throw new Error('Your phone has no room for all of this. Keep the old app and its entries.');
     return { added: Backup.size() - before, learned: Object.keys(put).length > 0 };
   },
 };
@@ -9263,7 +9223,6 @@ const lower = s => s[0].toLowerCase() + s.slice(1);
 const shuffle = a => a.map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
 
 const VERSION = document.documentElement.dataset.version || 'test';
-const HOME = document.documentElement.hasAttribute('data-home'); // true at its own address, where entries stay on the phone
 const START = PLAN.days.find(d => !d.small).date, LAST = PLAN.days.at(-1).date; // the full plan, after the small warm-up days
 const dayOf = date => PLAN.days.find(d => d.date === date);
 const today = () => dayOf(iso()) || PLAN.days.at(iso() < START ? 0 : -1);
@@ -9448,10 +9407,8 @@ const hearing = r => Listen.live || !!Aloud.now || r.check; // your answer isn't
 const wants = r => r.kind === 'terms' ? (r.cards[r.at].flip ? 'en' : 'es') : target(r, r.now).lang;
 
 // The phone's words come up first, before you see the right answer, so you can fix the ones it changed.
-function heardAnswer(guesses) {
-  const r = S.run; Object.assign(r, { said: guesses[0], raw: guesses[0], guesses, check: true, fixing: null, consent: false }); delete S.form.said;
-  say(''); draw(); keep();
-}
+const takeWords = guesses => { Object.assign(S.run, { said: guesses[0], raw: guesses[0], guesses, check: true, fixing: null, consent: false }); delete S.form.said; say(''); };
+function heardAnswer(guesses) { takeWords(guesses); draw(); keep(); }
 function markAnswer() {
   const r = S.run, again = !r.check; r.check = false; r.fixing = null; r.fixes = Misheard.add(r.raw, r.said, Listen.tongue(wants(r)), again ? r.fixes : 0);
   const kept = { said: r.said, raw: r.raw, ear: Listen.tongue(wants(r)), how: Listen.how };
@@ -9701,7 +9658,7 @@ function progressView() {
     ${misheardList()}
     ${resetView()}
     <h2>Backup</h2>
-    <p>${HOME ? 'Your entries live only on this phone, so copy them somewhere safe now and then.' : 'Copy your entries to keep a spare, or to move them to another version of this app.'} A copy also holds the words you fixed, the marks you flagged, your book cases and your settings.</p>
+    <p>Your entries live only on this phone, so copy them somewhere safe now and then. A copy also holds the words you fixed, the marks you flagged, your book cases and your settings.</p>
     <p>This app holds <b>${plural(Backup.size(), 'saved item')}</b>. After a move, the old and the new app should show the same number.</p>
     ${button('copy', 'Copy all my entries', 'plain')}
     <details class="form"><summary>Bring entries back</summary><label for="r-text">Paste the copied entries</label><textarea id="r-text" rows="3">${esc(S.form['r-text'])}</textarea>${button('restore', 'Add them', 'plain')}</details>
@@ -9709,6 +9666,7 @@ function progressView() {
   </section>`;
 }
 
+const countFrom = since => { Local.set('since', since); Store.add(); }; // and every number is worked out again
 // Starting over hides the scores from before now. Nothing is erased, so you can always bring them back.
 function resetView() {
   const since = Local.get('since');
@@ -9761,7 +9719,7 @@ const saidInBox = () => { const text = take('said')[0].replace(/\s+/g, ' '); if 
 const take = (...ids) => { const v = ids.map(id => (S.form[id] || '').trim()); ids.forEach(id => delete S.form[id]); return v; };
 const acts = {
   ...lawyerActs, ...sceneActs, ...aloudActs, ...rallyActs, ...stealActs, ...pickActs, ...docketActs, ...notesActs, ...shadowActs, ...reportActs, ...sightActs, ...deliveryActs, ...caseActs, ...simActs, ...examActs, ...courseActs,
-  resetask() { S.reset = !S.reset; draw(); }, reset() { Local.set('since', Date.now()); Store.known = null; S.reset = false; go({}); say('Your stats start from now.'); }, resetback() { Local.set('since', null); Store.known = null; go({}); say('Your old numbers are back.'); },
+  resetask() { S.reset = !S.reset; draw(); }, reset() { countFrom(Date.now()); S.reset = false; go({}); say('Your stats start from now.'); }, resetback() { countFrom(null); go({}); say('Your old numbers are back.'); },
   tab(t) { S.reset = false; Listen.cancel(); go({ tab: t, date: null, pick: null }); }, today: () => go({ tab: 'today', date: null }), days: () => go({ tab: 'days' }), day: d => go({ tab: 'today', date: d === today().date ? null : d }),
   start: i => start(+i), leave() { if (Listen.quiet && !isSight(S.run) && !isSim(S.run) && S.tab !== 'hearing') Answers.unheard('closed', Listen.tongue(wants(S.run))); Aloud.drop(); if (stopHere()) return; Listen.cancel(); Voice.hush(); Recorder.drop(); Awake.let(); go({ run: null, said: '', exam: unfinished(S.run) || S.exam }); },
   phase: p => { S.run.phase = p; S.run.peek = S.run.consent = false; delete S.form.said; go({}); }, peek() { S.run.peek = !S.run.peek; go({}); },
@@ -9783,7 +9741,7 @@ const acts = {
     const r = S.run; Answers.unheard('the keyboard took over', Listen.tongue(wants(r))); Listen.cancel(); r.silent = ''; r.deaf = (r.deaf || 0) + 1; r.typed = r.deaf < 2;
     if (!r.typed) { Local.set('listen', 'keys'); say('Your phone stopped hearing you twice, so your keyboard stays on. You can switch back under the box.'); } draw(); $('#said')?.focus();
   },
-  typed() { const text = saidInBox(); if (text) { Patience.checked(); heardAnswer([text]); markAnswer(); } },
+  typed() { const text = saidInBox(); if (text) { Patience.checked(); takeWords([text]); markAnswer(); } },
   marks: markAnswer, again() { const r = S.run; Misheard.add(r.raw, r.said, Listen.tongue(wants(r))); r.check = false; answer(); }, relisten() { Answers.unheard('started again', Listen.tongue(wants(S.run))); Listen.cancel(); answer(); },
   ...misheardActs, ...feedbackActs, ...hearingActs,
   recall: how => finishStep({ recall: how }), finish: () => finishStep(), next: () => finishTool(),
@@ -9860,13 +9818,11 @@ function say(text, undo) {
 const typing = () => /INPUT|TEXTAREA/.test(document.activeElement?.tagName);
 const TABS = { today: 'Today', games: 'Games', exam: 'Exam', progress: 'Progress', class: 'Class' };
 const ICONS = { exam: 'M12 3.5l8.5 4v1.5h-17V7.5zM5.5 9v8M10 9v8M14 9v8M18.5 9v8M4 17h16M3 20.5h18', games: 'M7.5 7.5h9a5 5 0 0 1 4.9 6l-.6 2.9a2.2 2.2 0 0 1-3.9.9L15 15H9l-1.9 2.3a2.2 2.2 0 0 1-3.9-.9l-.6-2.9a5 5 0 0 1 4.9-6zM8 9.8v3M6.5 11.3h3M15.5 10.5h.01M17.5 12.3h.01', today: 'M5 6.5h14a1.5 1.5 0 0 1 1.5 1.5v11a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19V8A1.5 1.5 0 0 1 5 6.5zM8 3.5v5M16 3.5v5M8.5 14.5l2.5 2.5 4.5-5', progress: 'M5 20v-6M12 20V5M19 20v-10', class: 'M12 6.5C10 5 7 4.5 3.5 4.5v13c3.5 0 6.5.5 8.5 2 2-1.5 5-2 8.5-2v-13C17 4.5 14 5 12 6.5zM12 6.5v13' };
-const SAVING = { stuck: 'Not saved to your account yet. It’s kept on this device and will be sent when you’re back online.', late: 'Your earlier entries are taking a while to load.', off: HOME ? '' : 'Saving to your account isn’t available here, so entries stay in this browser.' };
 
 function draw() {
   const view = S.run ? runView() : ({ today: todayView, games: gamesView, exam: examTab, days: daysView, hearing: hearingView, report: reportView, progress: progressView, class: classView }[S.tab] || todayView)();
   $('#app').innerHTML = view; document.body.classList.toggle('running', !!S.run);
   $('nav').innerHTML = Object.entries(TABS).map(([k, v]) => `<button data-do="tab" data-arg="${k}" ${S.tab === k || { days: 'today', hearing: 'progress', report: 'progress' }[S.tab] === k ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[k]}"/></svg>${v}</button>`).join('');
-  $('#saving').textContent = SAVING[Store.state] || '';
 }
 
 function tap(e) {
@@ -9883,7 +9839,6 @@ document.addEventListener('focusin', e => { if (e.target.id === 'said') setTimeo
 const lendMic = () => typing() && Voice.player.paused && Mic.ready();
 document.addEventListener('focusin', lendMic); Voice.player.addEventListener('pause', lendMic);
 document.addEventListener('input', e => { S.form[e.target.id] = e.target.value; keep(); if (e.target.id === 'said') aboveKeyboard(); });
-document.addEventListener('focusout', () => setTimeout(() => S.stale && !typing() && (S.stale = false, draw())));
 
 // Only time with the page in view counts.
 function clockBeat() {
@@ -9900,29 +9855,23 @@ document.addEventListener('visibilitychange', () => { if (S.run?.phase === 'talk
 document.addEventListener('visibilitychange', back); addEventListener('pageshow', back);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.opened !== iso()) { S.opened = iso(); if (!S.run) go({ date: null }); } });
 
-// A saved change from another device redraws the page, but never under someone's typing or in the middle of a line.
-Store.changed = () => { if (typing()) S.stale = true; else if (!S.run) draw(); else if ($('#saving')) $('#saving').textContent = SAVING[Store.state] || ''; };
-Cases.load(); delete S.noListen; delete S.noMic; if (S.run) S.run.consent = false; if (S.run?.said && !S.run.guesses) S.run.guesses = [S.run.said];
-if (S.run && S.run.i != null && (!dayOf(S.run.day) || S.run.day > iso())) S.run = null;
+Store.changed = () => S.run || draw();
 Voice.loaded = () => document.querySelectorAll('[data-sound]').forEach(el => el.textContent = nosound());
 Voice.failed = () => say('Your phone’s voice didn’t start. Close the app fully, open it again and try once more.');
-if (['talk', 'wait'].includes(S.run?.phase)) S.run.phase = 'ready';
-if (S.run?.phase === 'listen') S.run.phase = 'mark'; // the recording is gone after a restart
-S.run?.checks?.forEach(c => { c.n ??= S.run.now.n; c.row ??= c.i; }); // a paper left open in version 57 or before
-if (S.run?.how === 'follow') Object.assign(S.run, simTool()); // a round left open in the trial below
-if (S.run && isSim(S.run)) Court.load();
-Mini.open(); // rounds that were still waiting for your mini PC
-if (S.run?.kind === 'exam') reopenExam(S.run);
-if (S.run?.kind === 'lawyer') Lawyer.load();
-if (S.run && sceneOf(S.run)) { tapeOf(sceneOf(S.run)).load(); Aloud.wake(S.run); }
-if (S.run && isSteal(S.run) && !S.run.fight && S.run.phase !== 'end') S.run = null; // a match left open from before the fights
-if (S.run && (isRally(S.run) || isNotes(S.run))) scriptOf(S.run.now.n).tape.load();
-if (S.run && isShadow(S.run)) shadowTape(S.run).load();
-if (S.run?.fight) loadRound(S.run);
-if (S.run && isDocket(S.run)) loadDocket(S.run);
-if (S.run) loadTalk(S.run);
-draw(); Store.open(); if (S.told) { say(S.told); delete S.told; keep(); }
-if (HOME && location.protocol === 'https:' && navigator.serviceWorker) {
+
+// The round you left open goes on where it was, with its sounds on the way again.
+function reopen(r) {
+  r.consent = false; if (r.said && !r.guesses) r.guesses = [r.said];
+  if (['talk', 'wait'].includes(r.phase)) r.phase = 'ready'; if (r.phase === 'listen') r.phase = 'mark'; // the recording is gone after a restart
+  if (isSim(r)) Court.load(); if (r.kind === 'exam') reopenExam(r); if (r.kind === 'lawyer') Lawyer.load();
+  if (sceneOf(r)) { tapeOf(sceneOf(r)).load(); Aloud.wake(r); } if (isRally(r) || isNotes(r)) scriptOf(r.now.n).tape.load();
+  if (isShadow(r)) shadowTape(r).load(); if (r.fight) loadRound(r); if (isDocket(r)) loadDocket(r); loadTalk(r);
+}
+Cases.load(); Mini.open(); // your book cases, and rounds that were still waiting for your mini PC
+delete S.noListen; delete S.noMic; if (S.run?.i != null && (!dayOf(S.run.day) || S.run.day > iso())) S.run = null;
+try { if (S.run) reopen(S.run); draw(); } catch { S.run = null; go({}); say('I couldn’t reopen the round you were in. Everything you finished is still here.'); } // one broken round never keeps the app from opening
+if (S.told) { say(S.told); delete S.told; keep(); }
+if (location.protocol === 'https:' && navigator.serviceWorker) {
   const updating = navigator.serviceWorker.controller; // a newer version shows at once and keeps your place, unless you're typing or recording
   navigator.serviceWorker.addEventListener('controllerchange', () => updating && !['talk', 'go'].includes(S.run?.phase) && !typing() && !Recorder.live && !Recorder.url && !Listen.live && location.reload());
   navigator.serviceWorker.register('sw.js').then(reg => document.addEventListener('visibilitychange', () => document.hidden || reg.update().catch(() => {})), () => {});
