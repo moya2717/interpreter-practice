@@ -64,7 +64,7 @@ section>:is(.two,.three)+p{margin-top:12px}
 .run .date{margin-bottom:8px}.run .date>span{color:var(--soft)}
 .big{font-size:clamp(23px,6.2vw,30px);line-height:1.32;font-weight:600;max-width:none;letter-spacing:-.012em;margin:0}.read{font-weight:500;line-height:1.42;background:var(--card);border-radius:6px;padding:22px 20px;margin:8px 0 14px}
 .card{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:16px;min-height:220px;background:var(--card);border-radius:6px;padding:24px 22px;margin:4px 0}
-.card:not(.hear) .big{font-size:clamp(28px,8vw,36px)}
+.card:not(.hear) .big{font-size:clamp(28px,8vw,36px)}.card .heard{margin:0;color:var(--soft)}.card .heard b{color:var(--ink)}
 .back{border-top:1px solid var(--line);padding-top:16px;width:100%}
 .big[lang=es]{color:var(--coral)}.big[lang=en]{color:var(--blue-ink)}
 .foot{margin-top:auto;padding-top:18px}.foot.two{align-items:end}.foot .small{margin-bottom:12px}

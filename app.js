@@ -6059,21 +6059,123 @@ const SPOKEN = [{"en":"the police","es":"la policía","spots":["police","policia
 {"en":"cell phone","es":"el teléfono celular","spots":["phone","cellphone","telefono","celular"],"say":[["el celular","all of Latin America"],["el móvil","mostly Spain (in court, also the motive)"]]},
 {"en":"apartment","es":"el apartamento","spots":["apartment","apartamento","departamento"],"say":[["el departamento","Mexico, Argentina, Chile, Peru (in Colombia, Peru, Bolivia and Uruguay also a region)",2],["el piso","Spain (also a floor)",2]]}];
 
+// English sayings a lawyer or a witness may use, to carry into Spanish by what they mean. Which ones comes from “In the Loop”, the State Department's guide that North Carolina's courts list for interpreters.
+// The sentences and the Spanish are our own. Each one: the saying, a sentence with it between {}, the same sentence in Spanish with every right way to say it, our Spanish, other right ways, what not to say (word for word, unless "=" says why), the ones the RAE's dictionary has in this sense (read Dec 28, 2026), and a note.
+// Your saved cards know a saying by its place here, so new ones go at the end.
+const SAYINGS = [
+  ['caught red-handed', 'The clerk says she had him {caught red-handed}.', 'La empleada dice que lo sorprendió {con las manos en la masa|in fraganti|en el acto}.', 'con las manos en la masa', 'in fraganti; en el acto', 'con las manos rojas', 'con las manos en la masa; in fraganti'],
+  ['to spill the beans', 'He threatened to {spill the beans} if I didn’t pay.', 'Amenazó con {contarlo todo|irse de la lengua|soltar la sopa|revelar el secreto} si yo no le pagaba.', 'contarlo todo', 'irse de la lengua; soltar la sopa; revelar el secreto', 'derramar los frijoles', 'irse de la lengua'],
+  ['to make a clean breast of it', 'She sat down with the detective and {made a clean breast of it}.', 'Se sentó con el detective y {lo confesó todo|confesó todo|lo admitió todo|confesó}.', 'confesarlo todo', 'admitirlo todo; confesar', '', ''],
+  ['to let the cat out of the bag', 'Nobody knew about the money until my cousin {let the cat out of the bag}.', 'Nadie sabía del dinero hasta que mi primo {reveló el secreto|se fue de la lengua|descubrió el secreto}.', 'revelar el secreto', 'irse de la lengua; descubrir el secreto', 'sacar el gato de la bolsa', 'irse de la lengua'],
+  ['to clam up', 'When the officer asked about the car, he {clammed up}.', 'Cuando el agente preguntó por el carro, él {se quedó callado|no soltó prenda|cerró la boca|se calló}.', 'quedarse callado', 'no soltar prenda; cerrar la boca; callarse', '', 'no soltar prenda'],
+  ['to beat around the bush', 'Stop {beating around the bush} and answer the question.', 'No {se vaya por las ramas|se ande con rodeos|dé rodeos|se ande por las ramas} y conteste la pregunta.', 'irse por las ramas', 'andarse con rodeos; dar rodeos; andarse por las ramas', 'golpear el arbusto', 'irse por las ramas; andarse por las ramas'],
+  ['to pull someone’s leg', 'I thought he was {pulling my leg}, so I didn’t call anyone.', 'Pensé que {me estaba tomando el pelo|me tomaba el pelo|estaba bromeando|me hacía una broma}, así que no llamé a nadie.', 'tomar el pelo', 'bromear; hacer una broma', 'jalar la pierna', 'tomar el pelo'],
+  ['to pull the wool over someone’s eyes', 'The contractor {pulled the wool over their eyes} for a year.', 'El contratista {los engañó|los embaucó|les tomó el pelo} durante un año.', 'engañar', 'embaucar; tomar el pelo', 'poner lana en los ojos', 'tomar el pelo'],
+  ['to stretch the truth', 'He admits that he {stretched the truth} on the form.', 'Admite que {exageró|adornó la verdad} en el formulario.', 'exagerar', 'adornar la verdad', '', ''],
+  ['a red herring', 'The second phone is {a red herring}, members of the jury.', 'El segundo teléfono es {una pista falsa|una distracción}, miembros del jurado.', 'una pista falsa', 'una distracción', 'un arenque rojo', ''],
+  ['not to know someone from Adam', 'I {don’t know him from Adam}.', '{No lo conozco de nada|No lo conozco en absoluto|No tengo ni idea de quién es}.', 'no conocer de nada', 'no conocer en absoluto; no tener ni idea de quién es', 'no conocer desde Adán', ''],
+  ['to draw a blank', 'They asked me for the plate number, and I {drew a blank}.', 'Me pidieron el número de la placa, y {me quedé en blanco|no me acordé de nada}.', 'quedarse en blanco', 'no acordarse de nada', '', 'quedarse en blanco'],
+  ['to ring a bell', 'Does the name Harold Pike {ring a bell}?', '¿{Le suena|Le resulta conocido|Le parece conocido} el nombre Harold Pike?', 'sonar', 'resultar conocido; parecer conocido', 'tocar una campana', 'sonar'],
+  ['off the top of one’s head', '{Off the top of my head}, I’d say there were six of them.', '{Así, sin pensarlo mucho|Así de pronto|De memoria}, diría que eran seis.', 'así, sin pensarlo mucho', 'así de pronto; de memoria', '', ''],
+  ['to blow off steam', 'He says he only went outside to {blow off steam}.', 'Dice que solo salió a {desahogarse|descargar la tensión|calmarse}.', 'desahogarse', 'descargar la tensión; calmarse', 'soplar vapor', ''],
+  ['to fly off the handle', 'She {flew off the handle} when she saw the bill.', '{Perdió los estribos|Se salió de sus casillas|Se enfureció} cuando vio la cuenta.', 'perder los estribos', 'salirse de sus casillas; enfurecerse', '', 'perder los estribos; salirse de sus casillas'],
+  ['bad blood', 'There’s been {bad blood} between them since the wedding.', 'Hay {enemistad|rencor|resentimiento} entre ellos desde la boda.', 'la enemistad', 'el rencor; el resentimiento', 'la mala sangre', ''],
+  ['to give someone the cold shoulder', 'After that, the whole office {gave her the cold shoulder}.', 'Después de eso, toda la oficina {la trató con frialdad|la ignoró|le hizo el vacío}.', 'tratar con frialdad', 'ignorar; hacer el vacío', 'dar el hombro frío', ''],
+  ['black and blue', 'By Sunday his arm was {black and blue}.', 'Para el domingo tenía el brazo {lleno de moretones|amoratado|cubierto de moretones|lleno de moratones}.', 'lleno de moretones', 'amoratado; cubierto de moretones; lleno de moratones', 'negro y azul', ''],
+  ['to black out', 'I remember the stairs, and then I {blacked out}.', 'Recuerdo las escaleras, y luego {perdí el conocimiento|me desmayé}.', 'perder el conocimiento', 'desmayarse', '', '', 'It can also mean drinking until you remember nothing, without passing out. If it matters which, ask to clarify.'],
+  ['under the weather', 'She told her boss that she was {under the weather}.', 'Le dijo a su jefe que {no se sentía bien|se sentía mal|estaba indispuesta}.', 'no sentirse bien', 'sentirse mal; estar indispuesto', 'bajo el clima', ''],
+  ['to fall off the wagon', 'He was sober for two years, and then he {fell off the wagon}.', 'Estuvo sobrio dos años, y luego {recayó en la bebida|volvió a beber|volvió a tomar}.', 'recaer en la bebida', 'volver a beber; volver a tomar', 'caerse del vagón', ''],
+  ['to kick the bucket', 'He joked that the old man would {kick the bucket} any day now.', 'Dijo en broma que el viejo iba a {estirar la pata} en cualquier momento.', 'estirar la pata', '', '', 'estirar la pata', 'It’s flippant, so a plain *morir* loses the tone.'],
+  ['strapped for cash', 'They were {strapped for cash} that winter.', 'Ese invierno {andaban cortos de dinero|andaban mal de dinero|estaban escasos de dinero}.', 'andar corto de dinero', 'andar mal de dinero; estar escaso de dinero', '', ''],
+  ['flat broke', 'By March I was {flat broke}.', 'Para marzo estaba {sin un centavo|sin un peso|sin dinero}.', 'sin un centavo', 'sin un peso; sin dinero', '', ''],
+  ['to make ends meet', 'I took a second job to {make ends meet}.', 'Tomé un segundo trabajo para {llegar a fin de mes|cubrir los gastos}.', 'llegar a fin de mes', 'cubrir los gastos', '', 'llegar a fin de mes'],
+  ['under the table', 'He paid us {under the table}, every Friday.', 'Nos pagaba {bajo cuerda|por debajo de la mesa|por debajo de cuerda}, todos los viernes.', 'bajo cuerda', 'por debajo de la mesa; por debajo de cuerda', '', 'bajo cuerda; por debajo de cuerda'],
+  ['to pull strings', 'Somebody {pulled strings} to get him that permit.', 'Alguien {movió influencias|usó influencias|movió hilos} para conseguirle ese permiso.', 'mover influencias', 'usar influencias; mover hilos', '', ''],
+  ['to pass the buck', 'Everyone at the company is {passing the buck}.', 'En la empresa todos {le pasan la responsabilidad a otro|le echan la culpa a otro}.', 'pasarle la responsabilidad a otro', 'echarle la culpa a otro', 'pasar el dólar', ''],
+  ['to take someone to the cleaners', 'His business partner {took him to the cleaners}.', 'Su socio {lo desplumó|lo dejó sin un centavo|le quitó todo el dinero}.', 'desplumar', 'dejar sin un centavo; quitar todo el dinero', 'llevar a la tintorería', 'desplumar'],
+  ['to be left holding the bag', 'The others drove away, and I was {left holding the bag}.', 'Los demás se fueron en el carro, y yo {pagué los platos rotos|cargué con la culpa|cargué con el muerto}.', 'pagar los platos rotos', 'cargar con la culpa; cargar con el muerto', 'quedarse con la bolsa', 'pagar los platos rotos'],
+  ['to get off scot-free', 'His brother {got off scot-free}.', 'Su hermano {salió impune|se libró del castigo|quedó impune}.', 'salir impune', 'librarse del castigo; quedar impune', '', ''],
+  ['to throw the book at someone', 'The judge {threw the book at him}.', 'El juez {lo castigó con todo el rigor de la ley|lo castigó con todo el peso de la ley|le dio la pena máxima}.', 'castigar con todo el rigor de la ley', 'castigar con todo el peso de la ley; dar la pena máxima', 'tirar el libro', ''],
+  ['not to have a leg to stand on', 'Without the receipt, they {don’t have a leg to stand on}.', 'Sin el recibo, {no tienen en qué apoyarse|no tienen argumentos|no tienen fundamento}.', 'no tener en qué apoyarse', 'no tener argumentos; no tener fundamento', 'no tener pierna', ''],
+  ['not to hold water', 'His story {doesn’t hold water}.', 'Su historia {no se sostiene|hace agua|no tiene sentido}.', 'no sostenerse', 'hacer agua; no tener sentido', 'caerse por su peso = means that it’s obvious, nearly the opposite', 'hacer agua'],
+  ['in hot water', 'That text put her {in hot water} with her landlord.', 'Ese mensaje la metió {en problemas|en apuros|en un lío} con su casero.', 'en problemas', 'en apuros; en un lío', 'en agua caliente', ''],
+  ['at the drop of a hat', 'He’d start a fight {at the drop of a hat}.', 'Empezaba una pelea {por cualquier cosa|a la primera|sin pensarlo dos veces}.', 'por cualquier cosa', 'a la primera; sin pensarlo dos veces', '', ''],
+  ['to jump the gun', 'The officer {jumped the gun} and went in without a warrant.', 'El agente {se precipitó|se adelantó|actuó antes de tiempo} y entró sin una orden.', 'precipitarse', 'adelantarse; actuar antes de tiempo', 'saltar la pistola', ''],
+  ['to give someone the third degree', 'My mother {gave me the third degree} when I got home.', 'Mi madre {me interrogó a fondo|me sometió a un interrogatorio|me acribilló a preguntas} cuando llegué a casa.', 'interrogar a fondo', 'someter a un interrogatorio; acribillar a preguntas', '', ''],
+  ['to stonewall', 'We asked for the records, and the company {stonewalled} us.', 'Pedimos los expedientes, y la empresa {se negó a responder|nos dio largas|nos puso trabas}.', 'negarse a responder', 'dar largas; poner trabas', '', ''],
+  ['to get cold feet', 'He was going to testify, but he {got cold feet}.', 'Iba a declarar, pero {se echó atrás|se echó para atrás|se acobardó|se arrepintió}.', 'echarse atrás', 'echarse para atrás; acobardarse; arrepentirse', 'tener los pies fríos', 'echarse atrás'],
+  ['by the skin of one’s teeth', 'We got out {by the skin of our teeth}.', 'Salimos {por los pelos|por un pelo|por poco|de milagro}.', 'por los pelos', 'por un pelo; por poco; de milagro', 'por la piel de los dientes', 'por los pelos; por un pelo'],
+  ['to turn a deaf ear', 'She asked for help, and the manager {turned a deaf ear}.', 'Ella pidió ayuda, y el gerente {hizo oídos sordos|no le hizo caso}.', 'hacer oídos sordos', 'no hacer caso', '', 'hacer oídos sordos'],
+  ['out of the blue', 'Then, {out of the blue}, he hit me.', 'Entonces, {de repente|de buenas a primeras|de la nada|inesperadamente}, me pegó.', 'de repente', 'de buenas a primeras; de la nada; inesperadamente', 'fuera del azul', 'de buenas a primeras'],
+  ['to take something with a grain of salt', 'I’d {take what he says with a grain of salt}.', 'Yo {no tomaría al pie de la letra lo que dice|tomaría con reservas lo que dice|tomaría con cautela lo que dice}.', 'no tomar al pie de la letra', 'tomar con reservas; tomar con cautela', '', 'al pie de la letra'],
+  ['straight from the horse’s mouth', 'I heard it {straight from the horse’s mouth}.', 'Lo supe {de buena tinta|de buena fuente|de primera mano}.', 'de buena tinta', 'de buena fuente; de primera mano', 'de la boca del caballo', 'de buena tinta'],
+  ['to be on the level', 'I didn’t think the seller was {on the level}.', 'No me pareció que el vendedor fuera {honesto|honrado|de fiar}.', 'ser honesto', 'ser honrado; ser de fiar', '', ''],
+  ['raining cats and dogs', 'It was {raining cats and dogs} when the truck pulled out.', '{Llovía a cántaros|Estaba lloviendo a cántaros|Llovía a mares|Llovía muy fuerte} cuando salió el camión.', 'llover a cántaros', 'llover a mares; llover muy fuerte', 'llover perros y gatos', 'llover a cántaros'],
+];
+const listIn = text => text ? text.split('; ') : [];
+const SAYING = Object.fromEntries(SAYINGS.map(([en, heard, said, es, also, wrong, dle, d], i) => [`say-${i}`, { en, es, heard, said, d, dle: listIn(dle), s: listIn(also).map(w => [w]), x: listIn(wrong).map(w => w.split(' = ')).map(([w, why = 'word for word, and it doesn’t mean this']) => [w, why]) }]));
+const entry = key => WORDS[key] || SAYING[key]; // the word help for a court term or a saying
+
+/* The round: ten cards, always asked from English. The ones you missed come first, then the ones you've met least ---- */
+
+const DEALT = 10;
+function openSayings() {
+  const h = termHistory(docs()), worth = key => ({ missed: 0, new: 1, learning: 2, solid: 3 })[termState(h[key])], cards = shuffle(Object.keys(SAYING)).sort((a, b) => worth(a) - worth(b)).slice(0, DEALT);
+  go({ run: { day: iso(), i: null, kind: 'terms', name: GAMES.sayings, part: GAMES.sayings, phase: 'ask', sec: 0, results: [], cards: shuffle(cards).map(key => ({ ...term(key), flip: 0 })), at: 0, marks: {} } }); Aloud.wake(S.run);
+}
+// The sentence it was heard in, and in Spanish once you see the answer.
+const inSentence = (key, lang) => SAYING[key] ? `<p class="heard" lang="${lang}">${esc(SAYING[key][lang === 'es' ? 'said' : 'heard']).replace(/\{(.+?)(\|.*?)?\}/, '<b>$1</b>')}</p>` : '';
+// On its own or in the sentence, any of its right ways counts.
+function sayingMatch(key, text) {
+  const { es, s, said } = SAYING[key], found = [es, ...s.flat(), ...said.match(/\{(.+?)\}/)[1].split('|')].map(way => termHeard(text, way, 'es')); return found.find(f => f === true) || found.find(Boolean) || false;
+}
+const sayingChecked = ({ dle }) => `<p class="checked">From “In the Loop”, the State Department’s guide to sayings. ${dle.length ? `The RAE’s dictionary has ${listOf(dle, 'es')} in this sense. Any other Spanish here is mine and not confirmed.` : 'The Spanish is mine, and no dictionary I read confirms it, so ask about it in class.'}</p>`;
+const BUBBLE = '<svg viewBox="0 0 120 120" aria-hidden="true"><path class="sheet" d="M16 22h88a8 8 0 0 1 8 8v44a8 8 0 0 1-8 8H60L40 102V82H16a8 8 0 0 1-8-8V30a8 8 0 0 1 8-8z"/><path class="text" d="M40 42q-9 3-9 13h9zM60 42q-9 3-9 13h9M72 48h20M72 60h14"/></svg>';
+const sayingActs = { sayings: openSayings };
+
+// What North Carolina's courts ask of their interpreters, for each kind of moment to speak up, in our own words. From the Standards for Language Access Services in North Carolina State Courts,
+// edition of July 24, 2024, sections 9 to 11, read Dec 28, 2026. The site asks for no copying beyond fair use, so the app says what a rule asks, names its section and links to the page.
+const RULES = {
+  noise: ['10.7', 'Report whatever gets in the way of hearing, like a noise or someone who mumbles, to the judge at once. Section 10.5 has you ask for a repeat as “the interpreter”.'],
+  both: ['10.7', 'Several people talking at once is one of the things you report to the judge right away. Section 10.2 has the judge see to it that they take turns.'],
+  long: ['10.8', 'When a statement is too long to remember accurately, say so and ask. Section 11.6.g also lets you ask a speaker to slow down.'],
+  opinion: ['11.6.e', 'You give no personal opinions while you interpret. Section 11.11.b adds that you don’t explain or comment on what was said.'],
+  advice: ['11.6.f', 'You never give legal advice. If they ask you to suggest a lawyer, section 11.4.g sends them to the bar association, the public defender or legal services, and never to someone you know.'],
+  asked: ['9.4.b', 'People in court speak to each other, not to the interpreter. When someone expects more of you, section 11.8.a has you tell them what your role is.'],
+  word: ['10.8', 'If you aren’t sure of a term, stop, tell the judge and clear it up. Section 11.6.g has you ask the judge’s permission first.'],
+  slip: ['11.11.c', 'Correct your own mistake as soon as you notice it. Section 10.8 has you stop and tell the judge.'],
+  hide: ['11.11.a', 'You leave nothing out and add nothing, even when it’s rude, rambling or makes no sense.'],
+  stay: ['11.6.a', 'You interpret it as it was said, mistakes included, and never correct the speaker. Section 11.6.b has you keep the tone too.'],
+};
+const COURTS_PAGE = 'https://www.nccourts.gov/programs/office-of-language-access-services/resources-for-interpreters';
+const courtsLink = `<a class="out" data-away href="${COURTS_PAGE}" target="_blank" rel="noopener noreferrer">Open the courts’ page for interpreters</a>`;
+const ruleFor = kind => { const [section, asks] = RULES[kind]; return `<details><summary>North Carolina’s rule, section ${section}</summary><p>${asks}</p><p class="checked">From the courts’ Standards for Language Access Services, 2024 edition, in my words. The wording to say aloud is the app’s, and no certified interpreter has checked it. On the oral exam you can only ask for a repeat, twice in all.</p>${courtsLink}</details>`; };
+
+// What else the courts' page has, and what each is good for.
+const SHELF = [
+  ['Glossary of Legal Terms for Judiciary Interpreters', 'plain English meanings, by a Raleigh lawyer. Good before a Procedure step.'],
+  ['English-Spanish glossaries from Washington and New Jersey', 'two courts’ own lists. Your cards were checked against both.'],
+  ['Glosario Mexicano', 'two pages of court words as Mexico says them.'],
+  ['In the Loop', 'hundreds of American sayings. The Sayings round draws on it.'],
+  ['Standards for Language Access Services', 'the rules behind Speak up. Sections 9 to 11 are the ones about you.'],
+];
+const shelfView = () => `<h2>From the courts</h2><p>North Carolina’s page for interpreters is free. These are the parts worth your time:</p><ul class="notes">${SHELF.map(([name, why]) => `<li><b>${name}</b><p>${why[0].toUpperCase() + why.slice(1)}</p></li>`).join('')}</ul>${courtsLink}`;
+
 // Word help: when a term goes wrong, the other words you could use, the ones that only look right, and the opposite.
 // The entries are plain data (words.js), so it works with no signal and no AI.
 const HELP = { es: { also: 's', near: 'n', avoid: 'x' }, en: { also: 'e', near: 'm', avoid: 'y' } };
 const holds = (said, need) => need.length > 0 && need.every(w => said.some(s => s === w || s.replace(/e?s$/, '') === w.replace(/e?s$/, '')));
 const exactly = (text, word, lang) => word.split(',').some(v => holds(tokens(text, lang), content(v, lang)));
 // Another right word counts as right.
-const alsoRight = (key, text, lang) => (WORDS[key]?.[HELP[lang].also] || []).find(([w]) => exactly(text, w, lang))?.[0];
+const alsoRight = (key, text, lang) => (entry(key)?.[HELP[lang].also] || []).find(([w]) => exactly(text, w, lang))?.[0];
 // The wrong word you said, if it's one we know about. A longer phrase around the right word counts too ("la custodia policial"),
 // and so does a small word that changes it ("el orden" for "la orden"). Saying the right word as well clears you.
 function mixUp(key, text, lang) {
-  if (!text || !WORDS[key]) return;
-  const said = tokens(text, lang), whole = v => ` ${said.join(' ')} `.includes(` ${tokens(v, lang).join(' ')} `), right = [lang === 'es' ? term(key).es : term(key).en, ...(WORDS[key][HELP[lang].also] || []).map(([w]) => w)].flatMap(v => v.split(',')).map(v => v.trim());
+  if (!text || !entry(key)) return;
+  const said = tokens(text, lang), whole = v => ` ${said.join(' ')} `.includes(` ${tokens(v, lang).join(' ')} `), right = [lang === 'es' ? term(key).es : term(key).en, ...(entry(key)[HELP[lang].also] || []).map(([w]) => w)].flatMap(v => v.split(',')).map(v => v.trim());
   const inside = (small, big) => holds(content(big, lang), content(small, lang)), clear = right.some(v => exactly(text, v, lang));
   const wrong = v => right.some(r => inside(v, r)) ? whole(v) && !right.some(r => whole(r) && inside(v, r)) : exactly(text, v, lang) && (!clear || right.some(r => inside(r, v)));
-  return [HELP[lang].avoid, HELP[lang].near].flatMap(k => WORDS[key][k] || []).filter(([w]) => w.split(',').some(v => wrong(v.trim()))).sort((a, b) => b[0].length - a[0].length)[0];
+  return [HELP[lang].avoid, HELP[lang].near].flatMap(k => entry(key)[k] || []).filter(([w]) => w.split(',').some(v => wrong(v.trim()))).sort((a, b) => b[0].length - a[0].length)[0];
 }
 
 // The everyday words for something, by country: for a term from the plan, or for plain words in a line.
@@ -6087,7 +6189,7 @@ const DICTIONARY = {
   O: 'The language academies’ legal dictionary gives it another or a wider meaning.', D: 'The RAE’s general dictionary has it as an everyday word.', d: 'The RAE’s general dictionary has its words, but not the whole phrase.',
 };
 function checkedLine(key) { // honest about where the Spanish term comes from
-  if (/^trap/.test(key)) return '';
+  if (SAYING[key]) return sayingChecked(SAYING[key]); if (/^trap/.test(key)) return '';
   const { c = '', s = '' } = WORDS[key], on = Object.keys(COURTS).filter(k => c.includes(k)).map(k => COURTS[k]), all = on.length > 1 ? `${on.slice(0, -1).join(', ')} and ${on.at(-1)}` : on[0];
   const courts = all ? `The courts of ${all} use this Spanish term.` : `I didn’t find this exact term on a court’s list${/North Carolina/.test(JSON.stringify(s)) ? ', but North Carolina’s own wording is above' : /[AD]/.test(c) ? '' : ', so check it in class'}.`;
   return `<p class="checked">${[courts, ...Object.keys(DICTIONARY).filter(k => c.includes(k)).map(k => DICTIONARY[k])].join(' ')}</p>`;
@@ -6099,11 +6201,12 @@ function cardMatchAll(c, guesses, lang) {
 }
 function cardMatch(c, text, lang) {
   if (mixUp(c.key, text, lang)) return false;
+  if (SAYING[c.key]) return sayingMatch(c.key, text);
   const sure = termHeard(text, lang === 'en' ? c.en : c.es, lang); return sure === true || alsoRight(c.key, text, lang) || sure || (saidLocally(c.key, '', text, lang) ? 'maybe' : false);
 }
 
 function wordHelp(key, lang, said) {
-  const w = WORDS[key]; if (!w) return '';
+  const w = entry(key); if (!w) return '';
   const other = lang === 'es' ? 'en' : 'es', wrong = mixUp(key, said, lang), item = l => ([word, note]) => `<li><b lang="${l}">${esc(word)}</b>${note ? ` ${esc(note)}` : ''}</li>`;
   const part = (name, list, l) => list?.length ? `<h4>${name}</h4><ul>${list.map(item(l)).join('')}</ul>` : '', local = spokenFor(key);
   const both = l => part('You can also say', w[HELP[l].also]?.filter(([x]) => !local?.say.some(([s]) => s === x)), l) + (l === 'es' ? spokenList(local) : '') + part('Close, but not the same', w[HELP[l].near], l) + part('Avoid', w[HELP[l].avoid], l);
@@ -6111,7 +6214,7 @@ function wordHelp(key, lang, said) {
   return `<div class="help">${wrong ? `<p class="mix">You said <b lang="${lang}">${esc(wrong[0])}</b>: ${esc(wrong[1])}.</p>` : ''}${trickFor(key)}${both(lang)}${part('The opposite, or the other side', w.o, 'en')}${back ? `<details><summary>${other === 'en' ? 'In English' : 'In Spanish'}</summary>${back}</details>` : ''}${checkedLine(key)}</div>`;
 }
 // A list of terms you missed, each one opening its word help.
-const termList = list => `<ul class="six">${list.map(t => t.key ? t : term(t)).map(t => `<li><b>${esc(t.en)}</b><span lang="es">${esc(t.es)}</span>${button('say', 'Hear it', 'small', t.es)}${WORDS[t.key] ? `<details class="more"><summary>Word help</summary>${wordHelp(t.key, 'es')}</details>` : ''}</li>`).join('')}</ul>`;
+const termList = list => `<ul class="six">${list.map(t => t.key ? t : term(t)).map(t => `<li><b>${esc(t.en)}</b><span lang="es">${esc(t.es)}</span>${button('say', 'Hear it', 'small', t.es)}${entry(t.key) ? `<details class="more"><summary>Word help</summary>${wordHelp(t.key, 'es')}</details>` : ''}</li>`).join('')}</ul>`;
 
 // Under a line you're marking: every detail you missed, looking the same as after a voice answer.
 const lineHelp = (id, i, parts, lost, lang) => {
@@ -6166,7 +6269,7 @@ const stretch = r => r.lines.map(id => LINES[id]);
 const termsSaid = r => stretch(r).flatMap(l => l.keys);
 // Words that look alike in both languages and trip up everyone. They come up in the games, though they aren't in the plan's list.
 const TRAPS = [['council', 'el consejo'], ['currently', 'actualmente'], ['to attend', 'asistir a'], ['to intend', 'pretender'], ['conviction, sentence', 'la condena'], ['to put up with', 'soportar'], ['possibly', 'eventualmente'], ['argument', 'la discusión'], ['commitment', 'el compromiso'], ['to carry out', 'realizar'], ['relatives', 'los parientes'], ['warning', 'la advertencia'], ['pregnant', 'embarazada'], ['to remind, to remember', 'recordar'], ['to bother', 'molestar'], ['insult', 'la injuria']];
-const term = key => { const [n, i] = key.split('-'), [en, es] = n === 'trap' ? TRAPS[i] : PLAN.sets[n - 1].terms[i]; return { key, en, es }; };
+const term = key => { const [n, i] = key.split('-'), [en, es] = n === 'trap' ? TRAPS[i] : n === 'say' ? [SAYING[key].en, SAYING[key].es] : PLAN.sets[n - 1].terms[i]; return { key, en, es }; };
 
 function keepUp() {
   const r = S.run, keys = termsSaid(r), kept = keys.filter(k => !(k in r.marks));
@@ -6621,7 +6724,7 @@ function verdict(r, parts) {
   return `<h1>${right === of ? of > 1 ? `All ${of} right` : 'Right' : `${right} of ${of} right`}${count('unsure') ? `, ${count('unsure')} to check` : ''}</h1><p class="signs">${states.map(sign).join('')}</p>`;
 }
 // A Spanish term the dictionaries and courts don't settle: what they say about it, whether you got it or not.
-const nuance = key => WORDS[key]?.d ? tip('Worth knowing', WORDS[key].d) : '';
+const nuance = key => entry(key)?.d ? tip('Worth knowing', entry(key).d) : '';
 const alsoKnow = (own, lang, seen) => lang === 'en' ? '' : [...new Set(own.filter((_, k) => !seen(k)).map(d => nuance(d.term)))].filter(Boolean).map(note => `<li class="know">${note}</li>`).join('');
 // A detail that needs a look: your words there, why, and what to say instead. "x" is the two of them side by side, from exact.
 function detailRow({ p, x = { right: [[p.text, 'off']] }, state = 'lost', from, whose = 'You', why, ask, key, lang }) {
@@ -6691,7 +6794,7 @@ function reportList() {
   return `<h3>Tell Claude what went wrong</h3><p>${wrong ? `You flagged ${plural(wrong, 'mark')}.` : 'Tap “This mark is wrong” after an answer to keep it here.'} The copy also holds your last ten answers and every fix below, as text. It stays on this phone until you paste it somewhere.</p>${Answers.list.length || Answers.gone.length || Misheard.list.length || Mine.list.length ? button('reportcopy', 'Copy it all for Claude', 'plain') : ''}`;
 }
 // Under a card you got right: what else would have been right.
-function cardMore(c, lang) { const more = (WORDS[c.key]?.[HELP[lang].also] || []).map(([w]) => w).filter(w => w !== c[lang] && w !== S.run.match).slice(0, 4); return `${more.length ? `<p>You could also say ${listOf(more, lang)}.</p>` : ''}<div class="pills">${flagButton()}</div>`; }
+function cardMore(c, lang) { const more = (entry(c.key)?.[HELP[lang].also] || []).map(([w]) => w).filter(w => w !== c[lang] && w !== S.run.match).slice(0, 4); return `${more.length ? `<p>You could also say ${listOf(more, lang)}.</p>` : ''}<div class="pills">${flagButton()}</div>`; }
 const redraw = () => { rethink(S.run); const y = scrollY; draw(); keep(); scrollTo(0, y); };
 const feedbackActs = {
   means(k) { // counts now, and next time too
@@ -6959,7 +7062,7 @@ const TRICKS = {"1-0":["root","*Juez* and “judge” both come from the Latin i
 "trap-15":["apart","An *injuria* hurts your name. An injury hurts your body: *lesión* or *herida*."]};
 
 // The words you miss most, in every game, script and card, worked out from the saved rounds like everything else on the Progress page.
-const GAMES = { contact: 'First contact', witness: 'Mock witness', book: 'From your books', rally: 'The rally', steal: 'Steal the point', docket: 'The docket', speak: 'Speak up', local: 'Same story, local words', notes: 'Note-taking gym', shadow: 'Shadowing', sim: 'Simultaneous', sight: 'Sight translation', lawyer: 'Runaway lawyer' };
+const GAMES = { contact: 'First contact', witness: 'Mock witness', book: 'From your books', rally: 'The rally', steal: 'Steal the point', docket: 'The docket', speak: 'Speak up', sayings: 'Sayings', local: 'Same story, local words', notes: 'Note-taking gym', shadow: 'Shadowing', sim: 'Simultaneous', sight: 'Sight translation', lawyer: 'Runaway lawyer' };
 const gameOf = r => r.mode === 'scene' ? scriptOf(r.n)?.kind || 'book' : GAMES[r.mode || r.t] ? r.mode || r.t : ''; // a case you removed was one from your books
 const whereIn = d => d.part || GAMES[gameOf(d.results?.[0] || {})] || (d.kind === 'terms' ? 'your cards' : d.results ? 'a script' : 'a game you closed early');
 
@@ -6983,7 +7086,7 @@ function wordRecords(all) {
 }
 // Most missed first. A word leaves the list once you've had it right on two different days since, unless your cards still have it as missed.
 function mostMissed(all) {
-  const h = termHistory(all), names = Object.fromEntries(allTerms(all).map(t => [t.key, t])), missed = Object.values(wordRecords(all)).filter(w => w.missed && (names[w.key] || WORDS[w.key]));
+  const h = termHistory(all), names = Object.fromEntries(allTerms(all).map(t => [t.key, t])), missed = Object.values(wordRecords(all)).filter(w => w.missed && (names[w.key] || entry(w.key)));
   const back = missed.filter(w => w.days.size >= 2 && termState(h[w.key]) !== 'missed');
   return { list: missed.filter(w => !back.includes(w)).map(w => ({ ...(names[w.key] || term(w.key)), ...w })).sort((a, b) => b.missed - a.missed || b.missed / b.met - a.missed / a.met || (b.day > a.day ? 1 : -1)), back: back.length };
 }
@@ -6995,7 +7098,7 @@ const starred = text => esc(text).replace(/\*(.+?)\*/g, '<i lang="es">$1</i>'), 
 
 const SHOWN = 5;
 const missedWord = w => `<li><details><summary><b>${esc(w.en)}</b><span lang="es">${esc(w.es)}</span><i>${w.missed} of ${w.met}</i></summary>
-  ${button('say', 'Hear it', 'small', w.es)}${WORDS[w.key] ? wordHelp(w.key, 'es') : '<p>You added this one, so there’s no word help for it.</p>'}<p class="count">Last missed ${short(w.day)}, in ${lower(w.where)}.</p></details></li>`;
+  ${button('say', 'Hear it', 'small', w.es)}${entry(w.key) ? wordHelp(w.key, 'es') : '<p>You added this one, so there’s no word help for it.</p>'}<p class="count">Last missed ${short(w.day)}, in ${lower(w.where)}.</p></details></li>`;
 function missedView(all) {
   const { list, back } = mostMissed(all), words = l => `<ul class="missed">${l.map(missedWord).join('')}</ul>`, rest = list.slice(SHOWN), won = back ? ` You’ve won back ${plural(back, 'other')}.` : '';
   if (!list.length) return `<h2>Words you miss most</h2><p>${back ? `None right now.${won}` : 'They show up here from every game, script and card.'}</p>`;
@@ -7033,7 +7136,7 @@ function wordsSoFar(r, early) { // the court terms in it: kept, or gone
 }
 // Called whenever a round is left, so its minutes, words and marks are never lost. The minutes start again from zero after it. Gives back the part you did, for its own last screen.
 function keepPart(r) {
-  if (r.phase === 'end' || r.kind === 'exam') return; const early = earlyRuns(r), words = wordsSoFar(r, early), cards = { ...r.marks, ...lostCards(words) }, { log } = r, at = Date.now(), part = GAMES[r.kind === 'lawyer' ? 'lawyer' : gameOf(r.now || {})] || (r.kind === 'terms' ? 'your cards' : 'a script');
+  if (r.phase === 'end' || r.kind === 'exam') return; const early = earlyRuns(r), words = wordsSoFar(r, early), cards = { ...r.marks, ...lostCards(words) }, { log } = r, at = Date.now(), part = r.part || GAMES[r.kind === 'lawyer' ? 'lawyer' : gameOf(r.now || {})] || (r.kind === 'terms' ? 'your cards' : 'a script');
   if (Object.keys(cards).length || early.length || r.log || r.results?.length) Store.save('extra-' + at, JSON.parse(JSON.stringify({ type: 'extra', kind: r.kind, day: r.day, min: Math.round(r.sec / 6) / 10, at, cards, part, kept: words.kept, ...early.length && { early }, ...r.results?.length && { results: r.results }, log: r.log })));
   r.sec = 0; delete r.log; if (isSim(r)) Object.assign(r, { speech: '', when: [], lag: {}, missed: {}, checks: null, heard: null }); // nothing is kept twice
   return early[0] && { ...early[0], ...words, log };
@@ -7986,7 +8089,6 @@ const spokenLines = (list, m) => list.map(([who, text]) => `<p><span>${who === '
 const speakTop = r => `<p class="count">Moment ${r.at + 1} of ${r.lines.length}</p>`;
 const momentAsk = i => `${momentOf(i).see ? `<span class="see">${esc(momentOf(i).see)}</span>` : ''}Interpret it, or speak up?`;
 const momentScene = r => { const [a, q] = voicesOf(r); return stand(a === 'f' ? 'Doña Chela' : 'Don Beto', q === 'f' ? 'Ms. Hart' : 'Mr. Crane', momentOf(r.lines[r.at]).who === 'Q' ? 'right' : 'left', heat(r)); };
-const NOT_A_RULE = '<details><summary>Is this a rule?</summary><p>It’s how court interpreters commonly do it, as far as I know. I couldn’t match it to a rule of North Carolina’s courts, and no certified interpreter has checked it, so compare it with what your course teaches. On the oral exam you can only ask for a repeat, twice in all.</p></details>';
 
 function speakMeet(r) {
   const { sound, state } = MOMENTS.tape, met = momentsMet(docs());
@@ -7999,7 +8101,7 @@ function speakMeet(r) {
 function momentNote(r) {
   const m = momentOf(r.lines[r.at]), kind = MOMENTS.kinds[m.kind], myself = !isStay(m) && !m.into && /\b(I|my|me)\b/.test(r.said || '');
   return `${myself ? '<p class="note">You said “I”. On the record you’re “the interpreter”, so nobody takes your words for the witness’s.</p>' : ''}<div class="jot"><p><b>${esc(kind.name)}</b></p><p>${esc(m.why || kind.why)}</p></div>
-    ${m.next.length ? `<div class="said spoken">${spokenLines(m.next, m)}${button('whatnext', 'Hear what happens next', 'small')}</div>` : ''}${kind.root ? tip(TRICK.root, kind.root) : ''}${isStay(m) ? '' : NOT_A_RULE}`;
+    ${m.next.length ? `<div class="said spoken">${spokenLines(m.next, m)}${button('whatnext', 'Hear what happens next', 'small')}</div>` : ''}${kind.root ? tip(TRICK.root, kind.root) : ''}${ruleFor(m.kind)}`;
 }
 const momentsText = x => { const met = Object.entries(x.lines).filter(([i]) => isMoment(i)); return met.length ? `<p>Speaking up: ${met.filter(([, lost]) => !lost.length).length} of ${plural(met.length, 'moment')} right.</p>` : ''; };
 function speakEnd(x) {
@@ -9533,6 +9635,7 @@ function gamesView() {
     ${gameCard('witness', 'Mock witness', 'Consecutive, on the stand', stands.length ? `${plural(stands.length, 'witness', 'witnesses')} so far. Your fullest jury: ${Math.max(...stands.map(p => p.level))} of 12.${callsIn(stands).length ? ` ${callsText(callsIn(stands)).split('.')[0]}.` : ' Lawyers now object to what’s on the record, and some are bluffing.'}` : 'They ramble and change their story, and a lawyer objects to your words. The jury hears only you.', face(cast('Doña Chela')))}
     ${gameCard('speak', GAMES.speak, 'You, on the record', (met => met.length ? `${met.filter(x => x.right).length} of ${plural(met.length, 'moment')} right so far.` : 'A noise, two voices at once, or a lawyer who asks what you think. Say the right thing.')(momentsMet(all)), HAND)}
     ${gameCard('local', GAMES.local, 'Everyday words, into English', (n => n ? `You’ve heard ${n} of the four witnesses.` : 'Mexico, El Salvador, Colombia and Spain tell about the same night.')(new Set(localRuns(all).map(p => p.n)).size), SPEECH)}
+    ${gameCard('sayings', GAMES.sayings, 'What they mean, into Spanish', (n => n ? `${n} of ${SAYINGS.length} met so far. The ones you miss come first.` : 'He “spilled the beans”. Say what he did, not what he spilled.')(Object.keys(SAYING).filter(key => termHistory(all)[key]).length), BUBBLE)}
     ${gameCard('steal', 'Steal the point', 'Five opponents and a boss', beaten(fights, BOSS) ? 'You’ve beaten the whole ladder.' : fights.some(p => p.foe) ? `Next up: ${nameOf(nextFoe(fights))}. ${nextFoe(fights).habit}` : 'They interpret, and you catch the mistake. Then they correct you.', face(cast(nextFoe(fights).face)))}
     ${gameCard('docket', 'The docket', 'Consecutive, fresh every time', lists.length ? `${plural(lists.length, 'list')} so far.${back ? ` ${plural(back, 'missed term')} waiting for you.` : ''}` : 'Short matters, never the same list twice, built around terms you’ve missed.', GAVEL)}
     ${gameCard('contact', 'First contact', 'Four worlds, from kind to touchy', talks.length ? `${plural(talks.length, 'dispute')} so far, ${signed ? `${plural(signed, 'treaty', 'treaties')} signed` : 'no treaty yet'}. ${trials ? `${plural(right, 'right verdict')} in ${plural(trials, 'Butterfly trial')}.` : signed ? 'Ready for a Butterfly trial?' : ''}${(next => next ? ` Next in the story: ${esc(next.title)}.` : '')(nextCase(memory(all)))}` : 'Aliens with treaties, hearings and grudges need an interpreter.', face((next.face || ALIENS.Ollo).draw()))}
@@ -9909,7 +10012,7 @@ function termsView(r) {
     <div class="foot">${button('nextcard', r.at + 1 === r.cards.length ? 'Finish' : 'Next card', 'main')}</div>`; }
   const c = r.cards[r.at], front = c.flip ? c.es : c.en, back = c.flip ? c.en : c.es, [f, b] = c.flip ? ['es', 'en'] : ['en', 'es'], wrong = mixUp(c.key, r.said, b);
   return `<p class="count">Card ${r.at + 1} of ${r.cards.length}${c.again ? ', once more' : c.set === 'class' ? ', from your class' : ''}</p>
-  <div class="card"><p class="big" lang="${f}">${esc(front)}</p>${r.phase === 'show' ? `<p class="big back" lang="${b}">${esc(back)}</p>${button('say', 'Hear the Spanish', 'small', c.es)}` : ''}</div>
+  <div class="card"><p class="big" lang="${f}">${esc(front)}</p>${inSentence(c.key, 'en')}${r.phase === 'show' ? `<p class="big back" lang="${b}">${esc(back)}</p>${inSentence(c.key, 'es')}${button('say', 'Hear the Spanish', 'small', c.es)}` : ''}</div>
   <div class="foot">${r.phase === 'show' ? `${r.said ? cardVerdict(r.match) : ''}<p>${r.said ? `I heard “${saidWords(r)}”.` : 'Did you have it?'}${wrong ? ` ${quoted(wrong[0].split(',')[0], b)}: ${esc(wrong[1])}.` : r.said && r.match && r.match !== 'maybe' ? '' : ' Another right version counts too, so you decide.'}</p>${nuance(c.key)}${r.said ? cardMore(c, b) : ''}<div class="two">${button('card', 'Missed it', r.said && !r.match ? 'main' : 'plain', 0)}${button('card', 'Got it', r.said && (!r.match || r.match === 'maybe') ? 'plain' : 'main', 1)}</div>`
     : `<p>Say it aloud in ${c.flip ? 'English' : 'Spanish'}, then check.</p>${voiceAnswer(r)}${hearing(r) && Aloud.state !== 'on' ? '' : button('phase', 'Show the answer', byVoice() ? 'plain' : 'main', 'show')}`}</div>`;
 }
@@ -10242,6 +10345,7 @@ function classView() {
     ${mine.length ? `<ul class="six">${mine.map(w => `<li><b>${esc(w.en)}</b><span lang="es">${esc(w.es) || 'No Spanish yet'}</span><em>${{ solid: 'Solid', missed: 'Missed', learning: 'Learning', new: 'New' }[termState(h[w.id])]}</em>${button('edit', 'Edit', 'link', w.id)}${button('drop', 'Delete', 'link', w.id)}</li>`).join('')}</ul>` : ''}
     <h2>Your notes</h2>
     ${notes.length ? `<ul class="notes">${notes.map(n => `<li><b>${short(n.day)}</b><p>${esc(n.text)}</p>${n.focus ? `<em>More ${esc(lower(n.focus))}</em>` : ''}${button('drop', 'Delete', 'link', n.id)}</li>`).join('')}</ul>` : '<p>Answer the question above after each class and your notes build up here.</p>'}
+    ${shelfView()}
     <p class="fine">Write in your own words and leave the course’s own material out, since it belongs to the school.</p>
   </section>`;
 }
@@ -10251,7 +10355,7 @@ function classView() {
 const saidInBox = () => { const text = take('said')[0].replace(/\s+/g, ' '); if (!text) say('Say or type your answer first.'); else $('#said').blur(); Listen.how = { by: 'keyboard' }; return text; };
 const take = (...ids) => { const v = ids.map(id => (S.form[id] || '').trim()); ids.forEach(id => delete S.form[id]); return v; };
 const acts = {
-  ...lawyerActs, ...sceneActs, ...aloudActs, ...rallyActs, ...stealActs, ...pickActs, ...docketActs, ...speakActs, ...localActs, ...notesActs, ...shadowActs, ...reportActs, ...sightActs, ...deliveryActs, ...caseActs, ...simActs, ...examActs, ...courseActs,
+  ...lawyerActs, ...sceneActs, ...aloudActs, ...rallyActs, ...stealActs, ...pickActs, ...docketActs, ...speakActs, ...localActs, ...sayingActs, ...notesActs, ...shadowActs, ...reportActs, ...sightActs, ...deliveryActs, ...caseActs, ...simActs, ...examActs, ...courseActs,
   resetask() { S.reset = !S.reset; draw(); }, reset() { countFrom(Date.now()); S.reset = false; go({}); say('Your stats start from now.'); }, resetback() { countFrom(null); go({}); say('Your old numbers are back.'); },
   tab(t) { S.reset = false; Listen.cancel(); go({ tab: t, date: null, pick: null }); }, today: () => go({ tab: 'today', date: null }), days: () => go({ tab: 'days' }), day: d => go({ tab: 'today', date: d === today().date ? null : d }),
   start: i => start(+i), leave() { if (Listen.quiet && !isSight(S.run) && !isSim(S.run) && S.tab !== 'hearing') Answers.unheard('closed', Listen.tongue(wants(S.run))); Aloud.drop(); if (stopHere()) return; Listen.cancel(); Voice.hush(); Recorder.drop(); Awake.let(); go({ run: null, said: '', exam: unfinished(S.run) || S.exam }); },
@@ -10261,10 +10365,10 @@ const acts = {
   card(right) {
     const r = S.run, c = r.cards[r.at];
     if (!(c.key in r.marks)) r.marks[c.key] = +right;
-    if (!+right) { r.cards.push({ ...c, again: true }); if (WORDS[c.key]) { r.phase = 'help'; return go({}); } }
+    if (!+right) { r.cards.push({ ...c, again: true }); if (entry(c.key)) { r.phase = 'help'; return go({}); } }
     acts.nextcard();
   },
-  nextcard() { const r = S.run; Voice.hush(); Recorder.clear(); if (r.at + 1 === r.cards.length) return finishStep(); r.at++; r.phase = 'ask'; r.said = r.silent = ''; r.typed = false; go({}); Aloud.wake(r); Aloud.open(); },
+  nextcard() { const r = S.run; Voice.hush(); Recorder.clear(); if (r.at + 1 === r.cards.length) return finishStep(r.part && { part: r.part }); r.at++; r.phase = 'ask'; r.said = r.silent = ''; r.typed = false; go({}); Aloud.wake(r); Aloud.open(); },
   answer: () => answer(), listen(v) { // chosen once, for every line and every game
     const r = S.run; if (!r && Mini.set) Local.set('aloud', v === 'mini' ? null : false); if (v === 'mini') return draw(); Local.set('listen', v || null); if (Listen.live) { Answers.unheard('changed to the keyboard', Listen.tongue(wants(r))); Listen.cancel(); } if (r) { r.consent = false; r.silent = ''; }
     if (listening() && r && !isSight(r)) return answer(); draw(); $('#said')?.focus();
@@ -10308,7 +10412,7 @@ const acts = {
   weaknow(part) { const r = S.run; go({ run: { ...r, ...openTool(toolFor(part, r.day < '2027-02-01' ? 5 : 6, PARTS[part])) } }); },
   pickweak: part => finishStep({ weak: { mock: S.run.now.mock, part } }),
   missed() {
-    const cards = shuffle(mostMissed(docs()).list).map(({ key, set, en, es }, i) => ({ key, set, en, es, flip: i % 2 }));
+    const cards = shuffle(mostMissed(docs()).list).map(({ key, set, en, es }, i) => ({ key, set, en, es, flip: SAYING[key] ? 0 : i % 2 }));
     go({ run: { day: today().date, i: null, kind: 'terms', phase: 'ask', sec: 0, results: [], cards, at: 0, marks: {} } }); Aloud.wake(S.run);
   },
   voice(v) { Voice.recorded = v !== 'phone'; Local.set('voice', v); draw(); Voice.say('el juez, la jueza', 'es'); },
